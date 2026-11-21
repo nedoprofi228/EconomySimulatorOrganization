@@ -1,0 +1,195 @@
+import 'dart:convert';
+
+import 'calendar.dart';
+import 'model/enterprise.dart';
+import 'presets/bakery_preset.dart';
+import 'settings/sim_settings.dart';
+import 'systems/accruals_system.dart';
+import 'systems/crisis_system.dart';
+import 'systems/day_start_system.dart';
+import 'systems/deliveries_system.dart';
+import 'systems/demand_system.dart';
+import 'systems/equipment_wear_system.dart';
+import 'systems/events_system.dart';
+import 'systems/month_close_system.dart';
+import 'systems/payments_system.dart';
+import 'systems/production_system.dart';
+import 'systems/resources_system.dart';
+import 'systems/sales_system.dart';
+import 'systems/spoilage_system.dart';
+
+/// Фасад симуляции предприятия (ARCHITECTURE.md §5).
+///
+/// Управляет дневным шагом [step], вызовом 13 подсистем в строгом порядке,
+/// проверкой бухгалтерских и экономических инвариантов, сериализацией и детерминизмом.
+class Simulation {
+  final Enterprise enterprise;
+  final int seed;
+
+  // 13 подсистем дневного шага симуляции (ARCHITECTURE.md §5)
+  final DayStartSystem dayStartSystem;
+  final DeliveriesSystem deliveriesSystem;
+  final ResourcesSystem resourcesSystem;
+  final ProductionSystem productionSystem;
+  final DemandSystem demandSystem;
+  final SalesSystem salesSystem;
+  final SpoilageSystem spoilageSystem;
+  final PaymentsSystem paymentsSystem;
+  final AccrualsSystem accrualsSystem;
+  final EquipmentWearSystem equipmentWearSystem;
+  final EventsSystem eventsSystem;
+  final CrisisSystem crisisSystem;
+  final MonthCloseSystem monthCloseSystem;
+
+  Simulation({
+    required this.enterprise,
+    required this.seed,
+    this.dayStartSystem = const DayStartSystem(),
+    this.deliveriesSystem = const DeliveriesSystem(),
+    this.resourcesSystem = const ResourcesSystem(),
+    this.productionSystem = const ProductionSystem(),
+    this.demandSystem = const DemandSystem(),
+    this.salesSystem = const SalesSystem(),
+    this.spoilageSystem = const SpoilageSystem(),
+    this.paymentsSystem = const PaymentsSystem(),
+    this.accrualsSystem = const AccrualsSystem(),
+    this.equipmentWearSystem = const EquipmentWearSystem(),
+    this.eventsSystem = const EventsSystem(),
+    this.crisisSystem = const CrisisSystem(),
+    this.monthCloseSystem = const MonthCloseSystem(),
+  });
+
+  /// Создаёт новую симуляцию со стартовым пресетом пекарни (§11).
+  factory Simulation.fromPreset({
+    BakeryPreset? preset,
+    SimSettings? settings,
+    int seed = 42,
+  }) {
+    final effectivePreset = preset ?? BakeryPreset.defaultPreset();
+    final effectiveSettings = settings ?? SimSettings.defaults();
+
+    final enterprise = Enterprise.fromPreset(
+      preset: effectivePreset,
+      settings: effectiveSettings,
+    );
+
+    return Simulation(enterprise: enterprise, seed: seed);
+  }
+
+  /// Текущая виртуальная календарная дата предприятия.
+  SimDate get currentDate => enterprise.currentDate;
+
+  /// Номер текущего дня симуляции от старта (0, 1, 2, ...).
+  int get dayIndex => enterprise.dayIndex;
+
+  /// Выполняет один полный виртуальный день по порядку ARCHITECTURE.md §5:
+  ///
+  /// 1. Начало дня: решения и отложенные эффекты
+  /// 2. Поставки: прибывшее сырьё, НДС, кредиторка
+  /// 3. Ресурсы: смены персонала, состояние оборудования, мощность
+  /// 4. Производство: min(план, мощность, сырьё, труд) -> выпуск
+  /// 5. Спрос: расчет спроса с воспроизводимым шумом
+  /// 6. Продажи: реализация со склада, выручка, эквайринг
+  /// 7. Списание: порча непроданной скоропортящейся продукции
+  /// 8. Платежи по календарю: аренда, коммуналка, поставщики, ФОТ, налоги, кредит
+  /// 9. Начисления: проценты по кредиту F207, конец месяца (зарплата, взносы, амортизация)
+  /// 10. Износ оборудования: износ, ТО, поломки
+  /// 11. События: вероятности, проверка кулдаунов, очередь
+  /// 12. Кризис: прогноз кассового разрыва на 30 дней, просрочки, крах
+  /// 13. Конец месяца: закрытие счетов 90/91 -> 99, налог на прибыль, отчёт
+  /// 14. Проверка инвариантов: Активы == Пассивы, запасы >= 0
+  void step() {
+    final day = enterprise.dayIndex;
+
+    // 1. Начало дня
+    dayStartSystem.step(enterprise, day, seed);
+
+    // 2. Поставки
+    deliveriesSystem.step(enterprise, day, seed);
+
+    // 3. Ресурсы
+    resourcesSystem.step(enterprise, day, seed);
+
+    // 4. Производство
+    productionSystem.step(enterprise, day, seed);
+
+    // 5. Спрос
+    demandSystem.step(enterprise, day, seed);
+
+    // 6. Продажи
+    salesSystem.step(enterprise, day, seed);
+
+    // 7. Списание
+    spoilageSystem.step(enterprise, day, seed);
+
+    // 8. Платежи по календарю
+    paymentsSystem.step(enterprise, day, seed);
+
+    // 9. Начисления
+    accrualsSystem.step(enterprise, day, seed);
+
+    // 10. Износ оборудования
+    equipmentWearSystem.step(enterprise, day, seed);
+
+    // 11. События
+    eventsSystem.step(enterprise, day, seed);
+
+    // 12. Кризис
+    crisisSystem.step(enterprise, day, seed);
+
+    // 13. Конец месяца
+    monthCloseSystem.step(enterprise, day, seed);
+
+    // 14. Проверка инвариантов
+    enterprise.assertInvariants();
+
+    // Переход к следующему дню
+    enterprise.advanceDay();
+  }
+
+  /// Выполняет [days] дневных шагов симуляции подряд.
+  void runDays(int days) {
+    if (days < 0) {
+      throw ArgumentError.value(
+        days,
+        'days',
+        'Количество дней не может быть отрицательным',
+      );
+    }
+    for (var i = 0; i < days; i++) {
+      step();
+    }
+  }
+
+  /// Детерминированный 64-битный хеш состояния симуляции (FNV-1a).
+  ///
+  /// Гарантирует одинаковый хеш при идентичной истории шагов, независимо
+  /// от того, выполнялся ли прогон одним вызовом, пачками или с сохранением/загрузкой.
+  int stateHash() {
+    final jsonStr = jsonEncode(toJson());
+    var hash = 0xcbf29ce484222325;
+    for (final unit in jsonStr.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x100000001b3) & 0x7FFFFFFFFFFFFFFF;
+    }
+    return hash;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'seed': seed,
+    'enterprise': enterprise.toJson(),
+  };
+
+  factory Simulation.fromJson(
+    Map<String, dynamic> json, {
+    BakeryPreset? preset,
+  }) {
+    final seed = json['seed'] as int? ?? 42;
+    final enterprise = Enterprise.fromJson(
+      json['enterprise'] as Map<String, dynamic>,
+      preset: preset,
+    );
+
+    return Simulation(enterprise: enterprise, seed: seed);
+  }
+}
