@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T10
-- Следующая задача: T11
+- Последняя готовая задача: T11
+- Следующая задача: T12
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 131 тест прошёл, 0 упало (All tests passed!)
+- `flutter test`: 139 тестов прошло, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -18,6 +18,7 @@
 | T02 | проверено | 2026-11-21 | format ok, analyze 0, test 42/42 pass | reviewer r3 ok | Навигация go_router со StatefulShellRoute, 5 вкладок, catch-all & errorBuilder без сбоев popRoute GoRouter 17, fullscreenDialog оверлеи, PopScope на оверлеях и 404, re-tap active tab reset |
 | T03 | готово | 2026-11-21 | format ok, analyze 0, test 111/111 pass | — | Библиотека из 11 общих виджетов (KpiCard, SectionCard, PageHeader, ChipTabs, SegmentedTabs, StatusBanner, ForecastBadge, ValueRow, MoneyText, AppBottomSheet, StepperField, EmptyState), витрина /debug/widgets, 69 новых widget-тестов |
 | T10 | готово | 2026-11-21 | format ok, analyze 0, test 131/131 pass | — | extension type Money(int kopecks), целые bp для ставок, allocate (Hare-Niemeyer), НДС, parse, fromByn, 20 новых unit-тестов |
+| T11 | готово | 2026-11-21 | format ok, analyze 0, test 139/139 pass | — | PCG32 (64-битный детерминированный ГПСЧ, 32-битные чанки для VM/Web), forDay, nextDouble, nextInt, uniform, chance, 8 новых unit-тестов |
 
 ## Открытые вопросы
 
