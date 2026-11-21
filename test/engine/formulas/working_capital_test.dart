@@ -1,0 +1,167 @@
+import 'package:economic_lab/engine/formulas/working_capital.dart';
+import 'package:economic_lab/engine/money.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('Working Capital Formulas (T15, F126–F141)', () {
+    test(
+      'F126–F128: Turnover ratio, fixing ratio, and duration with D=360 and D=180',
+      () {
+        // Годовая выручка РП = 720 000 Br, Средние ОбС = 120 000 Br
+        final sales = Money.parse('720000.00');
+        final avgCapital = Money.parse('120000.00');
+
+        // F126: Коэффициент оборачиваемости: 720 000 / 120 000 = 6 оборотов
+        final kob = turnoverRatio(
+          salesRevenue: sales,
+          averageWorkingCapital: avgCapital,
+        );
+        expect(kob.valueOrNull, closeTo(6.0, 0.0001));
+
+        // F127: Коэффициент закрепления: 120 000 / 720 000 = 1/6 ≈ 0.166667
+        final kz = capitalFixingRatio(
+          averageWorkingCapital: avgCapital,
+          salesRevenue: sales,
+        );
+        expect(kz.valueOrNull, closeTo(1.0 / 6.0, 0.0001));
+
+        // F128: Длительность оборота при D = 360 дней (год):
+        // Тоб = 360 / 6 = 60 дней
+        final tob360 = turnoverDurationDays(
+          averageWorkingCapital: avgCapital,
+          salesRevenue: sales,
+          daysInPeriod: 360,
+        );
+        expect(tob360.isDefined, isTrue);
+        expect(tob360.valueOrThrow, closeTo(60.0, 0.0001));
+
+        // F128: Длительность оборота при D = 180 дней (полугодие):
+        // Тоб = 180 / 6 = 30 дней
+        final tob180 = turnoverDurationDays(
+          averageWorkingCapital: avgCapital,
+          salesRevenue: sales,
+          daysInPeriod: 180,
+        );
+        expect(tob180.isDefined, isTrue);
+        expect(tob180.valueOrThrow, closeTo(30.0, 0.0001));
+      },
+    );
+
+    test('F129 & F130: Return on working capital and capital requirement', () {
+      final profit = Money.parse('24000.00');
+      final avgCapital = Money.parse('120000.00');
+
+      // F129: Рентабельность ОбС = 24 000 / 120 000 * 100 = 20%
+      final robs = returnOnWorkingCapital(
+        profit: profit,
+        averageWorkingCapital: avgCapital,
+      );
+      expect(robs.valueOrNull, closeTo(20.0, 0.0001));
+
+      // F130: Потребность в ОбС при РП = 720 000 Br, Тоб = 60 дн, D = 360 дн:
+      // 720 000 * 60 / 360 = 120 000 Br
+      final req = workingCapitalFromTurnover(
+        salesRevenue: Money.parse('720000.00'),
+        turnoverDurationDays: 60.0,
+        daysInPeriod: 360,
+      );
+      expect(req.valueOrNull, equals(avgCapital));
+    });
+
+    test(
+      'F131–F133: Relative and absolute release/involvement of working capital',
+      () {
+        // Период 1: Тоб1 = 60 дней
+        // Период 2: РП2 = 800 000 Br, D2 = 360 дней, Тоб2 = 45 дней (ускорение на 15 дней)
+        // Эотн = (800 000 / 360) * (60 - 45) = 2222.222 * 15 = 33 333.33 Br
+        final release = relativeCapitalRelease(
+          salesPeriod2: Money.parse('800000.00'),
+          daysPeriod2: 360,
+          turnoverDaysPeriod1: 60.0,
+          turnoverDaysPeriod2: 45.0,
+        );
+        expect(release.isDefined, isTrue);
+        expect(release.valueOrThrow, equals(Money.parse('33333.33')));
+
+        // F133: Абсолютное изменение: ОбС1 = 120 000 Br, ОбС2 = 100 000 Br -> ΔОбС = -20 000 Br
+        final delta = absoluteCapitalChange(
+          workingCapitalPeriod1: Money.parse('120000.00'),
+          workingCapitalPeriod2: Money.parse('100000.00'),
+        );
+        expect(delta, equals(Money.parse('-20000.00')));
+      },
+    );
+
+    test('F141: Teacher stock example exactly equals 525 000 Br', () {
+      // Конкретный пример преподавателя из лекции и каталога (F141):
+      // Qсут = 250 шт, Нр = 2.4 кг/шт, Цена = 25 руб./кг
+      // Дни: Nтек = 20, Nподг = 10, Nтр = 1, Nстрах = 4 (сумма 35 дней)
+      // Мсут = 250 * 2.4 * 25 = 15 000 руб.
+      // Н = 15 000 * 35 = 525 000 руб.!
+      final stockNorm = teacherStockExample(
+        dailyOutput: 250,
+        consumptionNorm: 2.4,
+        materialPrice: Money.parse('25.00'),
+        currentDays: 20.0,
+        preparatoryDays: 10.0,
+        transitDays: 1.0,
+        safetyDays: 4.0,
+      );
+
+      expect(stockNorm, equals(Money.parse('525000.00')));
+    });
+
+    test('F134–F140: Stock normatives and components of working capital', () {
+      // 1. Однодневный расход
+      final dailyCost = dailyRawMaterialCost(
+        dailyOutputUnits: 100,
+        consumptionNormPerUnit: 2.0,
+        materialPrice: Money.parse('5.00'),
+      );
+      // 100 * 2.0 * 5 = 1000.00 Br
+      expect(dailyCost, equals(Money.parse('1000.00')));
+
+      // 2. Норма запаса в днях
+      final daysNorm = totalStockNormDays(
+        currentStockDays: 10.0,
+        preparatoryStockDays: 2.0,
+        safetyStockDays: 3.0,
+        transitStockDays: 1.0,
+      );
+      expect(daysNorm, closeTo(16.0, 0.0001));
+
+      // 3. Норматив производственных запасов
+      final stockRes = stockReserveNormative(
+        dailyMaterialCost: dailyCost,
+        totalStockNormDays: daysNorm,
+      );
+      expect(stockRes, equals(Money.parse('16000.00')));
+
+      // 4. Норматив НЗП
+      final wip = workInProgressNormative(
+        dailyProductionCosts: Money.parse('2000.00'),
+        cycleDurationDays: 3.0,
+        costGrowthCoeff: 0.6,
+      );
+      // 2000 * 3 * 0.6 = 3600.00 Br
+      expect(wip, equals(Money.parse('3600.00')));
+
+      // 5. Норматив ГП
+      final fg = finishedGoodsNormative(
+        dailyOutputAtCost: Money.parse('2500.00'),
+        storageDaysNorm: 2.0,
+      );
+      expect(fg, equals(Money.parse('5000.00')));
+
+      // 6. Общий норматив
+      final totalNorm = totalWorkingCapitalNormative(
+        stockReserve: stockRes,
+        workInProgress: wip,
+        finishedGoods: fg,
+        prepaidExpenses: Money.parse('400.00'),
+      );
+      // 16 000 + 3 600 + 5 000 + 400 = 25 000.00 Br
+      expect(totalNorm, equals(Money.parse('25000.00')));
+    });
+  });
+}
