@@ -765,3 +765,36 @@ FormulaResult<double> returnOnDepreciation({
   }
   return FormulaResult.value(profit.kopecks / depreciation.kopecks * 100.0);
 }
+
+/// F215: Обновление износа/состояния оборудования:
+/// Состояние_кон = clamp(Состояние_нач − Нормальный_износ_за_день + Восстановление_от_ремонта, 0.0, 1.0)
+FormulaResult<double> updateEquipmentCondition({
+  required double initialCondition,
+  required double dailyWear,
+  double repairRestoration = 0.0,
+}) {
+  final raw = initialCondition - dailyWear + repairRestoration;
+  final clamped = raw.clamp(0.0, 1.0);
+  final rounded = (clamped * 1000000).round() / 1000000.0;
+  return FormulaResult.value(rounded);
+}
+
+/// Расчёт дневного нормального износа оборудования в зависимости от загрузки (§6):
+/// 0.0015 при загрузке ≤ 80%, ×1.5 (0.00225) при загрузке > 90%.
+double calculateDailyEquipmentWear({required double loadRatio}) {
+  if (loadRatio > 0.90) {
+    return 0.0015 * 1.5; // 0.00225
+  }
+  return 0.0015;
+}
+
+/// F216: Вероятность поломки оборудования за день:
+/// p = clamp(0.001 + 0.02 * (1 - condition)^2, 0.0, 1.0)
+FormulaResult<double> equipmentBreakdownProbability({
+  required double condition,
+}) {
+  final clampedCond = condition.clamp(0.0, 1.0);
+  final diff = 1.0 - clampedCond;
+  final prob = 0.001 + 0.02 * diff * diff;
+  return FormulaResult.value(prob.clamp(0.0, 1.0));
+}

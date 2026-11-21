@@ -34,6 +34,9 @@ class Enterprise {
   /// Множество вышедшего из строя оборудования (id оборудования).
   final Set<String> brokenEquipment;
 
+  /// Оставшиеся дни ремонта для вышедшего из строя оборудования (id оборудования -> дни).
+  final Map<String, int> equipmentRepairDays;
+
   /// Суточный план производства по продуктам (id продукта -> шт/день).
   final Map<String, int> productionPlan;
 
@@ -84,6 +87,7 @@ class Enterprise {
     Map<String, Money>? finishedGoodsBookValue,
     required this.equipmentCondition,
     Set<String>? brokenEquipment,
+    Map<String, int>? equipmentRepairDays,
     Map<String, int>? productionPlan,
     Map<String, int>? lastDailyProduction,
     Map<String, Money>? retailPrices,
@@ -99,6 +103,7 @@ class Enterprise {
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
+       equipmentRepairDays = equipmentRepairDays ?? {},
        productionPlan = productionPlan ?? {},
        lastDailyProduction = lastDailyProduction ?? {},
        retailPrices = retailPrices ?? {},
@@ -377,7 +382,11 @@ class Enterprise {
       (k, v) => MapEntry(k, v.kopecks),
     ),
     'equipmentCondition': equipmentCondition,
-    'brokenEquipment': brokenEquipment.toList(),
+    'brokenEquipment': (brokenEquipment.toList()..sort()),
+    'equipmentRepairDays': Map.fromEntries(
+      equipmentRepairDays.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key)),
+    ),
     'productionPlan': productionPlan,
     'lastDailyProduction': lastDailyProduction,
     'retailPrices': retailPrices.map((k, v) => MapEntry(k, v.kopecks)),
@@ -443,6 +452,13 @@ class Enterprise {
     final broken = (json['brokenEquipment'] as List<dynamic>? ?? const [])
         .cast<String>()
         .toSet();
+
+    final repairDays = <String, int>{};
+    final rawRepair =
+        json['equipmentRepairDays'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawRepair.entries) {
+      repairDays[e.key] = e.value as int;
+    }
 
     final prodPlan = <String, int>{};
     final rawPlan = json['productionPlan'] as Map<String, dynamic>? ?? const {};
@@ -520,6 +536,7 @@ class Enterprise {
       finishedGoodsBookValue: prodBookValue,
       equipmentCondition: eqCond,
       brokenEquipment: broken,
+      equipmentRepairDays: repairDays,
       productionPlan: prodPlan,
       lastDailyProduction: lastProd,
       retailPrices: retPrices,
