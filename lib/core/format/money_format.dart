@@ -1,20 +1,35 @@
-/// Formats monetary amount in [amountInKopecks] to Russian locale notation.
+import '../../engine/money.dart';
+
+/// Formats monetary amount in [amount] (either [Money] or [int] in kopecks) to Russian locale notation.
 ///
 /// Example: `1 250 000,00 Br`
 ///
 /// Parameters:
-/// - [amountInKopecks]: Amount in integer kopecks.
+/// - [amount]: Amount as [Money] or [int] kopecks.
 /// - [showKopecks]: Whether to display fractional kopecks. Defaults to `true`.
 ///   When `false`, rounds half-up to the nearest whole ruble.
 /// - [kopecks]: Alias parameter for [showKopecks] to support both naming styles.
 /// - [symbol]: Currency symbol appended to the string. Defaults to `'Br'`.
 ///   If empty, no currency symbol or trailing separator is added.
 String formatMoney(
-  int amountInKopecks, {
+  Object amount, {
   bool showKopecks = true,
   bool? kopecks,
   String symbol = 'Br',
 }) {
+  final int amountInKopecks;
+  if (amount is int) {
+    amountInKopecks = amount;
+  } else if (amount is Money) {
+    amountInKopecks = (amount as Money).kopecks;
+  } else {
+    throw ArgumentError.value(
+      amount,
+      'amount',
+      'Expected Money or int kopecks, got ${amount.runtimeType}',
+    );
+  }
+
   final displayKopecks = kopecks ?? showKopecks;
   final isNegative = amountInKopecks < 0;
   final absKopecks = amountInKopecks.abs();

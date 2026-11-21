@@ -59,6 +59,7 @@
 ## Этап 1. Ядро движка (только `lib/engine/`, без UI)
 
 ### T10 — Money
+**Статус:** готово
 **Читать:** `AGENTS.md §5`, `ECONOMIC_MODEL.md §1`
 **Сделать:** `extension type Money(int kopecks)`: `+ − ×(int)`, `multiplyRate(double)` с округлением половина-вверх, `fromByn(num)`, `vatFromGross(rate)`, `vatOnNet(rate)`, `netFromGross(rate)`, сравнения, `zero`, `isNegative`, `toJson/fromJson`.
 **Готово, когда:** тесты: округление 0,5 коп. вверх и для отрицательных; `2,10 Br с НДС 10%` → НДС 0,19, без НДС 1,91; сумма частей = целое.

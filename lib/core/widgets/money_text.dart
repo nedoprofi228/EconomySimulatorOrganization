@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
+import '../../engine/money.dart';
 import '../format/money_format.dart';
 
 /// A specialized text widget for rendering monetary amounts formatted according
@@ -23,6 +24,35 @@ class MoneyText extends StatelessWidget {
     this.textAlign,
     super.key,
   });
+
+  /// Convenience constructor taking [Money].
+  MoneyText.fromMoney(
+    Money money, {
+    Key? key,
+    bool showKopecks = true,
+    bool? kopecks,
+    bool showSign = false,
+    String symbol = 'Br',
+    TextStyle? style,
+    Color? color,
+    bool colorize = false,
+    String? prefix,
+    TextOverflow overflow = TextOverflow.ellipsis,
+    TextAlign? textAlign,
+  }) : this(
+         money.kopecks,
+         key: key,
+         showKopecks: showKopecks,
+         kopecks: kopecks,
+         showSign: showSign,
+         symbol: symbol,
+         style: style,
+         color: color,
+         colorize: colorize,
+         prefix: prefix,
+         overflow: overflow,
+         textAlign: textAlign,
+       );
 
   /// Convenience constructor taking rubles (e.g. 2.50) converted to kopecks.
   MoneyText.rubles(
