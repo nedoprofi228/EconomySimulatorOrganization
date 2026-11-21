@@ -12,10 +12,11 @@ void main() {
       () {
         final sim = Simulation.fromPreset(seed: 42);
 
-        // Отключаем продажи, чтобы не было исходящего НДС
+        // Отключаем продажи, чтобы не было исходящего НДС, и фиксированные расходы
         for (final p in sim.enterprise.preset.products) {
           sim.enterprise.productionPlan[p.id] = 0;
         }
+        sim.enterprise.areFixedExpensesEnabled = false;
 
         // 1. Покупаем крупную партию сырья с входящим НДС на счете 18
         // Заказываем упаковку (НДС 20%) и муку (НДС 10%)

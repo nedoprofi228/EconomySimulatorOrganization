@@ -1,4 +1,7 @@
+import '../accounting/accounts.dart';
+import '../formulas/liquidity.dart';
 import '../model/enterprise.dart';
+import '../money.dart';
 import 'base_system.dart';
 import 'depreciation_system.dart';
 import 'payroll_system.dart';
@@ -24,6 +27,35 @@ class AccrualsSystem implements SimulationSubsystem {
     // 2. Начисление амортизации основных средств (§6, §11.4, T26)
     depreciationSystem.processDepreciation(enterprise);
 
-    // 3. Прочие начисления (T27, T28, T29)
+    // 3. Расчёт суточных процентов по кредиту (F207, база 365, §11.7, T27)
+    final dailyInterest = interestForPeriod(
+      remainingPrincipal: enterprise.loanPrincipal,
+      annualInterestRate: enterprise.preset.loanAnnualRate,
+      daysInPeriod: 1,
+      baseDays: 365,
+    );
+    enterprise.dailyLoanInterest = dailyInterest;
+
+    // 4. Начисление процентов по овердрафту при отрицательном остатке денег (§9, §10, T27)
+    final cashBalance = enterprise.ledger.getBalance(Account.a51).netAmount;
+    if (cashBalance < Money.zero) {
+      final overdraftDebt = -cashBalance;
+      final overdraftInterest = interestForPeriod(
+        remainingPrincipal: overdraftDebt,
+        annualInterestRate: enterprise.settings.finance.overdraftRate,
+        daysInPeriod: 1,
+        baseDays: 365,
+      );
+      if (overdraftInterest > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a91Interest,
+          credit: Account.a66,
+          amount: overdraftInterest,
+          description: 'Проценты по овердрафту',
+          tags: ['overdraft', 'interest'],
+        );
+      }
+    }
   }
 }

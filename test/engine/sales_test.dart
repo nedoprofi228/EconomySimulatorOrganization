@@ -76,6 +76,7 @@ void main() {
         // Start simulation with 0 noise
         final sim = Simulation.fromPreset(seed: 42);
         sim.enterprise.isAutoOrderEnabled = false;
+        sim.enterprise.areFixedExpensesEnabled = false;
 
         // Disable noise for exact verification
         sim.enterprise.settings = sim.enterprise.settings.copyWith(

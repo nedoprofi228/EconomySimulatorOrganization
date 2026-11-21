@@ -73,6 +73,24 @@ class Enterprise {
   /// Накопленный непокрытый налоговый убыток прошлых лет для переноса (§4).
   Money accumulatedLossCarryforward;
 
+  /// Текущий остаток основного долга по кредиту банка (§11.7).
+  Money loanPrincipal;
+
+  /// Количество уплаченных ежемесячных платежей по кредиту (0..36).
+  int loanPaymentsMade;
+
+  /// Начисленные за последний день проценты по кредиту (F207).
+  Money dailyLoanInterest;
+
+  /// Накопленные уплаченные проценты по кредиту.
+  Money accumulatedLoanInterest;
+
+  /// Накопленная сумма погашения основного долга по кредиту.
+  Money accumulatedLoanPrincipalRepaid;
+
+  /// Включена ли автоматическая оплата регулярных расходов (§11.6).
+  bool areFixedExpensesEnabled;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -100,6 +118,12 @@ class Enterprise {
     List<EmployeeState>? employees,
     Money? cumulativeYearlyIncomeTaxAccrued,
     Money? accumulatedLossCarryforward,
+    Money? loanPrincipal,
+    this.loanPaymentsMade = 0,
+    Money? dailyLoanInterest,
+    Money? accumulatedLoanInterest,
+    Money? accumulatedLoanPrincipalRepaid,
+    this.areFixedExpensesEnabled = true,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -114,7 +138,12 @@ class Enterprise {
        employees = employees ?? [],
        cumulativeYearlyIncomeTaxAccrued =
            cumulativeYearlyIncomeTaxAccrued ?? Money.zero,
-       accumulatedLossCarryforward = accumulatedLossCarryforward ?? Money.zero;
+       accumulatedLossCarryforward = accumulatedLossCarryforward ?? Money.zero,
+       loanPrincipal = loanPrincipal ?? preset.loanAmount,
+       dailyLoanInterest = dailyLoanInterest ?? Money.zero,
+       accumulatedLoanInterest = accumulatedLoanInterest ?? Money.zero,
+       accumulatedLoanPrincipalRepaid =
+           accumulatedLoanPrincipalRepaid ?? Money.zero;
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -400,6 +429,12 @@ class Enterprise {
     'cumulativeYearlyIncomeTaxAccrued':
         cumulativeYearlyIncomeTaxAccrued.kopecks,
     'accumulatedLossCarryforward': accumulatedLossCarryforward.kopecks,
+    'loanPrincipal': loanPrincipal.kopecks,
+    'loanPaymentsMade': loanPaymentsMade,
+    'dailyLoanInterest': dailyLoanInterest.kopecks,
+    'accumulatedLoanInterest': accumulatedLoanInterest.kopecks,
+    'accumulatedLoanPrincipalRepaid': accumulatedLoanPrincipalRepaid.kopecks,
+    'areFixedExpensesEnabled': areFixedExpensesEnabled,
     'nextOrderId': _nextOrderId,
   };
 
@@ -553,6 +588,18 @@ class Enterprise {
       accumulatedLossCarryforward: Money(
         json['accumulatedLossCarryforward'] as int? ?? 0,
       ),
+      loanPrincipal: json.containsKey('loanPrincipal')
+          ? Money(json['loanPrincipal'] as int)
+          : effectivePreset.loanAmount,
+      loanPaymentsMade: json['loanPaymentsMade'] as int? ?? 0,
+      dailyLoanInterest: Money(json['dailyLoanInterest'] as int? ?? 0),
+      accumulatedLoanInterest: Money(
+        json['accumulatedLoanInterest'] as int? ?? 0,
+      ),
+      accumulatedLoanPrincipalRepaid: Money(
+        json['accumulatedLoanPrincipalRepaid'] as int? ?? 0,
+      ),
+      areFixedExpensesEnabled: json['areFixedExpensesEnabled'] as bool? ?? true,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;
