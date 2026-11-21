@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'calendar.dart';
 import 'model/enterprise.dart';
+import 'model/game_event.dart';
 import 'presets/bakery_preset.dart';
 import 'settings/sim_settings.dart';
 import 'systems/accruals_system.dart';
@@ -57,11 +58,16 @@ class Simulation {
     this.paymentsSystem = const PaymentsSystem(),
     this.accrualsSystem = const AccrualsSystem(),
     this.equipmentWearSystem = const EquipmentWearSystem(),
-    this.eventsSystem = const EventsSystem(),
+    EventsSystem? eventsSystem,
     this.crisisSystem = const CrisisSystem(),
     this.monthCloseSystem = const MonthCloseSystem(),
     List<Map<String, dynamic>>? monthlySnapshots,
-  }) : monthlySnapshots = monthlySnapshots ?? [];
+  }) : eventsSystem = eventsSystem ?? EventsSystem(),
+       monthlySnapshots = monthlySnapshots ?? [];
+
+  /// Ожидающее решение событие (если активно).
+  GameEvent? get pendingEvent => eventsSystem.pendingEvent;
+  set pendingEvent(GameEvent? event) => eventsSystem.pendingEvent = event;
 
   /// Создаёт новую симуляцию со стартовым пресетом пекарни (§11).
   factory Simulation.fromPreset({
@@ -188,6 +194,7 @@ class Simulation {
     'seed': seed,
     'enterprise': enterprise.toJson(),
     'monthlySnapshots': monthlySnapshots,
+    if (pendingEvent != null) 'pendingEvent': pendingEvent!.toJson(),
   };
 
   factory Simulation.fromJson(
@@ -202,10 +209,14 @@ class Simulation {
     final snapshots = (json['monthlySnapshots'] as List<dynamic>? ?? const [])
         .map((s) => s as Map<String, dynamic>)
         .toList();
+    final pending = json['pendingEvent'] != null
+        ? GameEvent.fromJson(json['pendingEvent'] as Map<String, dynamic>)
+        : null;
 
     return Simulation(
       enterprise: enterprise,
       seed: seed,
+      eventsSystem: EventsSystem(pendingEvent: pending),
       monthlySnapshots: snapshots,
     );
   }

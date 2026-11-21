@@ -1,0 +1,318 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/storage/save_storage.dart';
+import '../../../engine/formulas/time_scale.dart';
+import '../../../engine/model/obligation.dart';
+import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/settings/sim_settings.dart';
+import '../../../engine/simulation.dart';
+import 'simulation_event.dart';
+import 'simulation_state.dart';
+
+export 'simulation_event.dart';
+export 'simulation_state.dart';
+
+/// BLoC симулятора предприятия — единственный владелец экземпляра [Simulation] (ARCHITECTURE.md §4).
+class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
+  final SaveStorage _saveStorage;
+  final Stream<Duration>? _customTicker;
+
+  Simulation? _simulation;
+  StreamSubscription<Duration>? _tickerSub;
+
+  double _accumulatedVirtualDays = 0.0;
+  double _dayProgress = 0.0;
+
+  SimulationBloc({
+    SaveStorage? saveStorage,
+    Stream<Duration>? tickerStream,
+    Simulation? initialSimulation,
+  }) : _saveStorage = saveStorage ?? SaveStorage(),
+       _customTicker = tickerStream,
+       super(
+         initialSimulation != null
+             ? SimulationState(
+                 status: SimulationStatus.paused,
+                 speed: 1,
+                 lastSpeed: 1,
+                 view: SimView.fromSimulation(initialSimulation),
+                 revision: 1,
+               )
+             : const SimulationState(),
+       ) {
+    if (initialSimulation != null) {
+      _simulation = initialSimulation;
+    }
+
+    on<GameStarted>(_onGameStarted);
+    on<GameLoaded>(_onGameLoaded);
+    on<PauseToggled>(_onPauseToggled);
+    on<SpeedChanged>(_onSpeedChanged);
+    on<RunToNextEventRequested>(_onRunToNextEventRequested);
+    on<RunToMonthEndRequested>(_onRunToMonthEndRequested);
+    on<DecisionSubmitted>(_onDecisionSubmitted);
+    on<EventChoiceSelected>(_onEventChoiceSelected);
+    on<Ticked>(_onTicked);
+
+    _startTicker();
+  }
+
+  /// Текущий экземпляр симуляции (для чтения отчётов и инспекции).
+  Simulation? get simulation => _simulation;
+
+  void _startTicker() {
+    _tickerSub?.cancel();
+    final stream =
+        _customTicker ??
+        Stream.periodic(
+          const Duration(milliseconds: 50),
+          (count) => const Duration(milliseconds: 50),
+        );
+    _tickerSub = stream.listen((elapsed) {
+      add(Ticked(elapsed));
+    });
+  }
+
+  Future<void> _onGameStarted(
+    GameStarted event,
+    Emitter<SimulationState> emit,
+  ) async {
+    _accumulatedVirtualDays = 0.0;
+    _dayProgress = 0.0;
+
+    _simulation = Simulation.fromPreset(
+      preset: event.preset ?? BakeryPreset.defaultPreset(),
+      settings: event.settings ?? SimSettings.defaults(),
+      seed: event.seed,
+    );
+
+    emit(
+      SimulationState(
+        status: SimulationStatus.running,
+        speed: 1,
+        lastSpeed: 1,
+        view: SimView.fromSimulation(_simulation!),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  Future<void> _onGameLoaded(
+    GameLoaded event,
+    Emitter<SimulationState> emit,
+  ) async {
+    final save = await _saveStorage.loadGame(event.slot);
+    if (save == null) return;
+
+    _simulation = Simulation.fromJson(save.state);
+    _accumulatedVirtualDays = 0.0;
+    _dayProgress = 0.0;
+
+    emit(
+      SimulationState(
+        status: SimulationStatus.paused,
+        speed: save.speed,
+        lastSpeed: save.speed,
+        view: SimView.fromSimulation(_simulation!),
+        revision: state.revision + 1,
+        activeSlot: event.slot,
+      ),
+    );
+  }
+
+  Future<void> _onPauseToggled(
+    PauseToggled event,
+    Emitter<SimulationState> emit,
+  ) async {
+    if (_simulation == null) return;
+
+    if (state.status == SimulationStatus.running) {
+      emit(
+        state.copyWith(
+          status: SimulationStatus.paused,
+          lastSpeed: state.speed,
+          targetMode: () => null,
+          revision: state.revision + 1,
+        ),
+      );
+      await _autosave();
+    } else if (state.status == SimulationStatus.paused) {
+      emit(
+        state.copyWith(
+          status: SimulationStatus.running,
+          speed: state.lastSpeed > 0 ? state.lastSpeed : 1,
+          revision: state.revision + 1,
+        ),
+      );
+    }
+  }
+
+  void _onSpeedChanged(SpeedChanged event, Emitter<SimulationState> emit) {
+    const validSpeeds = [1, 2, 4, 8, 16, 32, 64];
+    if (!validSpeeds.contains(event.speed)) return;
+
+    if (state.status == SimulationStatus.running) {
+      emit(
+        state.copyWith(
+          speed: event.speed,
+          lastSpeed: event.speed,
+          revision: state.revision + 1,
+        ),
+      );
+    } else {
+      emit(
+        state.copyWith(lastSpeed: event.speed, revision: state.revision + 1),
+      );
+    }
+  }
+
+  void _onRunToNextEventRequested(
+    RunToNextEventRequested event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    emit(
+      state.copyWith(
+        status: SimulationStatus.running,
+        targetMode: () => 'nextEvent',
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onRunToMonthEndRequested(
+    RunToMonthEndRequested event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    emit(
+      state.copyWith(
+        status: SimulationStatus.running,
+        targetMode: () => 'monthEnd',
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onDecisionSubmitted(
+    DecisionSubmitted event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    emit(
+      state.copyWith(
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onEventChoiceSelected(
+    EventChoiceSelected event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    _simulation!.pendingEvent = null;
+
+    emit(
+      state.copyWith(
+        status: SimulationStatus.paused,
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  Future<void> _onTicked(Ticked event, Emitter<SimulationState> emit) async {
+    if (_simulation == null || state.status != SimulationStatus.running) {
+      return;
+    }
+
+    final elapsedSeconds = event.elapsed.inMicroseconds / 1000000.0;
+    final baseDaySec = _simulation!.enterprise.settings.time.dayDurationSeconds
+        .toDouble();
+
+    // F190: Прошедшее виртуальное время
+    final f190 = elapsedVirtualDays(
+      elapsedRealSeconds: elapsedSeconds,
+      baseDaySeconds: baseDaySec,
+      speedMultiplier: state.speed.toDouble(),
+    );
+    if (!f190.isDefined) return;
+
+    _accumulatedVirtualDays += f190.valueOrThrow;
+
+    // F191: Дискретные шаги симуляции
+    final f191 = discreteSimulationSteps(_accumulatedVirtualDays);
+    _accumulatedVirtualDays = f191.remainingVirtualDays;
+    _dayProgress = _accumulatedVirtualDays.clamp(0.0, 1.0);
+
+    final steps = f191.stepsToRun;
+    var nextStatus = state.status;
+    String? nextTarget = state.targetMode;
+
+    for (var i = 0; i < steps; i++) {
+      final prevMonth = _simulation!.currentDate.month;
+      _simulation!.step();
+      final currMonth = _simulation!.currentDate.month;
+
+      // Закрытие месяца
+      if (currMonth != prevMonth) {
+        await _autosave();
+        if (state.targetMode == 'monthEnd') {
+          nextStatus = SimulationStatus.paused;
+          nextTarget = null;
+          break;
+        }
+      }
+
+      // Банкротство
+      if (_simulation!.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
+        nextStatus = SimulationStatus.collapsed;
+        nextTarget = null;
+        await _autosave();
+        break;
+      }
+
+      // Событие (пауза посреди пачки шагов)
+      if (_simulation!.pendingEvent != null) {
+        nextStatus = SimulationStatus.awaitingDecision;
+        nextTarget = null;
+        await _autosave();
+        break;
+      }
+    }
+
+    emit(
+      state.copyWith(
+        status: nextStatus,
+        targetMode: () => nextTarget,
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  Future<void> _autosave() async {
+    if (_simulation == null) return;
+    final save = SimulationSave(
+      presetId: 'bakery_default',
+      seed: _simulation!.seed,
+      createdAt: DateTime.now().toIso8601String(),
+      virtualDate: _simulation!.currentDate.toString(),
+      speed: state.speed,
+      state: _simulation!.toJson(),
+      monthlySnapshots: _simulation!.monthlySnapshots,
+      pendingEvent: _simulation!.pendingEvent?.toJson(),
+    );
+    await _saveStorage.saveGame(SaveStorage.autosaveSlot, save);
+  }
+
+  @override
+  Future<void> close() {
+    _tickerSub?.cancel();
+    return super.close();
+  }
+}
