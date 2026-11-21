@@ -375,13 +375,15 @@ IncomeStatement generateIncomeStatement(
 
     // Управленческие расходы (по дебету 90.Управленческие или 26)
     if ((p.debit == Account.a90Admin || p.debit == Account.a26) &&
-        p.credit != Account.a99) {
+        p.credit != Account.a99 &&
+        p.credit != Account.a26) {
       adminKopecks += p.amount.kopecks;
     }
 
     // Коммерческие расходы (по дебету 90.Коммерческие или 44)
     if ((p.debit == Account.a90Selling || p.debit == Account.a44) &&
-        p.credit != Account.a99) {
+        p.credit != Account.a99 &&
+        p.credit != Account.a44) {
       sellingKopecks += p.amount.kopecks;
     }
 

@@ -41,6 +41,9 @@ class Simulation {
   final CrisisSystem crisisSystem;
   final MonthCloseSystem monthCloseSystem;
 
+  /// Снимки состояния предприятия на 1-е число каждого месяца (T29).
+  final List<Map<String, dynamic>> monthlySnapshots;
+
   Simulation({
     required this.enterprise,
     required this.seed,
@@ -57,7 +60,8 @@ class Simulation {
     this.eventsSystem = const EventsSystem(),
     this.crisisSystem = const CrisisSystem(),
     this.monthCloseSystem = const MonthCloseSystem(),
-  });
+    List<Map<String, dynamic>>? monthlySnapshots,
+  }) : monthlySnapshots = monthlySnapshots ?? [];
 
   /// Создаёт новую симуляцию со стартовым пресетом пекарни (§11).
   factory Simulation.fromPreset({
@@ -99,6 +103,11 @@ class Simulation {
   /// 13. Конец месяца: закрытие счетов 90/91 -> 99, налог на прибыль, отчёт
   /// 14. Проверка инвариантов: Активы == Пассивы, запасы >= 0
   void step() {
+    // Снимок состояния предприятия на 1-е число месяца (T29)
+    if (enterprise.currentDate.day == 1) {
+      monthlySnapshots.add(enterprise.toJson());
+    }
+
     final day = enterprise.dayIndex;
 
     // 1. Начало дня
@@ -178,6 +187,7 @@ class Simulation {
   Map<String, dynamic> toJson() => {
     'seed': seed,
     'enterprise': enterprise.toJson(),
+    'monthlySnapshots': monthlySnapshots,
   };
 
   factory Simulation.fromJson(
@@ -189,7 +199,14 @@ class Simulation {
       json['enterprise'] as Map<String, dynamic>,
       preset: preset,
     );
+    final snapshots = (json['monthlySnapshots'] as List<dynamic>? ?? const [])
+        .map((s) => s as Map<String, dynamic>)
+        .toList();
 
-    return Simulation(enterprise: enterprise, seed: seed);
+    return Simulation(
+      enterprise: enterprise,
+      seed: seed,
+      monthlySnapshots: snapshots,
+    );
   }
 }

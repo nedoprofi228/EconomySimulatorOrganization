@@ -19,6 +19,7 @@ class SpoilageSystem implements SimulationSubsystem {
       enterprise.dailySpoilage[product.id] = remaining;
 
       if (remaining <= 0) continue;
+      enterprise.monthlySpoiled += remaining;
 
       final bookVal =
           enterprise.finishedGoodsBookValue[product.id] ?? Money.zero;

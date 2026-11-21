@@ -66,6 +66,7 @@ class SalesSystem implements SimulationSubsystem {
       enterprise.dailySales[product.id] = sold;
 
       if (sold <= 0) continue;
+      enterprise.monthlySold += sold;
 
       // Цена и выручка с НДС
       final priceWithVat =

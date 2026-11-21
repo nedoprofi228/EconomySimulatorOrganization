@@ -5,6 +5,7 @@ import '../calendar.dart';
 import '../formulas/liquidity.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
+import '../reports/monthly_report.dart';
 import '../settings/sim_settings.dart';
 import 'employee.dart';
 import 'material_order.dart';
@@ -108,6 +109,18 @@ class Enterprise {
   /// Флаг принудительного запрета доступного финансирования (для моделирования краха).
   bool forceNoAvailableFinancing;
 
+  /// Сформированные ежемесячные отчёты предприятия (T29).
+  final List<MonthlyReport> monthlyReports;
+
+  /// Количество выпущенной продукции за текущий месяц (натуральные ед., шт).
+  int monthlyProduced;
+
+  /// Количество проданной продукции за текущий месяц (натуральные ед., шт).
+  int monthlySold;
+
+  /// Количество списанной продукции за текущий месяц (натуральные ед., шт).
+  int monthlySpoiled;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -146,6 +159,10 @@ class Enterprise {
     this.cashGapForecast,
     this.isOverdraftEnabled = false,
     this.forceNoAvailableFinancing = false,
+    List<MonthlyReport>? monthlyReports,
+    this.monthlyProduced = 0,
+    this.monthlySold = 0,
+    this.monthlySpoiled = 0,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -166,7 +183,8 @@ class Enterprise {
        accumulatedLoanInterest = accumulatedLoanInterest ?? Money.zero,
        accumulatedLoanPrincipalRepaid =
            accumulatedLoanPrincipalRepaid ?? Money.zero,
-       obligations = obligations ?? [];
+       obligations = obligations ?? [],
+       monthlyReports = monthlyReports ?? [];
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -419,6 +437,11 @@ class Enterprise {
   void advanceDay() {
     currentDate = currentDate.addDays(1);
     dayIndex++;
+    if (currentDate.day == 1) {
+      monthlyProduced = 0;
+      monthlySold = 0;
+      monthlySpoiled = 0;
+    }
   }
 
   /// Проверяет экономические и бухгалтерские инварианты состояния (ARCHITECTURE.md §5 шаг 14).
@@ -484,26 +507,26 @@ class Enterprise {
     'dayIndex': dayIndex,
     'settings': settings.toJson(),
     'ledger': ledger.toJson(),
-    'materialStock': materialStock,
+    'materialStock': Map<String, double>.from(materialStock),
     'materialBookValue': materialBookValue.map(
       (k, v) => MapEntry(k, v.kopecks),
     ),
-    'finishedGoodsStock': finishedGoodsStock,
+    'finishedGoodsStock': Map<String, int>.from(finishedGoodsStock),
     'finishedGoodsBookValue': finishedGoodsBookValue.map(
       (k, v) => MapEntry(k, v.kopecks),
     ),
-    'equipmentCondition': equipmentCondition,
+    'equipmentCondition': Map<String, double>.from(equipmentCondition),
     'brokenEquipment': (brokenEquipment.toList()..sort()),
     'equipmentRepairDays': Map.fromEntries(
       equipmentRepairDays.entries.toList()
         ..sort((a, b) => a.key.compareTo(b.key)),
     ),
-    'productionPlan': productionPlan,
-    'lastDailyProduction': lastDailyProduction,
+    'productionPlan': Map<String, int>.from(productionPlan),
+    'lastDailyProduction': Map<String, int>.from(lastDailyProduction),
     'retailPrices': retailPrices.map((k, v) => MapEntry(k, v.kopecks)),
-    'dailyDemand': dailyDemand,
-    'dailySales': dailySales,
-    'dailySpoilage': dailySpoilage,
+    'dailyDemand': Map<String, int>.from(dailyDemand),
+    'dailySales': Map<String, int>.from(dailySales),
+    'dailySpoilage': Map<String, int>.from(dailySpoilage),
     'reputationCoeff': reputationCoeff,
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
@@ -523,6 +546,10 @@ class Enterprise {
     'crisisLevel': crisisLevel.name,
     'isOverdraftEnabled': isOverdraftEnabled,
     'forceNoAvailableFinancing': forceNoAvailableFinancing,
+    'monthlyReports': monthlyReports.map((r) => r.toJson()).toList(),
+    'monthlyProduced': monthlyProduced,
+    'monthlySold': monthlySold,
+    'monthlySpoiled': monthlySpoiled,
     'nextOrderId': _nextOrderId,
   };
 
@@ -655,6 +682,11 @@ class Enterprise {
             )
             .toList();
 
+    final monthlyReportsList =
+        (json['monthlyReports'] as List<dynamic>? ?? const [])
+            .map((item) => MonthlyReport.fromJson(item as Map<String, dynamic>))
+            .toList();
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -701,6 +733,10 @@ class Enterprise {
       isOverdraftEnabled: json['isOverdraftEnabled'] as bool? ?? false,
       forceNoAvailableFinancing:
           json['forceNoAvailableFinancing'] as bool? ?? false,
+      monthlyReports: monthlyReportsList,
+      monthlyProduced: json['monthlyProduced'] as int? ?? 0,
+      monthlySold: json['monthlySold'] as int? ?? 0,
+      monthlySpoiled: json['monthlySpoiled'] as int? ?? 0,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;
