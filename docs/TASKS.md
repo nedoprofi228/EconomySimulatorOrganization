@@ -49,7 +49,7 @@
 **Готово, когда:** widget-тест переключает все 5 вкладок; состояние вкладки сохраняется при переключении.
 
 ### T03 — Общие виджеты
-**Статус:** —
+**Статус:** готово
 **Читать:** `mockups/03`, `05`, `N02`, `N15`, `N20`
 **Сделать** в `lib/core/widgets/`: `KpiCard`, `SectionCard`, `PageHeader` (назад + заголовок + подзаголовок), `ChipTabs`, `SegmentedTabs`, `StatusBanner` (info/warning/danger/success), `ForecastBadge`, `ValueRow` («подпись — значение», в т.ч. «было → станет»), `MoneyText`, `AppBottomSheet`, `StepperField`, `EmptyState`.
 **Готово, когда:** у каждого виджета widget-тест (рендер + основной параметр); экран-витрина `/debug/widgets` показывает все виджеты.

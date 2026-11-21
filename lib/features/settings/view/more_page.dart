@@ -112,6 +112,12 @@ class _MorePageState extends State<MorePage> {
                       onPressed: () => context.go('/more/about'),
                       child: const Text('О проекте'),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton(
+                      key: const Key('more_page_debug_widgets_button'),
+                      onPressed: () => context.push('/debug/widgets'),
+                      child: const Text('Витрина виджетов (/debug/widgets)'),
+                    ),
                   ],
                 ),
               ),

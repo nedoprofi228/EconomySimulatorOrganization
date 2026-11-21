@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/book/view/book_page.dart';
+import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/home_page.dart';
 import '../features/reports/view/analytics_page.dart';
 import '../features/settings/view/more_page.dart';
@@ -71,6 +72,9 @@ abstract final class AppRoutePaths {
   static const String financialCollapse = '/crisis/collapse';
   static const String replayFromMonth = '/crisis/replay';
 
+  // Debug & Developer tools
+  static const String debugWidgets = '/debug/widgets';
+
   /// Complete list of all screen paths for programmatic verification.
   static const List<String> allScreenPaths = [
     home,
@@ -119,6 +123,7 @@ abstract final class AppRoutePaths {
     anticrisisMeasures,
     financialCollapse,
     replayFromMonth,
+    debugWidgets,
   ];
 }
 
@@ -611,6 +616,17 @@ GoRouter createAppRouter({
             ],
           ),
         ],
+      ),
+
+      // Debug & Showcase tools
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: AppRoutePaths.debugWidgets,
+        pageBuilder: (context, state) => MaterialPage(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: const DebugWidgetsPage(),
+        ),
       ),
 
       // Catch-all route for unknown paths (prevents GoRouter 17 empty matches crash on popRoute)
