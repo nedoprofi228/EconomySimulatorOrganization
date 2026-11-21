@@ -2,11 +2,13 @@ import '../accounting/accounts.dart';
 import '../accounting/ledger.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
+import '../formulas/liquidity.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
 import '../settings/sim_settings.dart';
 import 'employee.dart';
 import 'material_order.dart';
+import 'obligation.dart';
 
 /// Состояние предприятия (пекарни) в симуляции.
 class Enterprise {
@@ -91,6 +93,21 @@ class Enterprise {
   /// Включена ли автоматическая оплата регулярных расходов (§11.6).
   bool areFixedExpensesEnabled;
 
+  /// Список финансовых обязательств предприятия (календарь, просрочки, кредиторка).
+  final List<Obligation> obligations;
+
+  /// Текущий уровень финансового кризиса предприятия (§9).
+  CrisisLevel crisisLevel;
+
+  /// Последний рассчитанный прогноз кассовых разрывов на 30 дней (F214).
+  CashGapForecast? cashGapForecast;
+
+  /// Разрешено ли использование банковского овердрафта (§9, §10).
+  bool isOverdraftEnabled;
+
+  /// Флаг принудительного запрета доступного финансирования (для моделирования краха).
+  bool forceNoAvailableFinancing;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -124,6 +141,11 @@ class Enterprise {
     Money? accumulatedLoanInterest,
     Money? accumulatedLoanPrincipalRepaid,
     this.areFixedExpensesEnabled = true,
+    List<Obligation>? obligations,
+    this.crisisLevel = CrisisLevel.none,
+    this.cashGapForecast,
+    this.isOverdraftEnabled = false,
+    this.forceNoAvailableFinancing = false,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -143,7 +165,8 @@ class Enterprise {
        dailyLoanInterest = dailyLoanInterest ?? Money.zero,
        accumulatedLoanInterest = accumulatedLoanInterest ?? Money.zero,
        accumulatedLoanPrincipalRepaid =
-           accumulatedLoanPrincipalRepaid ?? Money.zero;
+           accumulatedLoanPrincipalRepaid ?? Money.zero,
+       obligations = obligations ?? [];
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -151,6 +174,65 @@ class Enterprise {
     final cond = equipmentCondition[equipmentId];
     if (cond != null && cond <= 0.0) return true;
     return false;
+  }
+
+  /// Доступный остаток денежных средств для проведения платежей.
+  ///
+  /// Учитывает остаток на расчётном счёте 51 и разрешённый овердрафт при его активации.
+  Money get availableCash {
+    final cash51 = ledger.getBalance(Account.a51).netAmount;
+    if (isOverdraftEnabled) {
+      final limit = settings.finance.overdraftLimit;
+      final total = cash51 + limit;
+      return total > Money.zero ? total : Money.zero;
+    } else {
+      return cash51 > Money.zero ? cash51 : Money.zero;
+    }
+  }
+
+  /// Имеется ли у предприятия доступное финансирование для покрытия просрочки (§9).
+  ///
+  /// По умолчанию доступным финансированием является неисчерпанный лимит овердрафта
+  /// (10 000 Br по §10/§11). Если овердрафт исчерпан (остаток на счёте 51 <= -10 000 Br)
+  /// или финансирование недоступно/запрещено, возвращает false.
+  bool get hasAvailableFinancing {
+    if (forceNoAvailableFinancing) return false;
+    final cash51 = ledger.getBalance(Account.a51).netAmount;
+    final remainingOverdraft = settings.finance.overdraftLimit + cash51;
+    return remainingOverdraft > Money.zero;
+  }
+
+  /// Совокупная сумма просроченных обязательств предприятия (§9).
+  Money get totalOverdueAmount {
+    var sum = Money.zero;
+    for (final ob in obligations) {
+      if (!ob.isFullyPaid && ob.isOverdue) {
+        sum = sum + ob.remainingAmount;
+      }
+    }
+    return sum;
+  }
+
+  /// Максимальное число дней непрерывной просрочки среди текущих обязательств (§9).
+  int get maxDaysOverdue {
+    var maxDays = 0;
+    for (final ob in obligations) {
+      if (!ob.isFullyPaid && ob.isOverdue && ob.daysOverdue > maxDays) {
+        maxDays = ob.daysOverdue;
+      }
+    }
+    return maxDays;
+  }
+
+  /// Имеются ли просроченные обязательные платежи (зарплата, налоги, взносы, кредит, аренда).
+  bool get hasOverdueMandatory {
+    return obligations.any(
+      (ob) =>
+          !ob.isFullyPaid &&
+          ob.isOverdue &&
+          ob.isMandatory &&
+          ob.daysOverdue > 0,
+    );
   }
 
   /// Размещает заказ сырья у поставщика (§8, §11.3).
@@ -435,6 +517,12 @@ class Enterprise {
     'accumulatedLoanInterest': accumulatedLoanInterest.kopecks,
     'accumulatedLoanPrincipalRepaid': accumulatedLoanPrincipalRepaid.kopecks,
     'areFixedExpensesEnabled': areFixedExpensesEnabled,
+    'obligations': (obligations.toList()..sort((a, b) => a.id.compareTo(b.id)))
+        .map((o) => o.toJson())
+        .toList(),
+    'crisisLevel': crisisLevel.name,
+    'isOverdraftEnabled': isOverdraftEnabled,
+    'forceNoAvailableFinancing': forceNoAvailableFinancing,
     'nextOrderId': _nextOrderId,
   };
 
@@ -538,6 +626,14 @@ class Enterprise {
         .map((item) => MaterialOrder.fromJson(item as Map<String, dynamic>))
         .toList();
 
+    final obligationList = (json['obligations'] as List<dynamic>? ?? const [])
+        .map((item) => Obligation.fromJson(item as Map<String, dynamic>))
+        .toList();
+
+    final cLevel = json.containsKey('crisisLevel')
+        ? CrisisLevel.values.byName(json['crisisLevel'] as String)
+        : CrisisLevel.none;
+
     final empList =
         (json['employees'] as List<dynamic>?)
             ?.map(
@@ -600,6 +696,11 @@ class Enterprise {
         json['accumulatedLoanPrincipalRepaid'] as int? ?? 0,
       ),
       areFixedExpensesEnabled: json['areFixedExpensesEnabled'] as bool? ?? true,
+      obligations: obligationList,
+      crisisLevel: cLevel,
+      isOverdraftEnabled: json['isOverdraftEnabled'] as bool? ?? false,
+      forceNoAvailableFinancing:
+          json['forceNoAvailableFinancing'] as bool? ?? false,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

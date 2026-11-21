@@ -1,6 +1,7 @@
 import '../accounting/accounts.dart';
 import '../formulas/investments.dart';
 import '../model/enterprise.dart';
+import '../model/obligation.dart';
 import '../money.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
@@ -15,6 +16,9 @@ class PaymentsSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
+    // 0. Погашение ранее возникших просроченных обязательств при наличии денег
+    _processOverdueObligations(enterprise);
+
     // 1. Выплаты по заработной плате (аванс 20-го, расчет и налоги 5-го) (§5, T24)
     const PayrollSystem().processPayments(enterprise, dayIndex, seed);
 
@@ -22,32 +26,93 @@ class PaymentsSystem implements SimulationSubsystem {
     const TaxSystem().processPayments(enterprise, dayIndex, seed);
 
     // 3. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
-    for (final order in enterprise.orders) {
-      if (!order.isPaid &&
-          order.paymentDueDate.compareTo(enterprise.currentDate) <= 0) {
-        order.isPaid = true;
-
-        final material = enterprise.preset.materials.firstWhere(
-          (m) => m.id == order.materialId,
-        );
-
-        // Проводка: Дт 60 Кт 51 — Оплата поставщику сырья
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a60,
-          credit: Account.a51,
-          amount: order.totalCostGross,
-          description: 'Оплата поставщику: ${material.name}',
-          tags: ['payment', 'supplier', order.materialId],
-        );
-      }
-    }
+    _processSupplierPayments(enterprise);
 
     // 4. Регулярные постоянные расходы по календарю (§11.6, T27)
     _processFixedExpenses(enterprise);
 
     // 5. Аннуитетный платёж по кредиту 5-го числа (§11.7, T27)
     _processLoanPayment(enterprise);
+  }
+
+  /// Погашает ранее возникшие просроченные обязательства при появлении свободных денег.
+  void _processOverdueObligations(Enterprise enterprise) {
+    if (enterprise.availableCash <= Money.zero) return;
+
+    for (final ob in enterprise.obligations) {
+      if (ob.isFullyPaid) continue;
+      if (enterprise.availableCash <= Money.zero) break;
+
+      final toPay = enterprise.availableCash >= ob.remainingAmount
+          ? ob.remainingAmount
+          : enterprise.availableCash;
+
+      if (toPay > Money.zero) {
+        final debit = switch (ob.type) {
+          ObligationType.payrollSalary ||
+          ObligationType.payrollAdvance => Account.a70,
+          ObligationType.payrollIncomeTax => Account.a68Pit,
+          ObligationType.payrollFszn => Account.a69,
+          ObligationType.payrollInsurance => Account.a76Insurance,
+          ObligationType.vatTax => Account.a68Vat,
+          ObligationType.profitTax => Account.a68IncomeTax,
+          ObligationType.loanAnnuity => Account.a67,
+          ObligationType.supplierOrder => Account.a60,
+          _ => Account.a60,
+        };
+
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: debit,
+          credit: Account.a51,
+          amount: toPay,
+          description: 'Погашение обязательства: ${ob.description}',
+          tags: ['overdue_payment', ob.id],
+        );
+        ob.paidAmount = ob.paidAmount + toPay;
+        if (ob.isFullyPaid) {
+          ob.isOverdue = false;
+          ob.daysOverdue = 0;
+        }
+      }
+    }
+  }
+
+  /// Оплата поставщикам сырья с контролем платёжеспособности (§11.3, T21, T28).
+  void _processSupplierPayments(Enterprise enterprise) {
+    for (final order in enterprise.orders) {
+      if (!order.isPaid &&
+          order.paymentDueDate.compareTo(enterprise.currentDate) <= 0) {
+        final material = enterprise.preset.materials.firstWhere(
+          (m) => m.id == order.materialId,
+        );
+
+        if (enterprise.availableCash >= order.totalCostGross) {
+          order.isPaid = true;
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: order.totalCostGross,
+            description: 'Оплата поставщику: ${material.name}',
+            tags: ['payment', 'supplier', order.materialId],
+          );
+        } else {
+          final obId = 'order_${order.id}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Оплата поставщику: ${material.name}',
+                type: ObligationType.supplierOrder,
+                dueDate: order.paymentDueDate,
+                originalAmount: order.totalCostGross,
+              ),
+            );
+          }
+        }
+      }
+    }
   }
 
   /// Регулярные ежемесячные постоянные расходы (§11.6):
@@ -65,6 +130,7 @@ class PaymentsSystem implements SimulationSubsystem {
         final isMarketing = exp.name.toLowerCase().contains('маркетинг');
         final debitAccount = isMarketing ? Account.a44 : Account.a26;
 
+        // Начисление затрат и НДС на счёте 60
         if (exp.vatRateBp > 0) {
           final vat = exp.amountGross.vatFromGross(exp.vatRateBp);
           final net = exp.amountGross - vat;
@@ -85,14 +151,6 @@ class PaymentsSystem implements SimulationSubsystem {
             description: 'НДС: ${exp.name}',
             tags: ['fixed_expense', 'vat', exp.name],
           );
-          enterprise.ledger.post(
-            date: enterprise.currentDate,
-            debit: Account.a60,
-            credit: Account.a51,
-            amount: exp.amountGross,
-            description: 'Оплата: ${exp.name}',
-            tags: ['fixed_expense', 'payment', exp.name],
-          );
         } else {
           enterprise.ledger.post(
             date: enterprise.currentDate,
@@ -102,6 +160,10 @@ class PaymentsSystem implements SimulationSubsystem {
             description: '${exp.name}: затраты',
             tags: ['fixed_expense', exp.name],
           );
+        }
+
+        // Оплата с расчётного счёта при наличии средств
+        if (enterprise.availableCash >= exp.amountGross) {
           enterprise.ledger.post(
             date: enterprise.currentDate,
             debit: Account.a60,
@@ -110,6 +172,33 @@ class PaymentsSystem implements SimulationSubsystem {
             description: 'Оплата: ${exp.name}',
             tags: ['fixed_expense', 'payment', exp.name],
           );
+        } else {
+          // Денег не хватило — регистрируем обязательство
+          final obType = exp.name.toLowerCase().contains('аренда')
+              ? ObligationType.rent
+              : (isMarketing
+                    ? ObligationType.marketing
+                    : (exp.name.toLowerCase().contains('бухгалтерия')
+                          ? ObligationType.accountingService
+                          : (exp.name.toLowerCase().contains('коммунальные')
+                                ? ObligationType.utilities
+                                : (exp.name.toLowerCase().contains('то')
+                                      ? ObligationType.maintenance
+                                      : ObligationType.telecomAndSoftware))));
+
+          final obId =
+              'fixed_${exp.name}_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: exp.name,
+                type: obType,
+                dueDate: enterprise.currentDate,
+                originalAmount: exp.amountGross,
+              ),
+            );
+          }
         }
       }
     }
@@ -130,35 +219,59 @@ class PaymentsSystem implements SimulationSubsystem {
     if (enterprise.loanPaymentsMade >= schedule.length) return;
 
     final item = schedule[enterprise.loanPaymentsMade];
-    enterprise.loanPaymentsMade++;
-    enterprise.loanPrincipal = item.remainingDebt;
-    enterprise.accumulatedLoanPrincipalRepaid += item.principalPaid;
-    enterprise.accumulatedLoanInterest += item.interest;
+    final totalPayment = item.interest + item.principalPaid;
 
-    // Проводки платежа по кредиту (§11.7):
-    // 1. Уплата процентов (Дт 91.Проценты Кт 51)
-    // 2. Погашение основного долга (Дт 67 Кт 51)
-    if (item.interest > Money.zero) {
-      enterprise.ledger.post(
-        date: enterprise.currentDate,
-        debit: Account.a91Interest,
-        credit: Account.a51,
-        amount: item.interest,
-        description:
-            'Уплата процентов по кредиту (платёж #${enterprise.loanPaymentsMade})',
-        tags: ['loan', 'interest', 'annuity'],
-      );
-    }
-    if (item.principalPaid > Money.zero) {
-      enterprise.ledger.post(
-        date: enterprise.currentDate,
-        debit: Account.a67,
-        credit: Account.a51,
-        amount: item.principalPaid,
-        description:
-            'Погашение основного долга по кредиту (платёж #${enterprise.loanPaymentsMade})',
-        tags: ['loan', 'principal', 'annuity'],
-      );
+    if (enterprise.availableCash >= totalPayment) {
+      enterprise.loanPaymentsMade++;
+      enterprise.loanPrincipal = item.remainingDebt;
+      enterprise.accumulatedLoanPrincipalRepaid += item.principalPaid;
+      enterprise.accumulatedLoanInterest += item.interest;
+
+      // Проводки платежа по кредиту (§11.7):
+      // 1. Уплата процентов (Дт 91.Проценты Кт 51)
+      // 2. Погашение основного долга (Дт 67 Кт 51)
+      if (item.interest > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a91Interest,
+          credit: Account.a51,
+          amount: item.interest,
+          description:
+              'Уплата процентов по кредиту (платёж #${enterprise.loanPaymentsMade})',
+          tags: ['loan', 'interest', 'annuity'],
+        );
+      }
+      if (item.principalPaid > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a67,
+          credit: Account.a51,
+          amount: item.principalPaid,
+          description:
+              'Погашение основного долга по кредиту (платёж #${enterprise.loanPaymentsMade})',
+          tags: ['loan', 'principal', 'annuity'],
+        );
+      }
+    } else {
+      // Недостаточно денег для аннуитета — регистрируем обязательство
+      final obId =
+          'loan_annuity_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+      if (!enterprise.obligations.any((o) => o.id == obId)) {
+        enterprise.obligations.add(
+          Obligation(
+            id: obId,
+            description:
+                'Аннуитетный платёж по кредиту #${enterprise.loanPaymentsMade + 1}',
+            type: ObligationType.loanAnnuity,
+            dueDate: enterprise.currentDate,
+            originalAmount: totalPayment,
+            metadata: {
+              'interest': item.interest.kopecks,
+              'principal': item.principalPaid.kopecks,
+            },
+          ),
+        );
+      }
     }
   }
 }

@@ -2,6 +2,7 @@ import '../accounting/accounts.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
 import '../model/enterprise.dart';
+import '../model/obligation.dart';
 import '../money.dart';
 import 'base_system.dart';
 
@@ -39,14 +40,29 @@ class TaxSystem implements SimulationSubsystem {
     // 1. Уплата НДС в бюджет (Дт 68.НДС Кт 51)
     final vatPayable = enterprise.ledger.getBalance(Account.a68Vat).credit;
     if (vatPayable > Money.zero) {
-      enterprise.ledger.post(
-        date: curDate,
-        debit: Account.a68Vat,
-        credit: Account.a51,
-        amount: vatPayable,
-        description: 'Уплата НДС в бюджет за налоговый период',
-        tags: ['payment', 'tax', 'vat_payment'],
-      );
+      if (enterprise.availableCash >= vatPayable) {
+        enterprise.ledger.post(
+          date: curDate,
+          debit: Account.a68Vat,
+          credit: Account.a51,
+          amount: vatPayable,
+          description: 'Уплата НДС в бюджет за налоговый период',
+          tags: ['payment', 'tax', 'vat_payment'],
+        );
+      } else {
+        final obId = 'vat_${curDate.year}_${curDate.month}';
+        if (!enterprise.obligations.any((o) => o.id == obId)) {
+          enterprise.obligations.add(
+            Obligation(
+              id: obId,
+              description: 'Уплата НДС в бюджет',
+              type: ObligationType.vatTax,
+              dueDate: curDate,
+              originalAmount: vatPayable,
+            ),
+          );
+        }
+      }
     }
 
     // 2. Уплата налога на прибыль в бюджет (Дт 68.Прибыль Кт 51)
@@ -54,14 +70,29 @@ class TaxSystem implements SimulationSubsystem {
         .getBalance(Account.a68IncomeTax)
         .credit;
     if (incomeTaxPayable > Money.zero) {
-      enterprise.ledger.post(
-        date: curDate,
-        debit: Account.a68IncomeTax,
-        credit: Account.a51,
-        amount: incomeTaxPayable,
-        description: 'Уплата налога на прибыль в бюджет за отчётный квартал',
-        tags: ['payment', 'tax', 'income_tax_payment'],
-      );
+      if (enterprise.availableCash >= incomeTaxPayable) {
+        enterprise.ledger.post(
+          date: curDate,
+          debit: Account.a68IncomeTax,
+          credit: Account.a51,
+          amount: incomeTaxPayable,
+          description: 'Уплата налога на прибыль в бюджет за отчётный квартал',
+          tags: ['payment', 'tax', 'income_tax_payment'],
+        );
+      } else {
+        final obId = 'profit_tax_${curDate.year}_${curDate.month}';
+        if (!enterprise.obligations.any((o) => o.id == obId)) {
+          enterprise.obligations.add(
+            Obligation(
+              id: obId,
+              description: 'Уплата налога на прибыль в бюджет',
+              type: ObligationType.profitTax,
+              dueDate: curDate,
+              originalAmount: incomeTaxPayable,
+            ),
+          );
+        }
+      }
     }
   }
 

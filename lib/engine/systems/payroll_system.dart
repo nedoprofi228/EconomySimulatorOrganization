@@ -1,6 +1,7 @@
 import '../accounting/accounts.dart';
 import '../formulas/payroll.dart';
 import '../model/enterprise.dart';
+import '../model/obligation.dart';
 import '../money.dart';
 import 'base_system.dart';
 
@@ -49,15 +50,30 @@ class PayrollSystem implements SimulationSubsystem {
       }
 
       if (totalAdvance > Money.zero) {
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a70,
-          credit: Account.a51,
-          amount: totalAdvance,
-          description:
-              'Выплата аванса по заработной плате за ${curDate.month} месяц',
-          tags: ['payment', 'payroll', 'advance'],
-        );
+        if (enterprise.availableCash >= totalAdvance) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a70,
+            credit: Account.a51,
+            amount: totalAdvance,
+            description:
+                'Выплата аванса по заработной плате за ${curDate.month} месяц',
+            tags: ['payment', 'payroll', 'advance'],
+          );
+        } else {
+          final obId = 'payroll_advance_${curDate.year}_${curDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Аванс по заработной плате',
+                type: ObligationType.payrollAdvance,
+                dueDate: curDate,
+                originalAmount: totalAdvance,
+              ),
+            );
+          }
+        }
       }
     }
 
@@ -66,40 +82,85 @@ class PayrollSystem implements SimulationSubsystem {
       // А. Выплата оставшейся задолженности работникам («на руки»)
       final unpaidSalary = enterprise.ledger.getBalance(Account.a70).credit;
       if (unpaidSalary > Money.zero) {
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a70,
-          credit: Account.a51,
-          amount: unpaidSalary,
-          description: 'Выплата заработной платы (окончательный расчёт)',
-          tags: ['payment', 'payroll', 'salary_settlement'],
-        );
+        if (enterprise.availableCash >= unpaidSalary) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a70,
+            credit: Account.a51,
+            amount: unpaidSalary,
+            description: 'Выплата заработной платы (окончательный расчёт)',
+            tags: ['payment', 'payroll', 'salary_settlement'],
+          );
+        } else {
+          final obId = 'payroll_salary_${curDate.year}_${curDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Заработная плата (окончательный расчёт)',
+                type: ObligationType.payrollSalary,
+                dueDate: curDate,
+                originalAmount: unpaidSalary,
+              ),
+            );
+          }
+        }
       }
 
       // Б. Перечисление удержанного подоходного налога в бюджет
       final unpaidPit = enterprise.ledger.getBalance(Account.a68Pit).credit;
       if (unpaidPit > Money.zero) {
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a68Pit,
-          credit: Account.a51,
-          amount: unpaidPit,
-          description: 'Уплата подоходного налога в бюджет',
-          tags: ['payment', 'tax', 'tax_pit'],
-        );
+        if (enterprise.availableCash >= unpaidPit) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a68Pit,
+            credit: Account.a51,
+            amount: unpaidPit,
+            description: 'Уплата подоходного налога в бюджет',
+            tags: ['payment', 'tax', 'tax_pit'],
+          );
+        } else {
+          final obId = 'payroll_pit_${curDate.year}_${curDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Подоходный налог с заработной платы',
+                type: ObligationType.payrollIncomeTax,
+                dueDate: curDate,
+                originalAmount: unpaidPit,
+              ),
+            );
+          }
+        }
       }
 
       // В. Перечисление взносов в ФСЗН (34% наниматель + 1% работник = 35%)
       final unpaidFszn = enterprise.ledger.getBalance(Account.a69).credit;
       if (unpaidFszn > Money.zero) {
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a69,
-          credit: Account.a51,
-          amount: unpaidFszn,
-          description: 'Перечисление страховых взносов в ФСЗН (35%)',
-          tags: ['payment', 'tax', 'fszn_payment'],
-        );
+        if (enterprise.availableCash >= unpaidFszn) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a69,
+            credit: Account.a51,
+            amount: unpaidFszn,
+            description: 'Перечисление страховых взносов в ФСЗН (35%)',
+            tags: ['payment', 'tax', 'fszn_payment'],
+          );
+        } else {
+          final obId = 'payroll_fszn_${curDate.year}_${curDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Взносы в ФСЗН',
+                type: ObligationType.payrollFszn,
+                dueDate: curDate,
+                originalAmount: unpaidFszn,
+              ),
+            );
+          }
+        }
       }
 
       // Г. Перечисление взносов в Белгосстрах (0,6%)
@@ -107,14 +168,29 @@ class PayrollSystem implements SimulationSubsystem {
           .getBalance(Account.a76Insurance)
           .credit;
       if (unpaidInsurance > Money.zero) {
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a76Insurance,
-          credit: Account.a51,
-          amount: unpaidInsurance,
-          description: 'Перечисление страховых взносов в Белгосстрах (0,6%)',
-          tags: ['payment', 'insurance', 'belgosstrakh_payment'],
-        );
+        if (enterprise.availableCash >= unpaidInsurance) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a76Insurance,
+            credit: Account.a51,
+            amount: unpaidInsurance,
+            description: 'Перечисление страховых взносов в Белгосстрах (0,6%)',
+            tags: ['payment', 'insurance', 'belgosstrakh_payment'],
+          );
+        } else {
+          final obId = 'payroll_insurance_${curDate.year}_${curDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: 'Страховые взносы в Белгосстрах',
+                type: ObligationType.payrollInsurance,
+                dueDate: curDate,
+                originalAmount: unpaidInsurance,
+              ),
+            );
+          }
+        }
       }
     }
   }
