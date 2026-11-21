@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T11
-- Следующая задача: T12
+- Последняя готовая задача: T12
+- Следующая задача: T13
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 139 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 152 теста прошло, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -19,6 +19,7 @@
 | T03 | готово | 2026-11-21 | format ok, analyze 0, test 111/111 pass | — | Библиотека из 11 общих виджетов (KpiCard, SectionCard, PageHeader, ChipTabs, SegmentedTabs, StatusBanner, ForecastBadge, ValueRow, MoneyText, AppBottomSheet, StepperField, EmptyState), витрина /debug/widgets, 69 новых widget-тестов |
 | T10 | готово | 2026-11-21 | format ok, analyze 0, test 131/131 pass | — | extension type Money(int kopecks), целые bp для ставок, allocate (Hare-Niemeyer), НДС, parse, fromByn, 20 новых unit-тестов |
 | T11 | готово | 2026-11-21 | format ok, analyze 0, test 139/139 pass | — | PCG32 (64-битный детерминированный ГПСЧ, 32-битные чанки для VM/Web), forDay, nextDouble, nextInt, uniform, chance, 8 новых unit-тестов |
+| T12 | готово | 2026-11-21 | format ok, analyze 0, test 152/152 pass | — | SimDate (чистый Dart, Rata Die), високосные годы, dayIndex, 10 праздников РБ, Радуница (2026: 21 апреля, 2027: 11 мая), предпраздничные дни §7, 13 новых unit-тестов |
 
 ## Открытые вопросы
 
