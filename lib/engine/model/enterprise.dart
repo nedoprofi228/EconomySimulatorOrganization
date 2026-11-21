@@ -2,8 +2,10 @@ import '../accounting/accounts.dart';
 import '../accounting/ledger.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
+import '../money.dart';
 import '../presets/bakery_preset.dart';
 import '../settings/sim_settings.dart';
+import 'material_order.dart';
 
 /// Состояние предприятия (пекарни) в симуляции.
 class Enterprise {
@@ -22,6 +24,14 @@ class Enterprise {
   /// Состояние оборудования (id оборудования -> износ/состояние от 0.0 до 1.0).
   final Map<String, double> equipmentCondition;
 
+  /// Список заказов сырья и материалов.
+  final List<MaterialOrder> orders;
+
+  /// Включён ли автозаказ сырья по точке заказа (§8).
+  bool isAutoOrderEnabled;
+
+  int _nextOrderId = 1;
+
   Enterprise({
     required this.currentDate,
     required this.dayIndex,
@@ -31,7 +41,68 @@ class Enterprise {
     required this.materialStock,
     required this.finishedGoodsStock,
     required this.equipmentCondition,
-  });
+    List<MaterialOrder>? orders,
+    this.isAutoOrderEnabled = true,
+  }) : orders = orders ?? [];
+
+  /// Размещает заказ сырья у поставщика (§8, §11.3).
+  MaterialOrder orderMaterial({
+    required String materialId,
+    required double quantity,
+  }) {
+    final material = preset.materials.firstWhere(
+      (m) => m.id == materialId,
+      orElse: () => throw ArgumentError('Неизвестный материал: $materialId'),
+    );
+
+    final net = Money((quantity * material.priceNet.kopecks).round());
+    final vat = net.percentBp(material.vatRateBp);
+    final gross = net + vat;
+
+    final deliveryDate = currentDate.addDays(material.deliveryDays);
+    final paymentDueDate = material.isPrepayment
+        ? currentDate
+        : deliveryDate.addDays(material.deferredPaymentDays);
+
+    final order = MaterialOrder(
+      id: _nextOrderId++,
+      materialId: materialId,
+      quantity: quantity,
+      orderDate: currentDate,
+      deliveryDate: deliveryDate,
+      paymentDueDate: paymentDueDate,
+      totalCostNet: net,
+      vatAmount: vat,
+      totalCostGross: gross,
+      isPrepayment: material.isPrepayment,
+    );
+
+    if (material.isPrepayment) {
+      // Предоплата перечисляется поставщику в день заказа
+      ledger.post(
+        date: currentDate,
+        debit: Account.a60,
+        credit: Account.a51,
+        amount: gross,
+        description: 'Предоплата поставщику: ${material.name}',
+      );
+      order.isPaid = true;
+    }
+
+    orders.add(order);
+    return order;
+  }
+
+  /// Количество материала в пути (заказано, но ещё не доставлено).
+  double materialOnOrder(String materialId) {
+    var onOrder = 0.0;
+    for (final o in orders) {
+      if (o.materialId == materialId && !o.isDelivered) {
+        onOrder += o.quantity;
+      }
+    }
+    return onOrder;
+  }
 
   /// Создаёт предприятие на основе стартового пресета (§11) и настроек (§10).
   ///
@@ -165,6 +236,9 @@ class Enterprise {
     'materialStock': materialStock,
     'finishedGoodsStock': finishedGoodsStock,
     'equipmentCondition': equipmentCondition,
+    'orders': orders.map((o) => o.toJson()).toList(),
+    'isAutoOrderEnabled': isAutoOrderEnabled,
+    'nextOrderId': _nextOrderId,
   };
 
   factory Enterprise.fromJson(
@@ -199,7 +273,11 @@ class Enterprise {
       eqCond[e.key] = (e.value as num).toDouble();
     }
 
-    return Enterprise(
+    final orderList = (json['orders'] as List<dynamic>? ?? const [])
+        .map((item) => MaterialOrder.fromJson(item as Map<String, dynamic>))
+        .toList();
+
+    final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
       settings: settings,
@@ -208,6 +286,12 @@ class Enterprise {
       materialStock: matStock,
       finishedGoodsStock: prodStock,
       equipmentCondition: eqCond,
+      orders: orderList,
+      isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
     );
+    if (json.containsKey('nextOrderId')) {
+      enterprise._nextOrderId = json['nextOrderId'] as int;
+    }
+    return enterprise;
   }
 }

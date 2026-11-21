@@ -1,7 +1,7 @@
 import '../model/enterprise.dart';
 import 'base_system.dart';
 
-/// Подсистема 1: Начало дня (применение решений и отложенных эффектов).
+/// Подсистема 1: Начало дня (применение решений, отложенных эффектов и автозаказ сырья).
 class DayStartSystem implements SimulationSubsystem {
   const DayStartSystem();
 
@@ -10,6 +10,42 @@ class DayStartSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
-    // Каркас T20: реализация в T24 / T25 / T30
+    if (enterprise.isAutoOrderEnabled) {
+      _checkAutoOrders(enterprise);
+    }
+  }
+
+  void _checkAutoOrders(Enterprise enterprise) {
+    for (final material in enterprise.preset.materials) {
+      // Суммарный среднедневной расход материала по плану производства (§11.1, §11.2)
+      var dailyConsumption = 0.0;
+      for (final product in enterprise.preset.products) {
+        final norms = enterprise.preset.consumptionNorms[product.id] ?? {};
+        final norm = norms[material.id] ?? 0.0;
+        dailyConsumption += product.dailyProductionPlan * norm;
+      }
+
+      if (dailyConsumption <= 0.0) continue;
+
+      // Точка заказа = (срок поставки + страховой запас 2 дня) * среднедневной расход (§8)
+      final rop = (material.deliveryDays + 2) * dailyConsumption;
+
+      final currentStock = enterprise.materialStock[material.id] ?? 0.0;
+      final onOrder = enterprise.materialOnOrder(material.id);
+      final totalAvailable = currentStock + onOrder;
+
+      // Если суммарный запас (склад + в пути) опустился до или ниже точки заказа:
+      if (totalAvailable <= rop) {
+        // Объём заказа — до запаса на 7 дней, но не меньше минимальной партии (§8)
+        final targetStock = 7.0 * dailyConsumption;
+        final deficit = targetStock - totalAvailable;
+        var orderQty = deficit > material.minBatch
+            ? deficit
+            : material.minBatch;
+        orderQty = (orderQty * 10).round() / 10.0;
+
+        enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
+      }
+    }
   }
 }

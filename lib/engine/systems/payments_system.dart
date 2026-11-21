@@ -1,3 +1,4 @@
+import '../accounting/accounts.dart';
 import '../model/enterprise.dart';
 import 'base_system.dart';
 
@@ -10,6 +11,26 @@ class PaymentsSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
-    // Каркас T20: реализация в T27
+    // 1. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
+    for (final order in enterprise.orders) {
+      if (!order.isPaid &&
+          order.paymentDueDate.compareTo(enterprise.currentDate) <= 0) {
+        order.isPaid = true;
+
+        final material = enterprise.preset.materials.firstWhere(
+          (m) => m.id == order.materialId,
+        );
+
+        // Проводка: Дт 60 Кт 51 — Оплата поставщику сырья
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a60,
+          credit: Account.a51,
+          amount: order.totalCostGross,
+          description: 'Оплата поставщику: ${material.name}',
+          tags: ['payment', 'supplier', order.materialId],
+        );
+      }
+    }
   }
 }
