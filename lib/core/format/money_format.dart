@@ -1,0 +1,66 @@
+/// Formats monetary amount in [amountInKopecks] to Russian locale notation.
+///
+/// Example: `1 250 000,00 Br`
+///
+/// Parameters:
+/// - [amountInKopecks]: Amount in integer kopecks.
+/// - [showKopecks]: Whether to display fractional kopecks. Defaults to `true`.
+///   When `false`, rounds half-up to the nearest whole ruble.
+/// - [kopecks]: Alias parameter for [showKopecks] to support both naming styles.
+/// - [symbol]: Currency symbol appended to the string. Defaults to `'Br'`.
+///   If empty, no currency symbol or trailing separator is added.
+String formatMoney(
+  int amountInKopecks, {
+  bool showKopecks = true,
+  bool? kopecks,
+  String symbol = 'Br',
+}) {
+  final displayKopecks = kopecks ?? showKopecks;
+  final isNegative = amountInKopecks < 0;
+  final absKopecks = amountInKopecks.abs();
+
+  if (!displayKopecks) {
+    var wholeRubles = absKopecks ~/ 100;
+    final remainder = absKopecks % 100;
+    if (remainder >= 50) {
+      wholeRubles += 1;
+    }
+    final formattedNumber = _formatThousands(wholeRubles);
+    // Prevent negative zero: '-0 Br'
+    final sign = (isNegative && wholeRubles > 0) ? '-' : '';
+    if (symbol.isEmpty) {
+      return '$sign$formattedNumber';
+    }
+    return '$sign$formattedNumber\u00A0$symbol';
+  }
+
+  final wholeRubles = absKopecks ~/ 100;
+  final kopecksPart = (absKopecks % 100).toString().padLeft(2, '0');
+  final formattedRubles = _formatThousands(wholeRubles);
+  final sign = isNegative ? '-' : '';
+  final formattedNumber = '$sign$formattedRubles,$kopecksPart';
+
+  if (symbol.isEmpty) {
+    return formattedNumber;
+  }
+  return '$formattedNumber\u00A0$symbol';
+}
+
+/// Formats integer digits with non-breaking spaces `\u00A0` every 3 digits from right.
+String _formatThousands(int value) {
+  final s = value.toString();
+  if (s.length <= 3) return s;
+
+  final buffer = StringBuffer();
+  final offset = s.length % 3;
+  if (offset > 0) {
+    buffer.write(s.substring(0, offset));
+  }
+  for (var i = offset; i < s.length; i += 3) {
+    if (buffer.isNotEmpty) {
+      buffer.write('\u00A0');
+    }
+    buffer.write(s.substring(i, i + 3));
+  }
+  return buffer.toString();
+}

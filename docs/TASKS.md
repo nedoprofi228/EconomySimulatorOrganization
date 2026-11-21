@@ -34,7 +34,7 @@
 **Готово, когда:** проверки зелёные; `flutter build apk --debug` собирается.
 
 ### T01 — Тема и форматирование
-**Статус:** —
+**Статус:** готово
 **Читать:** `SCREENS.md`, `mockups/03_business_dashboard.png`, `mockups/N02_reports.png`
 **Сделать:**
 - `lib/app/theme/`: `app_colors.dart` (палитра из `TZ §2`), `app_theme.dart` (светлая тема Material 3, скругления карточек, кнопки, чипы, слайдеры как на макетах), `app_text_styles.dart`, `app_spacing.dart`.
