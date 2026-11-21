@@ -64,6 +64,12 @@ class Enterprise {
   /// Список активных работников предприятия (§5, §11.5).
   final List<EmployeeState> employees;
 
+  /// Начисленный с начала года налог на прибыль (для зачёта нарастающим итогом) (§4).
+  Money cumulativeYearlyIncomeTaxAccrued;
+
+  /// Накопленный непокрытый налоговый убыток прошлых лет для переноса (§4).
+  Money accumulatedLossCarryforward;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -88,6 +94,8 @@ class Enterprise {
     List<MaterialOrder>? orders,
     this.isAutoOrderEnabled = true,
     List<EmployeeState>? employees,
+    Money? cumulativeYearlyIncomeTaxAccrued,
+    Money? accumulatedLossCarryforward,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -98,7 +106,10 @@ class Enterprise {
        dailySales = dailySales ?? {},
        dailySpoilage = dailySpoilage ?? {},
        orders = orders ?? [],
-       employees = employees ?? [];
+       employees = employees ?? [],
+       cumulativeYearlyIncomeTaxAccrued =
+           cumulativeYearlyIncomeTaxAccrued ?? Money.zero,
+       accumulatedLossCarryforward = accumulatedLossCarryforward ?? Money.zero;
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -377,6 +388,9 @@ class Enterprise {
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
     'employees': employees.map((e) => e.toJson()).toList(),
+    'cumulativeYearlyIncomeTaxAccrued':
+        cumulativeYearlyIncomeTaxAccrued.kopecks,
+    'accumulatedLossCarryforward': accumulatedLossCarryforward.kopecks,
     'nextOrderId': _nextOrderId,
   };
 
@@ -516,6 +530,12 @@ class Enterprise {
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
       employees: empList,
+      cumulativeYearlyIncomeTaxAccrued: Money(
+        json['cumulativeYearlyIncomeTaxAccrued'] as int? ?? 0,
+      ),
+      accumulatedLossCarryforward: Money(
+        json['accumulatedLossCarryforward'] as int? ?? 0,
+      ),
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

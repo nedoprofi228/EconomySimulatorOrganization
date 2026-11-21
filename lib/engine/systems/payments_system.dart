@@ -2,6 +2,7 @@ import '../accounting/accounts.dart';
 import '../model/enterprise.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
+import 'tax_system.dart';
 
 /// Подсистема 8: Платежи по календарю (аренда, коммунальные, поставщики, зарплата, налоги, кредит).
 class PaymentsSystem implements SimulationSubsystem {
@@ -15,7 +16,10 @@ class PaymentsSystem implements SimulationSubsystem {
     // 1. Выплаты по заработной плате (аванс 20-го, расчет и налоги 5-го) (§5, T24)
     const PayrollSystem().processPayments(enterprise, dayIndex, seed);
 
-    // 2. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
+    // 2. Уплата НДС и налога на прибыль 22-го числа (§3, §4, T25)
+    const TaxSystem().processPayments(enterprise, dayIndex, seed);
+
+    // 3. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
     for (final order in enterprise.orders) {
       if (!order.isPaid &&
           order.paymentDueDate.compareTo(enterprise.currentDate) <= 0) {

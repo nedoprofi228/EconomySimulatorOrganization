@@ -1,0 +1,165 @@
+import '../accounting/accounts.dart';
+import '../accounting/statements.dart';
+import '../calendar.dart';
+import '../model/enterprise.dart';
+import '../money.dart';
+import 'base_system.dart';
+
+/// Подсистема 8 & 13: НДС и налог на прибыль (§3, §4).
+///
+/// Реализует:
+/// 1. В последний день налогового периода (квартал или месяц):
+///    - Зачёт входного НДС (Дт 68.НДС Кт 18) на сумму min(входной НДС, исходящий НДС).
+///    - Превышение входного НДС остаётся на счёте 18 и переносится на следующий период.
+///    - Начисление налога на прибыль за квартал (Дт 99 Кт 68.Прибыль) нарастающим итогом
+///      с начала года с учётом переноса убытков.
+/// 2. 22-го числа месяца, следующего за периодом:
+///    - Уплата НДС в бюджет: Дт 68.НДС Кт 51.
+///    - Уплата налога на прибыль в бюджет: Дт 68.Прибыль Кт 51.
+class TaxSystem implements SimulationSubsystem {
+  const TaxSystem();
+
+  @override
+  String get name => 'Tax';
+
+  @override
+  void step(Enterprise enterprise, int dayIndex, int seed) {
+    processPayments(enterprise, dayIndex, seed);
+    processQuarterAccruals(enterprise, dayIndex, seed);
+  }
+
+  /// Уплата налогов по календарю 22-го числа (Шаг 8 симуляции).
+  void processPayments(Enterprise enterprise, int dayIndex, int seed) {
+    final curDate = enterprise.currentDate;
+    final taxSettings = enterprise.settings.tax;
+
+    // Уплата налогов производится 22-го числа (§3, §4)
+    if (curDate.day != taxSettings.vatPaymentDay) return;
+
+    // 1. Уплата НДС в бюджет (Дт 68.НДС Кт 51)
+    final vatPayable = enterprise.ledger.getBalance(Account.a68Vat).credit;
+    if (vatPayable > Money.zero) {
+      enterprise.ledger.post(
+        date: curDate,
+        debit: Account.a68Vat,
+        credit: Account.a51,
+        amount: vatPayable,
+        description: 'Уплата НДС в бюджет за налоговый период',
+        tags: ['payment', 'tax', 'vat_payment'],
+      );
+    }
+
+    // 2. Уплата налога на прибыль в бюджет (Дт 68.Прибыль Кт 51)
+    final incomeTaxPayable = enterprise.ledger
+        .getBalance(Account.a68IncomeTax)
+        .credit;
+    if (incomeTaxPayable > Money.zero) {
+      enterprise.ledger.post(
+        date: curDate,
+        debit: Account.a68IncomeTax,
+        credit: Account.a51,
+        amount: incomeTaxPayable,
+        description: 'Уплата налога на прибыль в бюджет за отчётный квартал',
+        tags: ['payment', 'tax', 'income_tax_payment'],
+      );
+    }
+  }
+
+  /// Начисления налогов и зачёт НДС на конец налогового периода (Шаг 13 симуляции).
+  void processQuarterAccruals(Enterprise enterprise, int dayIndex, int seed) {
+    final curDate = enterprise.currentDate;
+    final isLastDay = curDate.addDays(1).month != curDate.month;
+    if (!isLastDay) return;
+
+    final taxSettings = enterprise.settings.tax;
+    final isQuarterEnd =
+        curDate.month == 3 ||
+        curDate.month == 6 ||
+        curDate.month == 9 ||
+        curDate.month == 12;
+
+    // 1. Зачёт входного НДС по приобретённым ценностям (§3)
+    if (taxSettings.isVatEnabled) {
+      final isVatPeriodEnd = !taxSettings.vatPeriodQuarter || isQuarterEnd;
+      if (isVatPeriodEnd) {
+        final inputVat = enterprise.ledger.getBalance(Account.a18).debit;
+        final outputVat = enterprise.ledger.getBalance(Account.a68Vat).credit;
+
+        if (inputVat > Money.zero && outputVat > Money.zero) {
+          final deductibleVat = inputVat < outputVat ? inputVat : outputVat;
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a68Vat,
+            credit: Account.a18,
+            amount: deductibleVat,
+            description:
+                'Зачёт входного НДС по приобретённым ценностям за ${isQuarterEnd ? '${curDate.month ~/ 3} квартал' : '${curDate.month} месяц'}',
+            tags: ['accrual', 'tax', 'vat_offset'],
+          );
+        }
+      }
+    }
+
+    // 2. Начисление налога на прибыль за квартал (§4)
+    if (isQuarterEnd) {
+      final fromDate = SimDate(curDate.year, 1, 1);
+      final stmt = generateIncomeStatement(
+        enterprise.ledger,
+        from: fromDate,
+        to: curDate,
+      );
+
+      var taxableProfit = stmt.profitBeforeTax;
+
+      // Зачёт накопленных убытков прошлых лет (перенос убытка)
+      if (taxSettings.lossCarryforward &&
+          enterprise.accumulatedLossCarryforward > Money.zero) {
+        if (taxableProfit > Money.zero) {
+          final lossOffset =
+              taxableProfit < enterprise.accumulatedLossCarryforward
+              ? taxableProfit
+              : enterprise.accumulatedLossCarryforward;
+          taxableProfit = taxableProfit - lossOffset;
+        }
+      }
+
+      // При убытке налоговая база равна 0, налог не начисляется
+      if (taxableProfit > Money.zero) {
+        final Money totalTaxCumulative;
+        if (taxableProfit > taxSettings.incomeTaxHighThreshold) {
+          final baseTax = taxSettings.incomeTaxHighThreshold.percentBp(
+            taxSettings.incomeTaxRateBp,
+          );
+          final excessTax = (taxableProfit - taxSettings.incomeTaxHighThreshold)
+              .percentBp(taxSettings.incomeTaxHighRateBp);
+          totalTaxCumulative = baseTax + excessTax;
+        } else {
+          totalTaxCumulative = taxableProfit.percentBp(
+            taxSettings.incomeTaxRateBp,
+          );
+        }
+
+        final taxDue =
+            totalTaxCumulative - enterprise.cumulativeYearlyIncomeTaxAccrued;
+        if (taxDue > Money.zero) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a99,
+            credit: Account.a68IncomeTax,
+            amount: taxDue,
+            description:
+                'Начисление налога на прибыль за ${curDate.month ~/ 3} квартал',
+            tags: ['accrual', 'tax', 'income_tax_accrual'],
+          );
+          enterprise.cumulativeYearlyIncomeTaxAccrued =
+              enterprise.cumulativeYearlyIncomeTaxAccrued + taxDue;
+        }
+      }
+    }
+  }
+
+  /// Сброс налоговой базы налога на прибыль в начале нового календарного года.
+  void resetYearlyTaxBase(Enterprise enterprise) {
+    enterprise.cumulativeYearlyIncomeTaxAccrued = Money.zero;
+  }
+}
