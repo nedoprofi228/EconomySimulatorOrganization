@@ -27,6 +27,13 @@ void main() {
       expect(Money.fromKopecks(500), const Money(500));
       expect(Money.fromKopecks(-500), const Money(-500));
     });
+
+    test('toByn converts kopecks to rubles as double', () {
+      expect(const Money(210).toByn(), 2.10);
+      expect(const Money(0).toByn(), 0.0);
+      expect(const Money(-350).toByn(), -3.50);
+      expect(const Money(5).toByn(), 0.05);
+    });
   });
 
   group('Money.parse', () {

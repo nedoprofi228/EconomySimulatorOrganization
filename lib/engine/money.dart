@@ -94,6 +94,11 @@ extension type const Money(int kopecks) {
     );
   }
 
+  /// Converts this amount to rubles (BYN) as a double.
+  ///
+  /// Example: `Money(210).toByn()` -> `2.10`.
+  double toByn() => kopecks / 100.0;
+
   /// Serializes [Money] to an integer number of kopecks.
   int toJson() => kopecks;
 

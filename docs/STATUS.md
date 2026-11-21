@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T12
-- Следующая задача: T13
+- Последняя готовая задача: T13
+- Следующая задача: T14
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 152 теста прошло, 0 упало (All tests passed!)
+- `flutter test`: 181 тест прошёл, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -20,6 +20,7 @@
 | T10 | готово | 2026-11-21 | format ok, analyze 0, test 131/131 pass | — | extension type Money(int kopecks), целые bp для ставок, allocate (Hare-Niemeyer), НДС, parse, fromByn, 20 новых unit-тестов |
 | T11 | готово | 2026-11-21 | format ok, analyze 0, test 139/139 pass | — | PCG32 (64-битный детерминированный ГПСЧ, 32-битные чанки для VM/Web), forDay, nextDouble, nextInt, uniform, chance, 8 новых unit-тестов |
 | T12 | готово | 2026-11-21 | format ok, analyze 0, test 152/152 pass | — | SimDate (чистый Dart, Rata Die), високосные годы, dayIndex, 10 праздников РБ, Радуница (2026: 21 апреля, 2027: 11 мая), предпраздничные дни §7, 13 новых unit-тестов |
+| T13 | готово | 2026-11-21 | format ok, analyze 0, test 181/181 pass | — | Формулы CVP, затрат и цен: FormulaResult<T>, F001-F002, F147-F167, F197, F218, контрпример аудита (P=100, v=70, F=100 -> Q0_теор 3.333, Q0_цел 4, B0_теор 333.33, B0_цел 400), 29 новых unit-тестов |
 
 ## Открытые вопросы
 
