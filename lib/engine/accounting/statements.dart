@@ -234,11 +234,14 @@ BalanceSheet generateBalanceSheet(Ledger ledger, {required SimDate asOf}) {
 
   final vatReceivable = bal(Account.a18).debit;
 
-  // Дебиторка: 62 (Дт) + авансы поставщикам 60 (Дт) + дебиторка 76 (Дт)
+  // Дебиторка: 62 (Дт) + авансы поставщикам 60 (Дт) + дебиторка 76 (Дт) + переплаты 68/69/70 (Дт)
   final ar62 = bal(Account.a62).debit;
   final ar60 = bal(Account.a60).debit;
   final ar76 = bal(Account.a76, includeSubaccounts: true).debit;
-  final accountsReceivable = ar62 + ar60 + ar76;
+  final ar68 = bal(Account.a68, includeSubaccounts: true).debit;
+  final ar69 = bal(Account.a69).debit;
+  final ar70 = bal(Account.a70).debit;
+  final accountsReceivable = ar62 + ar60 + ar76 + ar68 + ar69 + ar70;
 
   final cash50 = bal(Account.a50).debit;
   final cash51 = bal(Account.a51).debit;
@@ -271,7 +274,13 @@ BalanceSheet generateBalanceSheet(Ledger ledger, {required SimDate asOf}) {
   final longTerm = bal(Account.a67).credit - bal(Account.a67).debit;
 
   // V. Краткосрочные обязательства
-  final shortTerm = bal(Account.a66).credit - bal(Account.a66).debit;
+  // Краткосрочные кредиты (66) + овердрафт по денежным счетам (50, 51, 57)
+  final overdraft =
+      bal(Account.a51).credit +
+      bal(Account.a50).credit +
+      bal(Account.a57).credit;
+  final shortTerm =
+      (bal(Account.a66).credit - bal(Account.a66).debit) + overdraft;
   final apSuppliers = bal(Account.a60).credit;
   final taxesPayable = bal(Account.a68, includeSubaccounts: true).credit;
   final socialInsurance = bal(Account.a69).credit;

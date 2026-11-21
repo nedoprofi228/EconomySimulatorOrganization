@@ -11,6 +11,10 @@ void main() {
       () {
         final sim = Simulation.fromPreset(seed: 42);
         sim.enterprise.isAutoOrderEnabled = false;
+        // Without production:
+        for (final p in sim.enterprise.preset.products) {
+          sim.enterprise.productionPlan[p.id] = 0;
+        }
 
         // In T21 baseline: run 60 days without sales/production
         sim.runDays(60);
@@ -46,6 +50,9 @@ void main() {
       () {
         final sim = Simulation.fromPreset(seed: 42);
         sim.enterprise.isAutoOrderEnabled = false;
+        for (final p in sim.enterprise.preset.products) {
+          sim.enterprise.productionPlan[p.id] = 0;
+        }
 
         // Day 0: Order 500 kg flour on 2026-01-01
         // Flour: priceNet = 1.15 Br, 10% VAT
@@ -123,6 +130,10 @@ void main() {
       'prepayment order (butter): paid immediately on order day Dt 60 Ct 51, arrives in 1 day',
       () {
         final sim = Simulation.fromPreset(seed: 42);
+        sim.enterprise.isAutoOrderEnabled = false;
+        for (final p in sim.enterprise.preset.products) {
+          sim.enterprise.productionPlan[p.id] = 0;
+        }
 
         // Butter: 20 kg, priceNet = 18.00 Br, 10% VAT, delivery 1 day, prepayment
         // Net = 360.00 Br, VAT = 36.00 Br, Gross = 396.00 Br

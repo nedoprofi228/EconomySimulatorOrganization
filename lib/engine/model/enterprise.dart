@@ -18,11 +18,26 @@ class Enterprise {
   /// Физические остатки сырья на складе (id материала -> количество в кг/шт).
   final Map<String, double> materialStock;
 
+  /// Балансовая стоимость запасов сырья на счёте 10 (id материала -> Money).
+  final Map<String, Money> materialBookValue;
+
   /// Физические остатки готовой продукции на складе (id продукта -> количество в шт).
   final Map<String, int> finishedGoodsStock;
 
+  /// Балансовая стоимость готовой продукции на счёте 43 (id продукта -> Money).
+  final Map<String, Money> finishedGoodsBookValue;
+
   /// Состояние оборудования (id оборудования -> износ/состояние от 0.0 до 1.0).
   final Map<String, double> equipmentCondition;
+
+  /// Множество вышедшего из строя оборудования (id оборудования).
+  final Set<String> brokenEquipment;
+
+  /// Суточный план производства по продуктам (id продукта -> шт/день).
+  final Map<String, int> productionPlan;
+
+  /// Фактический выпуск продукции за последний рабочий день (id продукта -> шт).
+  final Map<String, int> lastDailyProduction;
 
   /// Список заказов сырья и материалов.
   final List<MaterialOrder> orders;
@@ -39,11 +54,29 @@ class Enterprise {
     required this.preset,
     required this.ledger,
     required this.materialStock,
+    Map<String, Money>? materialBookValue,
     required this.finishedGoodsStock,
+    Map<String, Money>? finishedGoodsBookValue,
     required this.equipmentCondition,
+    Set<String>? brokenEquipment,
+    Map<String, int>? productionPlan,
+    Map<String, int>? lastDailyProduction,
     List<MaterialOrder>? orders,
     this.isAutoOrderEnabled = true,
-  }) : orders = orders ?? [];
+  }) : materialBookValue = materialBookValue ?? {},
+       finishedGoodsBookValue = finishedGoodsBookValue ?? {},
+       brokenEquipment = brokenEquipment ?? {},
+       productionPlan = productionPlan ?? {},
+       lastDailyProduction = lastDailyProduction ?? {},
+       orders = orders ?? [];
+
+  /// Проверяет, выведено ли оборудование из строя (поломка).
+  bool isEquipmentBroken(String equipmentId) {
+    if (brokenEquipment.contains(equipmentId)) return true;
+    final cond = equipmentCondition[equipmentId];
+    if (cond != null && cond <= 0.0) return true;
+    return false;
+  }
 
   /// Размещает заказ сырья у поставщика (§8, §11.3).
   MaterialOrder orderMaterial({
@@ -156,16 +189,22 @@ class Enterprise {
       description: 'Ввод остатка долгосрочного кредита банка',
     );
 
-    // Начальные физические остатки материалов
+    // Начальные физические остатки и балансовая стоимость материалов
     final matStock = <String, double>{};
+    final matBookValue = <String, Money>{};
     for (final mat in preset.materials) {
       matStock[mat.id] = mat.initialStock;
+      matBookValue[mat.id] = mat.initialStockCost;
     }
 
-    // Начальные остатки готовой продукции (0 на утро 1 января)
+    // Начальные остатки и стоимость готовой продукции (0 на утро 1 января)
     final prodStock = <String, int>{};
+    final prodBookValue = <String, Money>{};
+    final prodPlan = <String, int>{};
     for (final prod in preset.products) {
       prodStock[prod.id] = 0;
+      prodBookValue[prod.id] = Money.zero;
+      prodPlan[prod.id] = prod.dailyProductionPlan;
     }
 
     // Начальное состояние оборудования (1.0 = новое / исправное)
@@ -181,8 +220,11 @@ class Enterprise {
       preset: preset,
       ledger: ledger,
       materialStock: matStock,
+      materialBookValue: matBookValue,
       finishedGoodsStock: prodStock,
+      finishedGoodsBookValue: prodBookValue,
       equipmentCondition: eqCondition,
+      productionPlan: prodPlan,
     );
   }
 
@@ -226,6 +268,28 @@ class Enterprise {
         'Состояние оборудования ${entry.key} вне диапазона [0, 1]: ${entry.value}',
       );
     }
+
+    // 5. Балансовая стоимость материалов равна сальдо счёта 10
+    final bal10 = ledger.getBalance(Account.a10);
+    final sumMatBook = materialBookValue.values.fold(
+      Money.zero,
+      (s, m) => s + m,
+    );
+    assert(
+      bal10.netAmount == sumMatBook,
+      'Сальдо счета 10 (${bal10.netAmount}) не совпадает со складской стоимостью сырья ($sumMatBook)',
+    );
+
+    // 6. Балансовая стоимость готовой продукции равна сальдо счёта 43
+    final bal43 = ledger.getBalance(Account.a43);
+    final sumProdBook = finishedGoodsBookValue.values.fold(
+      Money.zero,
+      (s, p) => s + p,
+    );
+    assert(
+      bal43.netAmount == sumProdBook,
+      'Сальдо счета 43 (${bal43.netAmount}) не совпадает со стоимостью готовой продукции ($sumProdBook)',
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -234,8 +298,17 @@ class Enterprise {
     'settings': settings.toJson(),
     'ledger': ledger.toJson(),
     'materialStock': materialStock,
+    'materialBookValue': materialBookValue.map(
+      (k, v) => MapEntry(k, v.kopecks),
+    ),
     'finishedGoodsStock': finishedGoodsStock,
+    'finishedGoodsBookValue': finishedGoodsBookValue.map(
+      (k, v) => MapEntry(k, v.kopecks),
+    ),
     'equipmentCondition': equipmentCondition,
+    'brokenEquipment': brokenEquipment.toList(),
+    'productionPlan': productionPlan,
+    'lastDailyProduction': lastDailyProduction,
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
     'nextOrderId': _nextOrderId,
@@ -259,6 +332,13 @@ class Enterprise {
       matStock[e.key] = (e.value as num).toDouble();
     }
 
+    final matBookValue = <String, Money>{};
+    final rawMatBook =
+        json['materialBookValue'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawMatBook.entries) {
+      matBookValue[e.key] = Money(e.value as int);
+    }
+
     final prodStock = <String, int>{};
     final rawProd =
         json['finishedGoodsStock'] as Map<String, dynamic>? ?? const {};
@@ -266,11 +346,35 @@ class Enterprise {
       prodStock[e.key] = e.value as int;
     }
 
+    final prodBookValue = <String, Money>{};
+    final rawProdBook =
+        json['finishedGoodsBookValue'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawProdBook.entries) {
+      prodBookValue[e.key] = Money(e.value as int);
+    }
+
     final eqCond = <String, double>{};
     final rawEq =
         json['equipmentCondition'] as Map<String, dynamic>? ?? const {};
     for (final e in rawEq.entries) {
       eqCond[e.key] = (e.value as num).toDouble();
+    }
+
+    final broken = (json['brokenEquipment'] as List<dynamic>? ?? const [])
+        .cast<String>()
+        .toSet();
+
+    final prodPlan = <String, int>{};
+    final rawPlan = json['productionPlan'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawPlan.entries) {
+      prodPlan[e.key] = e.value as int;
+    }
+
+    final lastProd = <String, int>{};
+    final rawLast =
+        json['lastDailyProduction'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawLast.entries) {
+      lastProd[e.key] = e.value as int;
     }
 
     final orderList = (json['orders'] as List<dynamic>? ?? const [])
@@ -284,8 +388,13 @@ class Enterprise {
       preset: effectivePreset,
       ledger: ledger,
       materialStock: matStock,
+      materialBookValue: matBookValue,
       finishedGoodsStock: prodStock,
+      finishedGoodsBookValue: prodBookValue,
       equipmentCondition: eqCond,
+      brokenEquipment: broken,
+      productionPlan: prodPlan,
+      lastDailyProduction: lastProd,
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
     );

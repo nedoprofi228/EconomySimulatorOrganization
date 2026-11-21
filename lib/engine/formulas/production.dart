@@ -1,0 +1,186 @@
+import 'dart:math' as math;
+import 'result.dart';
+
+/// Экономические формулы производственной программы, мощностей и ограничений выпуска.
+/// Каталог формул: F008–F028, F192.
+
+/// F008: Календарный фонд времени оборудования (Фкал = Календарные дни * 24 ч).
+int calendarTimeFundHours(int calendarDays) {
+  if (calendarDays < 0) return 0;
+  return calendarDays * 24;
+}
+
+/// F009: Режимный фонд времени (Фреж = Рабочие дни * Часов за смену * Число смен - Сокращения).
+int regimeTimeFundHours({
+  required int workingDays,
+  required double hoursPerShift,
+  required int shiftsCount,
+  int preHolidayReductionHours = 0,
+}) {
+  if (workingDays <= 0 || hoursPerShift <= 0 || shiftsCount <= 0) return 0;
+  final total =
+      (workingDays * hoursPerShift * shiftsCount).round() -
+      preHolidayReductionHours;
+  return total > 0 ? total : 0;
+}
+
+/// F010: Эффективный фонд времени оборудования (Фэфф = Фреж - Время плановых ремонтов).
+int effectiveTimeFundHours({
+  required int regimeFundHours,
+  required int plannedMaintenanceHours,
+}) {
+  final eff = regimeFundHours - plannedMaintenanceHours;
+  return eff > 0 ? eff : 0;
+}
+
+/// F011: Мощность одного станка (М1 = Пчас * Фгод).
+double singleMachineCapacity({
+  required double hourlyProductivity,
+  required double annualFundHours,
+}) {
+  if (hourlyProductivity < 0 || annualFundHours < 0) return 0.0;
+  return hourlyProductivity * annualFundHours;
+}
+
+/// F012: Входная мощность однотипных станков (Мвх = Nнач * М1).
+double initialTotalCapacity({
+  required int initialMachineCount,
+  required double singleCapacity,
+}) {
+  if (initialMachineCount <= 0 || singleCapacity <= 0) return 0.0;
+  return initialMachineCount * singleCapacity;
+}
+
+/// F013: Количество станков на конец периода (Nкон = Nнач + Nвв - Nвыб).
+int endingMachineCount({
+  required int initialCount,
+  required int addedCount,
+  required int retiredCount,
+}) {
+  final count = initialCount + addedCount - retiredCount;
+  return count > 0 ? count : 0;
+}
+
+/// F014: Выходная мощность однотипных станков (Мвых = Nкон * М1).
+double endingTotalCapacity({
+  required int endingMachineCount,
+  required double singleCapacity,
+}) {
+  if (endingMachineCount <= 0 || singleCapacity <= 0) return 0.0;
+  return endingMachineCount * singleCapacity;
+}
+
+/// F015: Выходная мощность с вводом/выбытием (Мвых = Мвх + Мввед - Мвыб).
+double endingCapacityWithFlows({
+  required double initialCapacity,
+  required double addedCapacity,
+  required double retiredCapacity,
+}) {
+  final cap = initialCapacity + addedCapacity - retiredCapacity;
+  return cap > 0 ? cap : 0.0;
+}
+
+/// F016: Среднегодовое количество станков (Nср).
+double averageAnnualMachineCount({
+  required int initialCount,
+  required List<({int count, int monthsOperated})> additions,
+  required List<({int count, int monthsNotOperated})> retirements,
+}) {
+  var avg = initialCount.toDouble();
+  for (final add in additions) {
+    avg += add.count * (add.monthsOperated / 12.0);
+  }
+  for (final ret in retirements) {
+    avg -= ret.count * (ret.monthsNotOperated / 12.0);
+  }
+  return avg > 0 ? avg : 0.0;
+}
+
+/// F017: Среднегодовая производственная мощность (Мср).
+double averageAnnualCapacity({
+  required double initialCapacity,
+  required List<({double capacity, int monthsOperated})> additions,
+  required List<({double capacity, int monthsNotOperated})> retirements,
+}) {
+  var avg = initialCapacity;
+  for (final add in additions) {
+    avg += add.capacity * (add.monthsOperated / 12.0);
+  }
+  for (final ret in retirements) {
+    avg -= ret.capacity * (ret.monthsNotOperated / 12.0);
+  }
+  return avg > 0 ? avg : 0.0;
+}
+
+/// F018: Коэффициент использования мощности (Кисп = Qфакт / Мср).
+FormulaResult<double> capacityUtilizationRate({
+  required double actualOutput,
+  required double averageCapacity,
+}) {
+  if (averageCapacity <= 0) {
+    return const FormulaResult.undefined('Среднегодовая мощность <= 0');
+  }
+  if (actualOutput < 0) {
+    return const FormulaResult.undefined('Фактический выпуск < 0');
+  }
+  return FormulaResult.value(actualOutput / averageCapacity);
+}
+
+/// F021: Недостаток мощности/выпуска (Qдефицит = max(0, Qзаказ - Qвозможн)).
+int capacityDeficit({
+  required int orderQuantity,
+  required int feasibleCapacity,
+}) {
+  final diff = orderQuantity - feasibleCapacity;
+  return diff > 0 ? diff : 0;
+}
+
+/// F022: Требуемое число дополнительных станков (Nдоп).
+int requiredAdditionalMachines({
+  required int deficitQuantity,
+  required double newMachineCapacity,
+  required double utilizationCoeff,
+  int operatingMonths = 12,
+}) {
+  if (deficitQuantity <= 0) return 0;
+  final denom =
+      newMachineCapacity * utilizationCoeff * (operatingMonths / 12.0);
+  if (denom <= 0) return 0;
+  return (deficitQuantity / denom).ceil();
+}
+
+/// F192: Ограничение фактического производства за день.
+///
+/// Qвыпуск_день = max(0, min(Qплан_день, Мощность_день, min_j floor(Остаток_сырья_j / Норма_j), Лимит_труда_день)).
+int calculateDailyProductionLimit({
+  required int plan,
+  required int capacityLimit,
+  required int laborLimit,
+  required Map<String, double> availableStock,
+  required Map<String, double> consumptionNorms,
+}) {
+  if (plan <= 0 || capacityLimit <= 0 || laborLimit <= 0) {
+    return 0;
+  }
+
+  var minFromStock = plan;
+  for (final entry in consumptionNorms.entries) {
+    final norm = entry.value;
+    if (norm <= 0) continue;
+    final stock = availableStock[entry.key] ?? 0.0;
+    if (stock <= 0) {
+      return 0;
+    }
+    final maxUnits = (stock / norm).floor();
+    if (maxUnits < minFromStock) {
+      minFromStock = maxUnits;
+    }
+  }
+
+  final bottleneck = math.min(
+    plan,
+    math.min(capacityLimit, math.min(laborLimit, minFromStock)),
+  );
+
+  return bottleneck > 0 ? bottleneck : 0;
+}
