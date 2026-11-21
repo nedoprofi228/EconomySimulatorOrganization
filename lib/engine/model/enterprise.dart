@@ -11,7 +11,7 @@ import 'material_order.dart';
 class Enterprise {
   SimDate currentDate;
   int dayIndex;
-  final SimSettings settings;
+  SimSettings settings;
   final BakeryPreset preset;
   final Ledger ledger;
 
@@ -39,6 +39,21 @@ class Enterprise {
   /// Фактический выпуск продукции за последний рабочий день (id продукта -> шт).
   final Map<String, int> lastDailyProduction;
 
+  /// Розничные цены продукции с НДС (id продукта -> Money).
+  final Map<String, Money> retailPrices;
+
+  /// Расчётный суточный платёжеспособный спрос (id продукта -> шт).
+  final Map<String, int> dailyDemand;
+
+  /// Фактические продажи за день (id продукта -> шт).
+  final Map<String, int> dailySales;
+
+  /// Списание непроданной продукции / порчи за день (id продукта -> шт).
+  final Map<String, int> dailySpoilage;
+
+  /// Коэффициент репутации предприятия (§7).
+  double reputationCoeff;
+
   /// Список заказов сырья и материалов.
   final List<MaterialOrder> orders;
 
@@ -61,6 +76,11 @@ class Enterprise {
     Set<String>? brokenEquipment,
     Map<String, int>? productionPlan,
     Map<String, int>? lastDailyProduction,
+    Map<String, Money>? retailPrices,
+    Map<String, int>? dailyDemand,
+    Map<String, int>? dailySales,
+    Map<String, int>? dailySpoilage,
+    this.reputationCoeff = 1.0,
     List<MaterialOrder>? orders,
     this.isAutoOrderEnabled = true,
   }) : materialBookValue = materialBookValue ?? {},
@@ -68,6 +88,10 @@ class Enterprise {
        brokenEquipment = brokenEquipment ?? {},
        productionPlan = productionPlan ?? {},
        lastDailyProduction = lastDailyProduction ?? {},
+       retailPrices = retailPrices ?? {},
+       dailyDemand = dailyDemand ?? {},
+       dailySales = dailySales ?? {},
+       dailySpoilage = dailySpoilage ?? {},
        orders = orders ?? [];
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
@@ -201,10 +225,18 @@ class Enterprise {
     final prodStock = <String, int>{};
     final prodBookValue = <String, Money>{};
     final prodPlan = <String, int>{};
+    final retPrices = <String, Money>{};
+    final dDemand = <String, int>{};
+    final dSales = <String, int>{};
+    final dSpoilage = <String, int>{};
     for (final prod in preset.products) {
       prodStock[prod.id] = 0;
       prodBookValue[prod.id] = Money.zero;
       prodPlan[prod.id] = prod.dailyProductionPlan;
+      retPrices[prod.id] = prod.retailPriceWithVat;
+      dDemand[prod.id] = 0;
+      dSales[prod.id] = 0;
+      dSpoilage[prod.id] = 0;
     }
 
     // Начальное состояние оборудования (1.0 = новое / исправное)
@@ -225,6 +257,11 @@ class Enterprise {
       finishedGoodsBookValue: prodBookValue,
       equipmentCondition: eqCondition,
       productionPlan: prodPlan,
+      retailPrices: retPrices,
+      dailyDemand: dDemand,
+      dailySales: dSales,
+      dailySpoilage: dSpoilage,
+      reputationCoeff: 1.0,
     );
   }
 
@@ -309,6 +346,11 @@ class Enterprise {
     'brokenEquipment': brokenEquipment.toList(),
     'productionPlan': productionPlan,
     'lastDailyProduction': lastDailyProduction,
+    'retailPrices': retailPrices.map((k, v) => MapEntry(k, v.kopecks)),
+    'dailyDemand': dailyDemand,
+    'dailySales': dailySales,
+    'dailySpoilage': dailySpoilage,
+    'reputationCoeff': reputationCoeff,
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
     'nextOrderId': _nextOrderId,
@@ -377,6 +419,32 @@ class Enterprise {
       lastProd[e.key] = e.value as int;
     }
 
+    final retPrices = <String, Money>{};
+    final rawPrices = json['retailPrices'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawPrices.entries) {
+      retPrices[e.key] = Money(e.value as int);
+    }
+
+    final dDemand = <String, int>{};
+    final rawDemand = json['dailyDemand'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawDemand.entries) {
+      dDemand[e.key] = e.value as int;
+    }
+
+    final dSales = <String, int>{};
+    final rawSales = json['dailySales'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawSales.entries) {
+      dSales[e.key] = e.value as int;
+    }
+
+    final dSpoilage = <String, int>{};
+    final rawSpoil = json['dailySpoilage'] as Map<String, dynamic>? ?? const {};
+    for (final e in rawSpoil.entries) {
+      dSpoilage[e.key] = e.value as int;
+    }
+
+    final repCoeff = (json['reputationCoeff'] as num?)?.toDouble() ?? 1.0;
+
     final orderList = (json['orders'] as List<dynamic>? ?? const [])
         .map((item) => MaterialOrder.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -395,6 +463,11 @@ class Enterprise {
       brokenEquipment: broken,
       productionPlan: prodPlan,
       lastDailyProduction: lastProd,
+      retailPrices: retPrices,
+      dailyDemand: dDemand,
+      dailySales: dSales,
+      dailySpoilage: dSpoilage,
+      reputationCoeff: repCoeff,
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
     );

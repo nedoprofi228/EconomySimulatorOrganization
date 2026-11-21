@@ -59,6 +59,19 @@ class SimulationEnvSettings {
     'purchaseInflationYearly': purchaseInflationYearly,
   };
 
+  SimulationEnvSettings copyWith({
+    int? seed,
+    double? demandNoise,
+    double? eventFrequency,
+    double? purchaseInflationYearly,
+  }) => SimulationEnvSettings(
+    seed: seed ?? this.seed,
+    demandNoise: demandNoise ?? this.demandNoise,
+    eventFrequency: eventFrequency ?? this.eventFrequency,
+    purchaseInflationYearly:
+        purchaseInflationYearly ?? this.purchaseInflationYearly,
+  );
+
   factory SimulationEnvSettings.fromJson(Map<String, dynamic> json) =>
       SimulationEnvSettings(
         seed: json['seed'] as int?,
@@ -168,6 +181,28 @@ class SimSettings {
       crisis: CrisisSettings(),
     );
   }
+
+  SimSettings copyWith({
+    TimeSettings? time,
+    SimulationEnvSettings? simulation,
+    CurrencySettings? currency,
+    TaxSettings? tax,
+    PayrollSettings? payroll,
+    DepreciationSettings? depreciation,
+    AccountingSettings? accounting,
+    FinanceSettings? finance,
+    CrisisSettings? crisis,
+  }) => SimSettings(
+    time: time ?? this.time,
+    simulation: simulation ?? this.simulation,
+    currency: currency ?? this.currency,
+    tax: tax ?? this.tax,
+    payroll: payroll ?? this.payroll,
+    depreciation: depreciation ?? this.depreciation,
+    accounting: accounting ?? this.accounting,
+    finance: finance ?? this.finance,
+    crisis: crisis ?? this.crisis,
+  );
 
   Map<String, dynamic> toJson() => {
     'time': time.toJson(),

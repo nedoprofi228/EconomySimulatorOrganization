@@ -203,3 +203,72 @@ FormulaResult<double> increaseRateNum({
   final idx = economicIndexNum(current: current, base: base);
   return idx.map((i) => (i - 1.0) * 100.0);
 }
+
+/// F196: Учебная функция суточного спроса с учётом факторов календаря, репутации и шума (§7).
+///
+/// Q = max(0, round((a - b * Price) * K_dow * K_season * K_holiday * K_reputation * (1 + noise)))
+int calculateDailyDemand({
+  required LinearDemandCurve demandCurve,
+  required Money price,
+  required double dayOfWeekCoeff,
+  required double seasonCoeff,
+  required double holidayCoeff,
+  double reputationCoeff = 1.0,
+  double noise = 0.0,
+}) {
+  final base = demandCurve.rawDemand(price);
+  if (base <= 0.0) return 0;
+
+  final totalCoeff =
+      dayOfWeekCoeff *
+      seasonCoeff *
+      holidayCoeff *
+      reputationCoeff *
+      (1.0 + noise);
+
+  final result = (base * totalCoeff).round();
+  return result > 0 ? result : 0;
+}
+
+/// Коэффициенты спроса по дням недели (§7):
+/// Пн 0,90 · Вт 0,95 · Ср 0,95 · Чт 1,00 · Пт 1,10 · Сб 1,15 · Вс 1,00.
+double dayOfWeekDemandCoeff(int dayOfWeek) {
+  switch (dayOfWeek) {
+    case 1:
+      return 0.90;
+    case 2:
+    case 3:
+      return 0.95;
+    case 4:
+      return 1.00;
+    case 5:
+      return 1.10;
+    case 6:
+      return 1.15;
+    case 7:
+      return 1.00;
+    default:
+      return 1.00;
+  }
+}
+
+/// Коэффициенты спроса по сезонам (§7):
+/// Январь 0,95, июль–август 0,92, декабрь 1,08, остальные месяцы 1,00.
+double seasonDemandCoeff(int month) {
+  switch (month) {
+    case 1:
+      return 0.95;
+    case 7:
+    case 8:
+      return 0.92;
+    case 12:
+      return 1.08;
+    default:
+      return 1.00;
+  }
+}
+
+/// Коэффициент спроса накануне праздников (§7): x1.2 при isPreHoliday.
+double holidayDemandCoeff(bool isPreHoliday) {
+  return isPreHoliday ? 1.2 : 1.0;
+}

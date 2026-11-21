@@ -147,10 +147,10 @@ void main() {
         // Run 1 day
         sim.step();
 
-        // Baton: 295, Bun: 250, Croissant: 105
-        expect(sim.enterprise.finishedGoodsStock['baton'], 295);
-        expect(sim.enterprise.finishedGoodsStock['bun'], 250);
-        expect(sim.enterprise.finishedGoodsStock['croissant'], 105);
+        // Baton: 295, Bun: 250, Croissant: 105 produced today
+        expect(sim.enterprise.lastDailyProduction['baton'], 295);
+        expect(sim.enterprise.lastDailyProduction['bun'], 250);
+        expect(sim.enterprise.lastDailyProduction['croissant'], 105);
 
         // Check materials consumed:
         // Flour: 400 - (295*0.260 + 250*0.060 + 105*0.035) = 400 - 95.375 = 304.625 kg
@@ -170,8 +170,14 @@ void main() {
         // Postings:
         // Dt 43 Kt 10 (materials) = 315.71 Br = 31 571 kopecks
         // Dt 43 Kt 76 (electricity 104.25 kWh @ 0.30 Br) = 31.28 Br = 3 128 kopecks
-        final bal43 = sim.enterprise.ledger.getBalance(Account.a43);
-        expect(bal43.debit, const Money(31571 + 3128)); // 346.99 Br
+        expect(
+          sim.enterprise.ledger.getDebitTurnover(Account.a43),
+          const Money(31571 + 3128),
+        );
+        expect(
+          sim.enterprise.ledger.getBalance(Account.a43).netAmount,
+          Money.zero,
+        );
 
         final bal10 = sim.enterprise.ledger.getBalance(Account.a10);
         expect(bal10.netAmount, const Money(125580 - 31571));
@@ -243,9 +249,9 @@ void main() {
         // Baton: floor(295 * 330 / 447.5) = 217
         // Bun: floor(250 * 330 / 447.5) = 184
         // Croissant: floor(105 * 330 / 447.5) = 77
-        expect(sim.enterprise.finishedGoodsStock['baton'], 217);
-        expect(sim.enterprise.finishedGoodsStock['bun'], 184);
-        expect(sim.enterprise.finishedGoodsStock['croissant'], 77);
+        expect(sim.enterprise.lastDailyProduction['baton'], 217);
+        expect(sim.enterprise.lastDailyProduction['bun'], 184);
+        expect(sim.enterprise.lastDailyProduction['croissant'], 77);
 
         // Total oven units used: 217*1.0 + 184*0.4 + 77*0.5 = 329.1 <= 330
         final totalOvenUnits = 217 * 1.0 + 184 * 0.4 + 77 * 0.5;
@@ -278,11 +284,11 @@ void main() {
         sim.step();
 
         // Baton is produced at full plan (295)
-        expect(sim.enterprise.finishedGoodsStock['baton'], 295);
+        expect(sim.enterprise.lastDailyProduction['baton'], 295);
 
         // Bun and Croissant cannot be produced without eggs
-        expect(sim.enterprise.finishedGoodsStock['bun'], 0);
-        expect(sim.enterprise.finishedGoodsStock['croissant'], 0);
+        expect(sim.enterprise.lastDailyProduction['bun'], 0);
+        expect(sim.enterprise.lastDailyProduction['croissant'], 0);
 
         // Invariants strictly hold
         sim.enterprise.assertInvariants();

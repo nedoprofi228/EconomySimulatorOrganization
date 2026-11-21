@@ -1,7 +1,9 @@
+import '../formulas/pricing.dart';
 import '../model/enterprise.dart';
+import '../rng.dart';
 import 'base_system.dart';
 
-/// Подсистема 5: Спрос (F196: спрос по каждому продукту с воспроизводимым шумом).
+/// Подсистема 5: Спрос (F196: расчет суточного спроса по каждому продукту).
 class DemandSystem implements SimulationSubsystem {
   const DemandSystem();
 
@@ -10,6 +12,47 @@ class DemandSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
-    // Каркас T20: реализация в T23
+    enterprise.dailyDemand.clear();
+
+    final date = enterprise.currentDate;
+    final dowCoeff = dayOfWeekDemandCoeff(date.dayOfWeek);
+    final seasonCoeff = seasonDemandCoeff(date.month);
+    final holidayCoeff = holidayDemandCoeff(date.isPreHoliday);
+    final repCoeff = enterprise.reputationCoeff;
+
+    // ГПСЧ для шума спроса: поток 'demand' (§7, ARCHITECTURE.md §5)
+    final rng = Rng.forDay(seed, dayIndex, 'demand');
+    final noiseLevel = enterprise.settings.simulation.demandNoise;
+
+    for (final product in enterprise.preset.products) {
+      final price =
+          enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
+
+      // Калибруем кривую спроса по опорной точке пресета
+      final curveResult = LinearDemandCurve.fromReferencePoint(
+        q0: product.baseDemandDaily,
+        p0: product.retailPriceWithVat,
+        elasticity: product.priceElasticity,
+      );
+
+      final curve = curveResult.valueOrThrow;
+
+      // Шум: равномерный в диапазоне [-noiseLevel, noiseLevel]
+      final noise = noiseLevel > 0.0
+          ? rng.uniform(-noiseLevel, noiseLevel)
+          : 0.0;
+
+      final demand = calculateDailyDemand(
+        demandCurve: curve,
+        price: price,
+        dayOfWeekCoeff: dowCoeff,
+        seasonCoeff: seasonCoeff,
+        holidayCoeff: holidayCoeff,
+        reputationCoeff: repCoeff,
+        noise: noise,
+      );
+
+      enterprise.dailyDemand[product.id] = demand;
+    }
   }
 }

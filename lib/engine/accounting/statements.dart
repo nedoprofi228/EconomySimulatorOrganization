@@ -256,9 +256,9 @@ BalanceSheet generateBalanceSheet(Ledger ledger, {required SimDate asOf}) {
   final charter = bal(Account.a80).credit;
   final retained = bal(Account.a84).credit - bal(Account.a84).debit;
 
-  // Прибыль текущего года: сальдо 99 + нереформированные сальдо 90 и 91
+  // Прибыль текущего года: сальдо 99 + нереформированные сальдо 90, 91, 26, 44
   final profit99 = bal(Account.a99).credit - bal(Account.a99).debit;
-  // На случай, если баланс запрашивается до закрытия месяца (90/91 не реформированы):
+  // На случай, если баланс запрашивается до закрытия месяца (90/91/26/44 не реформированы):
   var unclosed90 = Money.zero;
   for (final a in Account.values.where((a) => a.syntheticCode == '90')) {
     unclosed90 = unclosed90 + (bal(a).credit - bal(a).debit);
@@ -267,7 +267,11 @@ BalanceSheet generateBalanceSheet(Ledger ledger, {required SimDate asOf}) {
   for (final a in Account.values.where((a) => a.syntheticCode == '91')) {
     unclosed91 = unclosed91 + (bal(a).credit - bal(a).debit);
   }
-  final currentYearProfit = profit99 + unclosed90 + unclosed91;
+  final unclosedExpenses =
+      (bal(Account.a26).debit - bal(Account.a26).credit) +
+      (bal(Account.a44).debit - bal(Account.a44).credit);
+  final currentYearProfit =
+      profit99 + unclosed90 + unclosed91 - unclosedExpenses;
   final totalEquity = charter + retained + currentYearProfit;
 
   // IV. Долгосрочные обязательства
