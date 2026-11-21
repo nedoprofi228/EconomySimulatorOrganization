@@ -5,6 +5,7 @@ import '../calendar.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
 import '../settings/sim_settings.dart';
+import 'employee.dart';
 import 'material_order.dart';
 
 /// Состояние предприятия (пекарни) в симуляции.
@@ -60,6 +61,9 @@ class Enterprise {
   /// Включён ли автозаказ сырья по точке заказа (§8).
   bool isAutoOrderEnabled;
 
+  /// Список активных работников предприятия (§5, §11.5).
+  final List<EmployeeState> employees;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -83,6 +87,7 @@ class Enterprise {
     this.reputationCoeff = 1.0,
     List<MaterialOrder>? orders,
     this.isAutoOrderEnabled = true,
+    List<EmployeeState>? employees,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -92,7 +97,8 @@ class Enterprise {
        dailyDemand = dailyDemand ?? {},
        dailySales = dailySales ?? {},
        dailySpoilage = dailySpoilage ?? {},
-       orders = orders ?? [];
+       orders = orders ?? [],
+       employees = employees ?? [];
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -245,6 +251,22 @@ class Enterprise {
       eqCondition[eq.id] = 1.0;
     }
 
+    // Персонал предприятия (§11.5)
+    final empList = <EmployeeState>[];
+    for (final empConfig in preset.employees) {
+      for (var i = 1; i <= empConfig.count; i++) {
+        empList.add(
+          EmployeeState(
+            id: '${empConfig.position.toLowerCase()}_$i',
+            position: empConfig.position,
+            monthlySalary: empConfig.monthlySalary,
+            schedule: empConfig.schedule,
+            departmentAccountCode: empConfig.departmentAccountCode,
+          ),
+        );
+      }
+    }
+
     return Enterprise(
       currentDate: startDate,
       dayIndex: 0,
@@ -262,6 +284,7 @@ class Enterprise {
       dailySales: dSales,
       dailySpoilage: dSpoilage,
       reputationCoeff: 1.0,
+      employees: empList,
     );
   }
 
@@ -353,6 +376,7 @@ class Enterprise {
     'reputationCoeff': reputationCoeff,
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
+    'employees': employees.map((e) => e.toJson()).toList(),
     'nextOrderId': _nextOrderId,
   };
 
@@ -449,6 +473,27 @@ class Enterprise {
         .map((item) => MaterialOrder.fromJson(item as Map<String, dynamic>))
         .toList();
 
+    final empList =
+        (json['employees'] as List<dynamic>?)
+            ?.map(
+              (item) => EmployeeState.fromJson(item as Map<String, dynamic>),
+            )
+            .toList() ??
+        effectivePreset.employees
+            .expand(
+              (c) => List.generate(
+                c.count,
+                (i) => EmployeeState(
+                  id: '${c.position.toLowerCase()}_${i + 1}',
+                  position: c.position,
+                  monthlySalary: c.monthlySalary,
+                  schedule: c.schedule,
+                  departmentAccountCode: c.departmentAccountCode,
+                ),
+              ),
+            )
+            .toList();
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -470,6 +515,7 @@ class Enterprise {
       reputationCoeff: repCoeff,
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
+      employees: empList,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

@@ -1,5 +1,6 @@
 import '../model/enterprise.dart';
 import 'base_system.dart';
+import 'payroll_system.dart';
 
 /// Подсистема 1: Начало дня (применение решений, отложенных эффектов и автозаказ сырья).
 class DayStartSystem implements SimulationSubsystem {
@@ -10,6 +11,13 @@ class DayStartSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
+    // 1. Сброс годовой базы подоходного налога 1 января нового года (§5.2)
+    if (enterprise.currentDate.month == 1 &&
+        enterprise.currentDate.day == 1 &&
+        dayIndex > 0) {
+      const PayrollSystem().resetYearlyTaxBase(enterprise);
+    }
+
     if (enterprise.isAutoOrderEnabled) {
       _checkAutoOrders(enterprise);
     }
