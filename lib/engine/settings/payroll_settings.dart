@@ -69,6 +69,43 @@ class PayrollSettings {
     this.standardDeductionEnabled = false,
   });
 
+  PayrollSettings copyWith({
+    int? advanceDay,
+    double? advanceShare,
+    int? settlementDay,
+    double? nightShiftBonus,
+    double? holidayMultiplier,
+    Money? minSalary,
+    int? fsznEmployerPensionBp,
+    int? fsznEmployerSocialBp,
+    int? fsznEmployeeBp,
+    int? belgosstrakhBp,
+    Money? pitThreshold1,
+    Money? pitThreshold2,
+    int? pitRateBaseBp,
+    int? pitRateMidBp,
+    int? pitRateHighBp,
+    bool? standardDeductionEnabled,
+  }) => PayrollSettings(
+    advanceDay: advanceDay ?? this.advanceDay,
+    advanceShare: advanceShare ?? this.advanceShare,
+    settlementDay: settlementDay ?? this.settlementDay,
+    nightShiftBonus: nightShiftBonus ?? this.nightShiftBonus,
+    holidayMultiplier: holidayMultiplier ?? this.holidayMultiplier,
+    minSalary: minSalary ?? this.minSalary,
+    fsznEmployerPensionBp: fsznEmployerPensionBp ?? this.fsznEmployerPensionBp,
+    fsznEmployerSocialBp: fsznEmployerSocialBp ?? this.fsznEmployerSocialBp,
+    fsznEmployeeBp: fsznEmployeeBp ?? this.fsznEmployeeBp,
+    belgosstrakhBp: belgosstrakhBp ?? this.belgosstrakhBp,
+    pitThreshold1: pitThreshold1 ?? this.pitThreshold1,
+    pitThreshold2: pitThreshold2 ?? this.pitThreshold2,
+    pitRateBaseBp: pitRateBaseBp ?? this.pitRateBaseBp,
+    pitRateMidBp: pitRateMidBp ?? this.pitRateMidBp,
+    pitRateHighBp: pitRateHighBp ?? this.pitRateHighBp,
+    standardDeductionEnabled:
+        standardDeductionEnabled ?? this.standardDeductionEnabled,
+  );
+
   Map<String, dynamic> toJson() => {
     'advanceDay': advanceDay,
     'advanceShare': advanceShare,

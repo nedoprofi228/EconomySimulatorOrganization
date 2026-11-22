@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'calendar.dart';
+import 'decisions/decision.dart';
+import 'decisions/decision_applier.dart';
 import 'model/enterprise.dart';
 import 'model/game_event.dart';
 import 'presets/bakery_preset.dart';
@@ -45,6 +47,12 @@ class Simulation {
   /// Снимки состояния предприятия на 1-е число каждого месяца (T29).
   final List<Map<String, dynamic>> monthlySnapshots;
 
+  /// Журнал всех принятых управленческих решений (T33, T34).
+  final List<Decision> decisions;
+
+  /// Очередь решений, ожидающих вступления в силу со следующего дня.
+  final List<Decision> pendingDecisions;
+
   Simulation({
     required this.enterprise,
     required this.seed,
@@ -62,8 +70,12 @@ class Simulation {
     this.crisisSystem = const CrisisSystem(),
     this.monthCloseSystem = const MonthCloseSystem(),
     List<Map<String, dynamic>>? monthlySnapshots,
+    List<Decision>? decisions,
+    List<Decision>? pendingDecisions,
   }) : eventsSystem = eventsSystem ?? EventsSystem(),
-       monthlySnapshots = monthlySnapshots ?? [];
+       monthlySnapshots = monthlySnapshots ?? [],
+       decisions = decisions ?? [],
+       pendingDecisions = pendingDecisions ?? [];
 
   /// Ожидающее решение событие (если активно).
   GameEvent? get pendingEvent => eventsSystem.pendingEvent;
@@ -92,6 +104,29 @@ class Simulation {
   /// Номер текущего дня симуляции от старта (0, 1, 2, ...).
   int get dayIndex => enterprise.dayIndex;
 
+  /// Регистрирует управленческое решение.
+  void submitDecision(Decision decision) {
+    decisions.add(decision);
+    pendingDecisions.add(decision);
+  }
+
+  void _applyPendingDecisions() {
+    const applier = DecisionApplier();
+    final toRemove = <Decision>[];
+    for (final decision in pendingDecisions) {
+      if (enterprise.currentDate.compareTo(decision.date) > 0) {
+        if (decision is ChangeSetting) {
+          enterprise.settings = applier.applySettingChange(
+            enterprise.settings,
+            decision,
+          );
+        }
+        toRemove.add(decision);
+      }
+    }
+    pendingDecisions.removeWhere(toRemove.contains);
+  }
+
   /// Выполняет один полный виртуальный день по порядку ARCHITECTURE.md §5:
   ///
   /// 1. Начало дня: решения и отложенные эффекты
@@ -116,7 +151,8 @@ class Simulation {
 
     final day = enterprise.dayIndex;
 
-    // 1. Начало дня
+    // 1. Начало дня: применение решений со следующего дня и автозаказ
+    _applyPendingDecisions();
     dayStartSystem.step(enterprise, day, seed);
 
     // 2. Поставки
@@ -195,6 +231,8 @@ class Simulation {
     'enterprise': enterprise.toJson(),
     'monthlySnapshots': monthlySnapshots,
     if (pendingEvent != null) 'pendingEvent': pendingEvent!.toJson(),
+    'decisions': decisions.map((d) => d.toJson()).toList(),
+    'pendingDecisions': pendingDecisions.map((d) => d.toJson()).toList(),
   };
 
   factory Simulation.fromJson(
@@ -212,12 +250,21 @@ class Simulation {
     final pending = json['pendingEvent'] != null
         ? GameEvent.fromJson(json['pendingEvent'] as Map<String, dynamic>)
         : null;
+    final decisions = (json['decisions'] as List<dynamic>? ?? const [])
+        .map((d) => Decision.fromJson(d as Map<String, dynamic>))
+        .toList();
+    final pendingDecisions =
+        (json['pendingDecisions'] as List<dynamic>? ?? const [])
+            .map((d) => Decision.fromJson(d as Map<String, dynamic>))
+            .toList();
 
     return Simulation(
       enterprise: enterprise,
       seed: seed,
       eventsSystem: EventsSystem(pendingEvent: pending),
       monthlySnapshots: snapshots,
+      decisions: decisions,
+      pendingDecisions: pendingDecisions,
     );
   }
 }

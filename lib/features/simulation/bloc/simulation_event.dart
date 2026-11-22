@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../engine/decisions/decision.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/settings/sim_settings.dart';
 
@@ -32,6 +33,37 @@ class GameLoaded extends SimulationEvent {
   List<Object?> get props => [slot];
 }
 
+/// Ручное сохранение текущего состояния игры в указанный слот.
+class ManualSaveRequested extends SimulationEvent {
+  final String slot;
+  final String? title;
+
+  const ManualSaveRequested({required this.slot, this.title});
+
+  @override
+  List<Object?> get props => [slot, title];
+}
+
+/// Удаление сохранения из слота.
+class SaveDeleted extends SimulationEvent {
+  final String slot;
+
+  const SaveDeleted(this.slot);
+
+  @override
+  List<Object?> get props => [slot];
+}
+
+/// Включение/выключение автосохранения.
+class AutosaveToggled extends SimulationEvent {
+  final bool enabled;
+
+  const AutosaveToggled(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 /// Переключение паузы (старт/пауза).
 class PauseToggled extends SimulationEvent {
   const PauseToggled();
@@ -59,7 +91,7 @@ class RunToMonthEndRequested extends SimulationEvent {
 
 /// Принятие управленческого решения.
 class DecisionSubmitted extends SimulationEvent {
-  final dynamic decision;
+  final Decision decision;
 
   const DecisionSubmitted(this.decision);
 

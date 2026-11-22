@@ -20,6 +20,21 @@ class TimeSettings {
     this.restoreSpeedAfterDecision = true,
   });
 
+  TimeSettings copyWith({
+    int? dayDurationSeconds,
+    bool? pauseOnEvents,
+    bool? pauseOnCashGap,
+    bool? pauseOnOverdue,
+    bool? restoreSpeedAfterDecision,
+  }) => TimeSettings(
+    dayDurationSeconds: dayDurationSeconds ?? this.dayDurationSeconds,
+    pauseOnEvents: pauseOnEvents ?? this.pauseOnEvents,
+    pauseOnCashGap: pauseOnCashGap ?? this.pauseOnCashGap,
+    pauseOnOverdue: pauseOnOverdue ?? this.pauseOnOverdue,
+    restoreSpeedAfterDecision:
+        restoreSpeedAfterDecision ?? this.restoreSpeedAfterDecision,
+  );
+
   Map<String, dynamic> toJson() => {
     'dayDurationSeconds': dayDurationSeconds,
     'pauseOnEvents': pauseOnEvents,
@@ -88,6 +103,9 @@ class CurrencySettings {
 
   const CurrencySettings({this.symbol = 'Br'});
 
+  CurrencySettings copyWith({String? symbol}) =>
+      CurrencySettings(symbol: symbol ?? this.symbol);
+
   Map<String, dynamic> toJson() => {'symbol': symbol};
 
   factory CurrencySettings.fromJson(Map<String, dynamic> json) =>
@@ -103,6 +121,14 @@ class AccountingSettings {
     this.inventoryValuation = 'average',
     this.costingMethod = 'direct_costing',
   });
+
+  AccountingSettings copyWith({
+    String? inventoryValuation,
+    String? costingMethod,
+  }) => AccountingSettings(
+    inventoryValuation: inventoryValuation ?? this.inventoryValuation,
+    costingMethod: costingMethod ?? this.costingMethod,
+  );
 
   Map<String, dynamic> toJson() => {
     'inventoryValuation': inventoryValuation,
@@ -127,6 +153,16 @@ class FinanceSettings {
     this.overdraftLimit = const Money(1000000),
     this.overdraftRate = 0.16,
   });
+
+  FinanceSettings copyWith({
+    double? refinancingRate,
+    Money? overdraftLimit,
+    double? overdraftRate,
+  }) => FinanceSettings(
+    refinancingRate: refinancingRate ?? this.refinancingRate,
+    overdraftLimit: overdraftLimit ?? this.overdraftLimit,
+    overdraftRate: overdraftRate ?? this.overdraftRate,
+  );
 
   Map<String, dynamic> toJson() => {
     'refinancingRate': refinancingRate,

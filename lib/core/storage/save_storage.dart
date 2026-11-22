@@ -35,6 +35,9 @@ class SimulationSave {
   /// Активное ожидающее решение событие (если сохранено в момент паузы на событии).
   final Map<String, dynamic>? pendingEvent;
 
+  /// Пользовательское или стандартное название сохранения (например, 'Пекарня «Успех»' или 'До повышения цен').
+  final String? title;
+
   const SimulationSave({
     this.formatVersion = 1,
     required this.presetId,
@@ -46,6 +49,7 @@ class SimulationSave {
     this.decisions = const [],
     this.monthlySnapshots = const [],
     this.pendingEvent,
+    this.title,
   });
 
   Map<String, dynamic> toJson() => {
@@ -59,6 +63,7 @@ class SimulationSave {
     'decisions': decisions,
     'monthlySnapshots': monthlySnapshots,
     if (pendingEvent != null) 'pendingEvent': pendingEvent,
+    if (title != null) 'title': title,
   };
 
   factory SimulationSave.fromJson(Map<String, dynamic> json) {
@@ -77,6 +82,7 @@ class SimulationSave {
           .map((s) => s as Map<String, dynamic>)
           .toList(),
       pendingEvent: json['pendingEvent'] as Map<String, dynamic>?,
+      title: json['title'] as String?,
     );
   }
 }
@@ -199,6 +205,19 @@ class SaveStorage {
     }
 
     return slots.toList()..sort();
+  }
+
+  /// Возвращает все сохранения с их слотами: `Map<slot, SimulationSave>`.
+  Future<Map<String, SimulationSave>> getAllSaves() async {
+    final slots = await listSlots();
+    final result = <String, SimulationSave>{};
+    for (final slot in slots) {
+      final save = await loadGame(slot);
+      if (save != null) {
+        result[slot] = save;
+      }
+    }
+    return result;
   }
 
   /// Сохраняет глобальные настройки приложения.

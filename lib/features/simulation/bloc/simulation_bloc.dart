@@ -24,6 +24,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
   double _accumulatedVirtualDays = 0.0;
   double _dayProgress = 0.0;
+  bool _isAutosaveEnabled = true;
 
   SimulationBloc({
     SaveStorage? saveStorage,
@@ -48,6 +49,9 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
     on<GameStarted>(_onGameStarted);
     on<GameLoaded>(_onGameLoaded);
+    on<ManualSaveRequested>(_onManualSaveRequested);
+    on<SaveDeleted>(_onSaveDeleted);
+    on<AutosaveToggled>(_onAutosaveToggled);
     on<PauseToggled>(_onPauseToggled);
     on<SpeedChanged>(_onSpeedChanged);
     on<RunToNextEventRequested>(_onRunToNextEventRequested);
@@ -61,6 +65,12 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
   /// Текущий экземпляр симуляции (для чтения отчётов и инспекции).
   Simulation? get simulation => _simulation;
+
+  /// Хранилище сохранений и настроек.
+  SaveStorage get saveStorage => _saveStorage;
+
+  /// Включено ли автосохранение.
+  bool get isAutosaveEnabled => state.isAutosaveEnabled;
 
   void _startTicker() {
     _tickerSub?.cancel();
@@ -118,6 +128,49 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
         view: SimView.fromSimulation(_simulation!),
         revision: state.revision + 1,
         activeSlot: event.slot,
+      ),
+    );
+  }
+
+  Future<void> _onManualSaveRequested(
+    ManualSaveRequested event,
+    Emitter<SimulationState> emit,
+  ) async {
+    if (_simulation == null) return;
+    final save = SimulationSave(
+      presetId: 'bakery_default',
+      seed: _simulation!.seed,
+      createdAt: DateTime.now().toIso8601String(),
+      virtualDate: _simulation!.currentDate.toString(),
+      speed: state.speed,
+      state: _simulation!.toJson(),
+      decisions: _simulation!.decisions.map((d) => d.toJson()).toList(),
+      monthlySnapshots: _simulation!.monthlySnapshots,
+      pendingEvent: _simulation!.pendingEvent?.toJson(),
+      title: event.title ?? 'Пекарня «Успех»',
+    );
+    await _saveStorage.saveGame(event.slot, save);
+    emit(state.copyWith(revision: state.revision + 1, activeSlot: event.slot));
+  }
+
+  Future<void> _onSaveDeleted(
+    SaveDeleted event,
+    Emitter<SimulationState> emit,
+  ) async {
+    await _saveStorage.deleteSave(event.slot);
+    emit(state.copyWith(revision: state.revision + 1));
+  }
+
+  void _onAutosaveToggled(
+    AutosaveToggled event,
+    Emitter<SimulationState> emit,
+  ) {
+    _isAutosaveEnabled = event.enabled;
+    _saveStorage.saveSettings({'isAutosaveEnabled': event.enabled});
+    emit(
+      state.copyWith(
+        isAutosaveEnabled: event.enabled,
+        revision: state.revision + 1,
       ),
     );
   }
@@ -201,6 +254,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     Emitter<SimulationState> emit,
   ) {
     if (_simulation == null) return;
+    _simulation!.submitDecision(event.decision);
     emit(
       state.copyWith(
         view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
@@ -258,16 +312,6 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       _simulation!.step();
       final currMonth = _simulation!.currentDate.month;
 
-      // Закрытие месяца
-      if (currMonth != prevMonth) {
-        await _autosave();
-        if (state.targetMode == 'monthEnd') {
-          nextStatus = SimulationStatus.paused;
-          nextTarget = null;
-          break;
-        }
-      }
-
       // Банкротство
       if (_simulation!.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
         nextStatus = SimulationStatus.collapsed;
@@ -278,11 +322,31 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
       // Событие (пауза посреди пачки шагов)
       if (_simulation!.pendingEvent != null) {
-        nextStatus = SimulationStatus.awaitingDecision;
-        nextTarget = null;
-        await _autosave();
-        break;
+        if (_simulation!.enterprise.settings.time.pauseOnEvents ||
+            state.targetMode == 'nextEvent') {
+          nextStatus = SimulationStatus.awaitingDecision;
+          nextTarget = null;
+          await _autosave();
+          break;
+        }
       }
+
+      // Закрытие месяца / Режим «До конца месяца»
+      if (currMonth != prevMonth) {
+        await _autosave();
+        if (state.targetMode == 'monthEnd') {
+          nextStatus = SimulationStatus.paused;
+          nextTarget = null;
+          break;
+        }
+      }
+    }
+
+    // Автосохранение при переходе месяца
+    if (steps > 0 &&
+        _simulation!.currentDate.day == 1 &&
+        _simulation!.dayIndex > 0) {
+      await _autosave();
     }
 
     emit(
@@ -296,7 +360,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   }
 
   Future<void> _autosave() async {
-    if (_simulation == null) return;
+    if (_simulation == null || !_isAutosaveEnabled) return;
     final save = SimulationSave(
       presetId: 'bakery_default',
       seed: _simulation!.seed,
@@ -304,8 +368,10 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       virtualDate: _simulation!.currentDate.toString(),
       speed: state.speed,
       state: _simulation!.toJson(),
+      decisions: _simulation!.decisions.map((d) => d.toJson()).toList(),
       monthlySnapshots: _simulation!.monthlySnapshots,
       pendingEvent: _simulation!.pendingEvent?.toJson(),
+      title: 'Пекарня «Успех»',
     );
     await _saveStorage.saveGame(SaveStorage.autosaveSlot, save);
   }

@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T32
-- Следующая задача: T33 (Сохранения и настройки)
+- Последняя готовая задача: T33
+- Следующая задача: T34 (Решения)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 320 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 331 тест прошёл, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -40,6 +40,7 @@
 | T30 | готово | 2026-11-22 | format ok, analyze 0, test 306/306 pass | — | SimulationBloc: тикер 50 мс, скорости ×1…×64, накопление времени по F190–F191 (elapsedVirtualDays, discreteSimulationSteps), «До события», «До конца месяца», автопауза, автосохранение SaveStorage (слоты, настройки, прогресс), SimView, bloc_test: результат через N тиков на ×64 = результат через 8N тиков на ×8 (одинаковый stateHash), пауза на событии посреди пачки шагов, 9 новых unit/bloc-тестов |
 | T31 | готово | 2026-11-22 | format ok, analyze 0, test 310/310 pass | — | Панель предприятия (макеты 03, N14, N13): SimulationPage со вкладками Обзор / Производство / Финансы, TimeControlCard (старт/пауза, ×1..×64, до события/конца месяца, блокировка в кризисе), CashChartCard с fl_chart и прогнозом на 30 дней, OperationFeedCard, диалог Уведомления с категоризацией, 4 новых widget-теста |
 | T32 | готово | 2026-11-22 | format ok, analyze 0, test 320/320 pass | — | Новая игра и главная (макеты N25, 01, 02, N01): HomePage (переключение N25 first launch / 01 home dashboard), FirstLaunchPage, ChooseBusinessPage, GameSetupPage, NewGameCubit с настройкой параметров/цен/кредита, HomeProfitChart с bar chart чистой прибыли, 10 новых unit и widget-тестов |
+| T33 | готово | 2026-11-22 | format ok, analyze 0, test 331/331 pass | — | Сохранения и настройки (макеты N11, N12): SettingsPage со всеми 9 секциями настроек §10, ChangeSetting со следующего дня через DecisionApplier, SavesPage с автосохранением, ручными слотами, диалогом сохранения и загрузки, 11 новых unit и widget-тестов |
 
 ## Открытые вопросы
 

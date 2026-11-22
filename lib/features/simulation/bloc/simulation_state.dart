@@ -136,6 +136,7 @@ class SimulationState extends Equatable {
   final int revision;
   final String? targetMode;
   final String? activeSlot;
+  final bool isAutosaveEnabled;
 
   const SimulationState({
     this.status = SimulationStatus.idle,
@@ -145,6 +146,7 @@ class SimulationState extends Equatable {
     this.revision = 0,
     this.targetMode,
     this.activeSlot,
+    this.isAutosaveEnabled = true,
   });
 
   SimulationState copyWith({
@@ -155,6 +157,7 @@ class SimulationState extends Equatable {
     int? revision,
     String? Function()? targetMode,
     String? activeSlot,
+    bool? isAutosaveEnabled,
   }) {
     return SimulationState(
       status: status ?? this.status,
@@ -164,6 +167,7 @@ class SimulationState extends Equatable {
       revision: revision ?? this.revision,
       targetMode: targetMode != null ? targetMode() : this.targetMode,
       activeSlot: activeSlot ?? this.activeSlot,
+      isAutosaveEnabled: isAutosaveEnabled ?? this.isAutosaveEnabled,
     );
   }
 
@@ -176,5 +180,6 @@ class SimulationState extends Equatable {
     revision,
     targetMode,
     activeSlot,
+    isAutosaveEnabled,
   ];
 }

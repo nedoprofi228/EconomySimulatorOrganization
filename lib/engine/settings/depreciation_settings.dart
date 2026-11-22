@@ -18,6 +18,17 @@ class DepreciationSettings {
     this.acceleratedCoefficient = 2.0,
   });
 
+  DepreciationSettings copyWith({
+    Money? fixedAssetThreshold,
+    String? defaultMethod,
+    double? acceleratedCoefficient,
+  }) => DepreciationSettings(
+    fixedAssetThreshold: fixedAssetThreshold ?? this.fixedAssetThreshold,
+    defaultMethod: defaultMethod ?? this.defaultMethod,
+    acceleratedCoefficient:
+        acceleratedCoefficient ?? this.acceleratedCoefficient,
+  );
+
   Map<String, dynamic> toJson() => {
     'fixedAssetThreshold': fixedAssetThreshold.kopecks,
     'defaultMethod': defaultMethod,

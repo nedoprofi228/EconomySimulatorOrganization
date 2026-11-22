@@ -17,6 +17,19 @@ class CrisisSettings {
     this.penaltyDailyRateFraction = 1.0 / 360.0,
   });
 
+  CrisisSettings copyWith({
+    int? daysOverdueBeforeCrash,
+    Money? overdueThresholdAmount,
+    double? penaltyDailyRateFraction,
+  }) => CrisisSettings(
+    daysOverdueBeforeCrash:
+        daysOverdueBeforeCrash ?? this.daysOverdueBeforeCrash,
+    overdueThresholdAmount:
+        overdueThresholdAmount ?? this.overdueThresholdAmount,
+    penaltyDailyRateFraction:
+        penaltyDailyRateFraction ?? this.penaltyDailyRateFraction,
+  );
+
   Map<String, dynamic> toJson() => {
     'daysOverdueBeforeCrash': daysOverdueBeforeCrash,
     'overdueThresholdAmount': overdueThresholdAmount.kopecks,

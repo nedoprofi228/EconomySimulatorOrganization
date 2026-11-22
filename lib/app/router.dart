@@ -8,7 +8,9 @@ import '../features/new_game/cubit/new_game_cubit.dart';
 import '../features/new_game/view/choose_business_page.dart';
 import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
+import '../features/saves/view/saves_page.dart';
 import '../features/settings/view/more_page.dart';
+import '../features/settings/view/settings_page.dart';
 import '../features/simulation/view/notifications_page.dart';
 import '../features/simulation/view/simulation_page.dart';
 import 'scaffold.dart';
@@ -585,19 +587,11 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'settings',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Настройки',
-                      subtitle: 'Параметры симуляции и приложения',
-                      screenId: 'N11_settings',
-                    ),
+                    builder: (context, state) => const SettingsPage(),
                   ),
                   GoRoute(
                     path: 'saves',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Сохранения',
-                      subtitle: 'Управление слотами сохранений',
-                      screenId: 'N12_saves',
-                    ),
+                    builder: (context, state) => const SavesPage(),
                   ),
                   GoRoute(
                     path: 'about',

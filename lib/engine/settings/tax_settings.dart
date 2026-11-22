@@ -45,6 +45,31 @@ class TaxSettings {
     this.taxSystem = 'general',
   });
 
+  TaxSettings copyWith({
+    bool? isVatEnabled,
+    int? vatRateReducedBp,
+    int? vatRateStandardBp,
+    int? vatPaymentDay,
+    bool? vatPeriodQuarter,
+    int? incomeTaxRateBp,
+    int? incomeTaxHighRateBp,
+    Money? incomeTaxHighThreshold,
+    bool? lossCarryforward,
+    String? taxSystem,
+  }) => TaxSettings(
+    isVatEnabled: isVatEnabled ?? this.isVatEnabled,
+    vatRateReducedBp: vatRateReducedBp ?? this.vatRateReducedBp,
+    vatRateStandardBp: vatRateStandardBp ?? this.vatRateStandardBp,
+    vatPaymentDay: vatPaymentDay ?? this.vatPaymentDay,
+    vatPeriodQuarter: vatPeriodQuarter ?? this.vatPeriodQuarter,
+    incomeTaxRateBp: incomeTaxRateBp ?? this.incomeTaxRateBp,
+    incomeTaxHighRateBp: incomeTaxHighRateBp ?? this.incomeTaxHighRateBp,
+    incomeTaxHighThreshold:
+        incomeTaxHighThreshold ?? this.incomeTaxHighThreshold,
+    lossCarryforward: lossCarryforward ?? this.lossCarryforward,
+    taxSystem: taxSystem ?? this.taxSystem,
+  );
+
   Map<String, dynamic> toJson() => {
     'isVatEnabled': isVatEnabled,
     'vatRateReducedBp': vatRateReducedBp,

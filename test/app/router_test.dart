@@ -183,11 +183,11 @@ void main() {
 
       router.go('/settings');
       await tester.pumpAndSettle();
-      expect(find.text('N11_settings'), findsOneWidget);
+      expect(find.text('Параметры учебной модели'), findsOneWidget);
 
       router.go('/saves');
       await tester.pumpAndSettle();
-      expect(find.text('N12_saves'), findsOneWidget);
+      expect(find.text('Сохранения'), findsOneWidget);
 
       router.go('/new-game');
       await tester.pumpAndSettle();
@@ -326,7 +326,7 @@ void main() {
         );
         await tester.pumpWidget(EconomicLabApp(router: moreRouter));
         await tester.pumpAndSettle();
-        expect(find.text('N11_settings'), findsOneWidget);
+        expect(find.text('Параметры учебной модели'), findsOneWidget);
         final moreNavBar = tester.widget<NavigationBar>(
           find.byKey(const Key('app_bottom_navigation_bar')),
         );
