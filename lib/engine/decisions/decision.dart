@@ -1,6 +1,7 @@
 import '../calendar.dart';
+import '../money.dart';
 
-/// Базовый класс управленческих решений (ARCHITECTURE.md §3, §5).
+/// Базовый герметичный класс управленческих решений (ARCHITECTURE.md §3, §5).
 sealed class Decision {
   /// Календарная дата принятия решения.
   final SimDate date;
@@ -15,20 +16,33 @@ sealed class Decision {
     switch (type) {
       case 'ChangeSetting':
         return ChangeSetting.fromJson(json);
+      case 'SetPrice':
+        return SetPrice.fromJson(json);
+      case 'SetProductionPlan':
+        return SetProductionPlan.fromJson(json);
+      case 'OrderMaterial':
+        return OrderMaterial.fromJson(json);
+      case 'ToggleAutoOrder':
+        return ToggleAutoOrder.fromJson(json);
+      case 'HireEmployee':
+        return HireEmployee.fromJson(json);
+      case 'FireEmployee':
+        return FireEmployee.fromJson(json);
+      case 'RepairEquipment':
+        return RepairEquipment.fromJson(json);
+      case 'TakeLoan':
+        return TakeLoan.fromJson(json);
+      case 'RepayLoanEarly':
+        return RepayLoanEarly.fromJson(json);
       default:
-        throw ArgumentError('Unknown decision type: $type');
+        throw ArgumentError('Неизвестный тип решения: $type');
     }
   }
 }
 
 /// Решение об изменении настройки модели во время игры (ECONOMIC_MODEL.md §10).
-///
-/// Записывается с датой принятия решения и вступает в силу со следующего календарного дня.
 class ChangeSetting extends Decision {
-  /// Точечный путь к параметру (например: 'time.dayDurationSeconds', 'tax.isVatEnabled', 'tax.incomeTaxRateBp').
   final String path;
-
-  /// Новое значение параметра.
   final dynamic value;
 
   const ChangeSetting({
@@ -65,4 +79,376 @@ class ChangeSetting extends Decision {
 
   @override
   int get hashCode => Object.hash(date, path, value);
+}
+
+/// Решение об изменении отпускной цены продукта с НДС (§11.1, T35).
+class SetPrice extends Decision {
+  final String productId;
+  final Money price;
+
+  const SetPrice({
+    required super.date,
+    required this.productId,
+    required this.price,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'SetPrice',
+    'date': date.toJson(),
+    'productId': productId,
+    'price': price.kopecks,
+  };
+
+  factory SetPrice.fromJson(Map<String, dynamic> json) => SetPrice(
+    date: SimDate.fromJson(json['date']),
+    productId: json['productId'] as String,
+    price: Money(json['price'] as int),
+  );
+
+  @override
+  String toString() =>
+      'SetPrice(date: $date, product: $productId, price: $price)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetPrice &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          productId == other.productId &&
+          price == other.price;
+
+  @override
+  int get hashCode => Object.hash(date, productId, price);
+}
+
+/// Решение об изменении суточного плана производства продукта (§11.1, T35).
+class SetProductionPlan extends Decision {
+  final String productId;
+  final int dailyQuantity;
+
+  const SetProductionPlan({
+    required super.date,
+    required this.productId,
+    required this.dailyQuantity,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'SetProductionPlan',
+    'date': date.toJson(),
+    'productId': productId,
+    'dailyQuantity': dailyQuantity,
+  };
+
+  factory SetProductionPlan.fromJson(Map<String, dynamic> json) =>
+      SetProductionPlan(
+        date: SimDate.fromJson(json['date']),
+        productId: json['productId'] as String,
+        dailyQuantity: json['dailyQuantity'] as int,
+      );
+
+  @override
+  String toString() =>
+      'SetProductionPlan(date: $date, product: $productId, qty: $dailyQuantity)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetProductionPlan &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          productId == other.productId &&
+          dailyQuantity == other.dailyQuantity;
+
+  @override
+  int get hashCode => Object.hash(date, productId, dailyQuantity);
+}
+
+/// Решение о ручном заказе партии сырья у поставщика (§8, §11.3, T36).
+class OrderMaterial extends Decision {
+  final String materialId;
+  final double quantity;
+  final bool isUrgent;
+
+  const OrderMaterial({
+    required super.date,
+    required this.materialId,
+    required this.quantity,
+    this.isUrgent = false,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'OrderMaterial',
+    'date': date.toJson(),
+    'materialId': materialId,
+    'quantity': quantity,
+    'isUrgent': isUrgent,
+  };
+
+  factory OrderMaterial.fromJson(Map<String, dynamic> json) => OrderMaterial(
+    date: SimDate.fromJson(json['date']),
+    materialId: json['materialId'] as String,
+    quantity: (json['quantity'] as num).toDouble(),
+    isUrgent: json['isUrgent'] as bool? ?? false,
+  );
+
+  @override
+  String toString() =>
+      'OrderMaterial(date: $date, material: $materialId, qty: $quantity, urgent: $isUrgent)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OrderMaterial &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          materialId == other.materialId &&
+          quantity == other.quantity &&
+          isUrgent == other.isUrgent;
+
+  @override
+  int get hashCode => Object.hash(date, materialId, quantity, isUrgent);
+}
+
+/// Решение о включении/выключении автозаказа сырья по ROP (§8, T36).
+class ToggleAutoOrder extends Decision {
+  final bool isEnabled;
+
+  const ToggleAutoOrder({required super.date, required this.isEnabled});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'ToggleAutoOrder',
+    'date': date.toJson(),
+    'isEnabled': isEnabled,
+  };
+
+  factory ToggleAutoOrder.fromJson(Map<String, dynamic> json) =>
+      ToggleAutoOrder(
+        date: SimDate.fromJson(json['date']),
+        isEnabled: json['isEnabled'] as bool,
+      );
+
+  @override
+  String toString() => 'ToggleAutoOrder(date: $date, enabled: $isEnabled)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ToggleAutoOrder &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          isEnabled == other.isEnabled;
+
+  @override
+  int get hashCode => Object.hash(date, isEnabled);
+}
+
+/// Решение о найме сотрудника (§11.5, T36).
+class HireEmployee extends Decision {
+  final String position;
+  final Money monthlySalary;
+  final String? schedule;
+  final String? departmentAccountCode;
+
+  const HireEmployee({
+    required super.date,
+    required this.position,
+    required this.monthlySalary,
+    this.schedule,
+    this.departmentAccountCode,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'HireEmployee',
+    'date': date.toJson(),
+    'position': position,
+    'monthlySalary': monthlySalary.kopecks,
+    if (schedule != null) 'schedule': schedule,
+    if (departmentAccountCode != null)
+      'departmentAccountCode': departmentAccountCode,
+  };
+
+  factory HireEmployee.fromJson(Map<String, dynamic> json) => HireEmployee(
+    date: SimDate.fromJson(json['date']),
+    position: json['position'] as String,
+    monthlySalary: Money(json['monthlySalary'] as int),
+    schedule: json['schedule'] as String?,
+    departmentAccountCode: json['departmentAccountCode'] as String?,
+  );
+
+  @override
+  String toString() =>
+      'HireEmployee(date: $date, position: $position, salary: $monthlySalary)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HireEmployee &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          position == other.position &&
+          monthlySalary == other.monthlySalary &&
+          schedule == other.schedule &&
+          departmentAccountCode == other.departmentAccountCode;
+
+  @override
+  int get hashCode => Object.hash(
+    date,
+    position,
+    monthlySalary,
+    schedule,
+    departmentAccountCode,
+  );
+}
+
+/// Решение об увольнении сотрудника (§11.5, T36).
+class FireEmployee extends Decision {
+  final String employeeId;
+
+  const FireEmployee({required super.date, required this.employeeId});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'FireEmployee',
+    'date': date.toJson(),
+    'employeeId': employeeId,
+  };
+
+  factory FireEmployee.fromJson(Map<String, dynamic> json) => FireEmployee(
+    date: SimDate.fromJson(json['date']),
+    employeeId: json['employeeId'] as String,
+  );
+
+  @override
+  String toString() => 'FireEmployee(date: $date, id: $employeeId)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FireEmployee &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          employeeId == other.employeeId;
+
+  @override
+  int get hashCode => Object.hash(date, employeeId);
+}
+
+/// Решение о ремонте или техобслуживании оборудования (§6, §11.4, T37).
+class RepairEquipment extends Decision {
+  final String equipmentId;
+
+  const RepairEquipment({required super.date, required this.equipmentId});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'RepairEquipment',
+    'date': date.toJson(),
+    'equipmentId': equipmentId,
+  };
+
+  factory RepairEquipment.fromJson(Map<String, dynamic> json) =>
+      RepairEquipment(
+        date: SimDate.fromJson(json['date']),
+        equipmentId: json['equipmentId'] as String,
+      );
+
+  @override
+  String toString() => 'RepairEquipment(date: $date, equipment: $equipmentId)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RepairEquipment &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          equipmentId == other.equipmentId;
+
+  @override
+  int get hashCode => Object.hash(date, equipmentId);
+}
+
+/// Решение о получении банковского кредита (§11.6, T37).
+class TakeLoan extends Decision {
+  final Money amount;
+  final int termMonths;
+  final int annualRateBp;
+
+  const TakeLoan({
+    required super.date,
+    required this.amount,
+    required this.termMonths,
+    required this.annualRateBp,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'TakeLoan',
+    'date': date.toJson(),
+    'amount': amount.kopecks,
+    'termMonths': termMonths,
+    'annualRateBp': annualRateBp,
+  };
+
+  factory TakeLoan.fromJson(Map<String, dynamic> json) => TakeLoan(
+    date: SimDate.fromJson(json['date']),
+    amount: Money(json['amount'] as int),
+    termMonths: json['termMonths'] as int,
+    annualRateBp: json['annualRateBp'] as int,
+  );
+
+  @override
+  String toString() =>
+      'TakeLoan(date: $date, amount: $amount, term: $termMonths мес, rate: ${annualRateBp / 100}%)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TakeLoan &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          amount == other.amount &&
+          termMonths == other.termMonths &&
+          annualRateBp == other.annualRateBp;
+
+  @override
+  int get hashCode => Object.hash(date, amount, termMonths, annualRateBp);
+}
+
+/// Решение о досрочном погашении кредита (§11.6, T37).
+class RepayLoanEarly extends Decision {
+  final Money amount;
+
+  const RepayLoanEarly({required super.date, required this.amount});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'RepayLoanEarly',
+    'date': date.toJson(),
+    'amount': amount.kopecks,
+  };
+
+  factory RepayLoanEarly.fromJson(Map<String, dynamic> json) => RepayLoanEarly(
+    date: SimDate.fromJson(json['date']),
+    amount: Money(json['amount'] as int),
+  );
+
+  @override
+  String toString() => 'RepayLoanEarly(date: $date, amount: $amount)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RepayLoanEarly &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          amount == other.amount;
+
+  @override
+  int get hashCode => Object.hash(date, amount);
 }

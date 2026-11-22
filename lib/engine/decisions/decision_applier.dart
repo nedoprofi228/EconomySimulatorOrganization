@@ -1,3 +1,6 @@
+import '../accounting/accounts.dart';
+import '../model/employee.dart';
+import '../model/enterprise.dart';
 import '../money.dart';
 import '../settings/sim_settings.dart';
 import 'decision.dart';
@@ -6,278 +9,197 @@ import 'decision.dart';
 class DecisionApplier {
   const DecisionApplier();
 
+  /// Применяет любое управленческое решение [decision] к [enterprise].
+  void apply(Enterprise enterprise, Decision decision) {
+    switch (decision) {
+      case final ChangeSetting change:
+        enterprise.settings = applySettingChange(enterprise.settings, change);
+      case final SetPrice setPrice:
+        _applySetPrice(enterprise, setPrice);
+      case final SetProductionPlan setPlan:
+        _applySetProductionPlan(enterprise, setPlan);
+      case final OrderMaterial order:
+        _applyOrderMaterial(enterprise, order);
+      case final ToggleAutoOrder toggle:
+        _applyToggleAutoOrder(enterprise, toggle);
+      case final HireEmployee hire:
+        _applyHire(enterprise, hire);
+      case final FireEmployee fire:
+        _applyFire(enterprise, fire);
+      case final RepairEquipment repair:
+        _applyRepair(enterprise, repair);
+      case final TakeLoan loan:
+        _applyTakeLoan(enterprise, loan);
+      case final RepayLoanEarly repay:
+        _applyRepayLoan(enterprise, repay);
+    }
+  }
+
+  void _applySetPrice(Enterprise enterprise, SetPrice decision) {
+    enterprise.retailPrices[decision.productId] = decision.price;
+  }
+
+  void _applySetProductionPlan(
+    Enterprise enterprise,
+    SetProductionPlan decision,
+  ) {
+    enterprise.productionPlan[decision.productId] = decision.dailyQuantity;
+  }
+
+  void _applyOrderMaterial(Enterprise enterprise, OrderMaterial decision) {
+    enterprise.orderMaterial(
+      materialId: decision.materialId,
+      quantity: decision.quantity,
+    );
+  }
+
+  void _applyToggleAutoOrder(Enterprise enterprise, ToggleAutoOrder decision) {
+    enterprise.isAutoOrderEnabled = decision.isEnabled;
+  }
+
+  void _applyHire(Enterprise enterprise, HireEmployee decision) {
+    String schedule = decision.schedule ?? '2/2, 08:00–20:00';
+    String dept = decision.departmentAccountCode ?? '26';
+
+    for (final cfg in enterprise.preset.employees) {
+      if (cfg.position == decision.position) {
+        schedule = decision.schedule ?? cfg.schedule;
+        dept = decision.departmentAccountCode ?? cfg.departmentAccountCode;
+        break;
+      }
+    }
+
+    final count =
+        enterprise.employees
+            .where((e) => e.position == decision.position)
+            .length +
+        1;
+    final id = '${decision.position.toLowerCase()}_$count';
+
+    enterprise.employees.add(
+      EmployeeState(
+        id: id,
+        position: decision.position,
+        monthlySalary: decision.monthlySalary,
+        schedule: schedule,
+        departmentAccountCode: dept,
+      ),
+    );
+  }
+
+  void _applyFire(Enterprise enterprise, FireEmployee decision) {
+    enterprise.employees.removeWhere((e) => e.id == decision.employeeId);
+  }
+
+  void _applyRepair(Enterprise enterprise, RepairEquipment decision) {
+    final eqId = decision.equipmentId;
+    final isBroken = enterprise.brokenEquipment.contains(eqId);
+
+    if (isBroken) {
+      enterprise.brokenEquipment.remove(eqId);
+      enterprise.equipmentRepairDays.remove(eqId);
+      final cur = enterprise.equipmentCondition[eqId] ?? 0.8;
+      enterprise.equipmentCondition[eqId] = (cur + 0.15).clamp(0.0, 1.0);
+
+      const repairCost = Money(100000); // 1 000 Br плановый ремонт
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a76,
+        amount: repairCost,
+        description: 'Ремонт оборудования ($eqId): затраты',
+        tags: ['repair', eqId],
+      );
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a76,
+        credit: Account.a51,
+        amount: repairCost,
+        description: 'Оплата ремонта оборудования ($eqId)',
+        tags: ['repair', 'payment', eqId],
+      );
+    } else {
+      // Профилактическое обслуживание
+      final cur = enterprise.equipmentCondition[eqId] ?? 0.9;
+      enterprise.equipmentCondition[eqId] = (cur + 0.10).clamp(0.0, 1.0);
+
+      const maintCost = Money(20000); // 200 Br ТО
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a76,
+        amount: maintCost,
+        description: 'Техобслуживание оборудования ($eqId): затраты',
+        tags: ['maintenance', eqId],
+      );
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a76,
+        credit: Account.a51,
+        amount: maintCost,
+        description: 'Оплата техобслуживания ($eqId)',
+        tags: ['maintenance', 'payment', eqId],
+      );
+    }
+  }
+
+  void _applyTakeLoan(Enterprise enterprise, TakeLoan decision) {
+    final creditAccount = decision.termMonths <= 12 ? Account.a66 : Account.a67;
+    enterprise.ledger.post(
+      date: enterprise.currentDate,
+      debit: Account.a51,
+      credit: creditAccount,
+      amount: decision.amount,
+      description: 'Получение кредита в банке',
+      tags: ['loan', 'credit_received'],
+    );
+  }
+
+  void _applyRepayLoan(Enterprise enterprise, RepayLoanEarly decision) {
+    final bal67 = enterprise.ledger.getBalance(Account.a67);
+    final debt67 = bal67.credit - bal67.debit;
+    final bal66 = enterprise.ledger.getBalance(Account.a66);
+    final debt66 = bal66.credit - bal66.debit;
+
+    var remainingToPay = decision.amount;
+    if (debt66 > Money.zero && remainingToPay > Money.zero) {
+      final pay66 = remainingToPay > debt66 ? debt66 : remainingToPay;
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a66,
+        credit: Account.a51,
+        amount: pay66,
+        description: 'Досрочное погашение краткосрочного кредита',
+        tags: ['loan', 'early_repayment'],
+      );
+      remainingToPay -= pay66;
+    }
+    if (debt67 > Money.zero && remainingToPay > Money.zero) {
+      final pay67 = remainingToPay > debt67 ? debt67 : remainingToPay;
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a67,
+        credit: Account.a51,
+        amount: pay67,
+        description: 'Досрочное погашение долгосрочного кредита',
+        tags: ['loan', 'early_repayment'],
+      );
+    }
+  }
+
   /// Применяет [ChangeSetting] к объекту настроек [SimSettings].
   SimSettings applySettingChange(SimSettings settings, ChangeSetting change) {
-    final path = change.path;
-    final value = change.value;
-
-    switch (path) {
-      // Время
-      case 'time.dayDurationSeconds':
-        return settings.copyWith(
-          time: settings.time.copyWith(
-            dayDurationSeconds: (value as num).toInt(),
-          ),
-        );
-      case 'time.pauseOnEvents':
-        return settings.copyWith(
-          time: settings.time.copyWith(pauseOnEvents: value as bool),
-        );
-      case 'time.pauseOnCashGap':
-        return settings.copyWith(
-          time: settings.time.copyWith(pauseOnCashGap: value as bool),
-        );
-      case 'time.pauseOnOverdue':
-        return settings.copyWith(
-          time: settings.time.copyWith(pauseOnOverdue: value as bool),
-        );
-      case 'time.restoreSpeedAfterDecision':
-        return settings.copyWith(
-          time: settings.time.copyWith(
-            restoreSpeedAfterDecision: value as bool,
-          ),
-        );
-
-      // Симуляция
-      case 'simulation.seed':
-        return settings.copyWith(
-          simulation: settings.simulation.copyWith(
-            seed: (value as num?)?.toInt(),
-          ),
-        );
-      case 'simulation.demandNoise':
-        return settings.copyWith(
-          simulation: settings.simulation.copyWith(
-            demandNoise: (value as num).toDouble(),
-          ),
-        );
-      case 'simulation.eventFrequency':
-        return settings.copyWith(
-          simulation: settings.simulation.copyWith(
-            eventFrequency: (value as num).toDouble(),
-          ),
-        );
-      case 'simulation.purchaseInflationYearly':
-        return settings.copyWith(
-          simulation: settings.simulation.copyWith(
-            purchaseInflationYearly: (value as num).toDouble(),
-          ),
-        );
-
-      // Валюта
-      case 'currency.symbol':
-        return settings.copyWith(
-          currency: settings.currency.copyWith(symbol: value as String),
-        );
-
-      // Налоги
-      case 'tax.isVatEnabled':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(isVatEnabled: value as bool),
-        );
-      case 'tax.vatRateReducedBp':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(vatRateReducedBp: (value as num).toInt()),
-        );
-      case 'tax.vatRateStandardBp':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(vatRateStandardBp: (value as num).toInt()),
-        );
-      case 'tax.vatPaymentDay':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(vatPaymentDay: (value as num).toInt()),
-        );
-      case 'tax.vatPeriodQuarter':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(vatPeriodQuarter: value as bool),
-        );
-      case 'tax.incomeTaxRateBp':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(incomeTaxRateBp: (value as num).toInt()),
-        );
-      case 'tax.incomeTaxHighRateBp':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(
-            incomeTaxHighRateBp: (value as num).toInt(),
-          ),
-        );
-      case 'tax.incomeTaxHighThreshold':
-        final threshold = value is Money
-            ? value
-            : Money((value as num).toInt());
-        return settings.copyWith(
-          tax: settings.tax.copyWith(incomeTaxHighThreshold: threshold),
-        );
-      case 'tax.lossCarryforward':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(lossCarryforward: value as bool),
-        );
-      case 'tax.taxSystem':
-        return settings.copyWith(
-          tax: settings.tax.copyWith(taxSystem: value as String),
-        );
-
-      // Зарплата и ФОТ
-      case 'payroll.advanceDay':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            advanceDay: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.advanceShare':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            advanceShare: (value as num).toDouble(),
-          ),
-        );
-      case 'payroll.settlementDay':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            settlementDay: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.nightShiftBonus':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            nightShiftBonus: (value as num).toDouble(),
-          ),
-        );
-      case 'payroll.holidayMultiplier':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            holidayMultiplier: (value as num).toDouble(),
-          ),
-        );
-      case 'payroll.minSalary':
-        final minSal = value is Money ? value : Money((value as num).toInt());
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(minSalary: minSal),
-        );
-      case 'payroll.fsznEmployerPensionBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            fsznEmployerPensionBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.fsznEmployerSocialBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            fsznEmployerSocialBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.fsznEmployeeBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            fsznEmployeeBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.belgosstrakhBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            belgosstrakhBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.pitRateBaseBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            pitRateBaseBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.pitRateMidBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            pitRateMidBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.pitRateHighBp':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            pitRateHighBp: (value as num).toInt(),
-          ),
-        );
-      case 'payroll.standardDeductionEnabled':
-        return settings.copyWith(
-          payroll: settings.payroll.copyWith(
-            standardDeductionEnabled: value as bool,
-          ),
-        );
-
-      // Амортизация
-      case 'depreciation.fixedAssetThreshold':
-        final thresh = value is Money ? value : Money((value as num).toInt());
-        return settings.copyWith(
-          depreciation: settings.depreciation.copyWith(
-            fixedAssetThreshold: thresh,
-          ),
-        );
-      case 'depreciation.defaultMethod':
-        return settings.copyWith(
-          depreciation: settings.depreciation.copyWith(
-            defaultMethod: value as String,
-          ),
-        );
-      case 'depreciation.acceleratedCoefficient':
-        return settings.copyWith(
-          depreciation: settings.depreciation.copyWith(
-            acceleratedCoefficient: (value as num).toDouble(),
-          ),
-        );
-
-      // Учёт
-      case 'accounting.inventoryValuation':
-        return settings.copyWith(
-          accounting: settings.accounting.copyWith(
-            inventoryValuation: value as String,
-          ),
-        );
-      case 'accounting.costingMethod':
-        return settings.copyWith(
-          accounting: settings.accounting.copyWith(
-            costingMethod: value as String,
-          ),
-        );
-
-      // Финансы
-      case 'finance.refinancingRate':
-        return settings.copyWith(
-          finance: settings.finance.copyWith(
-            refinancingRate: (value as num).toDouble(),
-          ),
-        );
-      case 'finance.overdraftLimit':
-        final limit = value is Money ? value : Money((value as num).toInt());
-        return settings.copyWith(
-          finance: settings.finance.copyWith(overdraftLimit: limit),
-        );
-      case 'finance.overdraftRate':
-        return settings.copyWith(
-          finance: settings.finance.copyWith(
-            overdraftRate: (value as num).toDouble(),
-          ),
-        );
-
-      // Кризис
-      case 'crisis.daysOverdueBeforeCrash':
-        return settings.copyWith(
-          crisis: settings.crisis.copyWith(
-            daysOverdueBeforeCrash: (value as num).toInt(),
-          ),
-        );
-      case 'crisis.overdueThresholdAmount':
-        final amount = value is Money ? value : Money((value as num).toInt());
-        return settings.copyWith(
-          crisis: settings.crisis.copyWith(overdueThresholdAmount: amount),
-        );
-      case 'crisis.penaltyDailyRateFraction':
-        return settings.copyWith(
-          crisis: settings.crisis.copyWith(
-            penaltyDailyRateFraction: (value as num).toDouble(),
-          ),
-        );
-
-      default:
-        // Неизвестный путь игнорируем или бросаем исключение
-        return settings;
+    final updated = settings.toJson();
+    final parts = change.path.split('.');
+    if (parts.length == 2) {
+      final sec = Map<String, dynamic>.from(
+        updated[parts[0]] as Map<String, dynamic>? ?? {},
+      );
+      sec[parts[1]] = change.value is Money
+          ? (change.value as Money).kopecks
+          : change.value;
+      updated[parts[0]] = sec;
     }
+    return SimSettings.fromJson(updated);
   }
 }

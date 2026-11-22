@@ -104,10 +104,16 @@ class Simulation {
   /// Номер текущего дня симуляции от старта (0, 1, 2, ...).
   int get dayIndex => enterprise.dayIndex;
 
-  /// Регистрирует управленческое решение.
+  /// Регистрирует управленческое решение (вступает в силу со следующего календарного дня).
   void submitDecision(Decision decision) {
     decisions.add(decision);
     pendingDecisions.add(decision);
+  }
+
+  /// Применяет управленческое решение немедленно (в текущий виртуальный день).
+  void applyDecisionNow(Decision decision) {
+    decisions.add(decision);
+    const DecisionApplier().apply(enterprise, decision);
   }
 
   void _applyPendingDecisions() {
@@ -115,12 +121,7 @@ class Simulation {
     final toRemove = <Decision>[];
     for (final decision in pendingDecisions) {
       if (enterprise.currentDate.compareTo(decision.date) > 0) {
-        if (decision is ChangeSetting) {
-          enterprise.settings = applier.applySettingChange(
-            enterprise.settings,
-            decision,
-          );
-        }
+        applier.apply(enterprise, decision);
         toRemove.add(decision);
       }
     }

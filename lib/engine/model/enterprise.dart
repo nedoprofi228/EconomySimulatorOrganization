@@ -194,6 +194,13 @@ class Enterprise {
     return false;
   }
 
+  /// Совокупный фактический остаток денег предприятия (касса сч. 50 + расчётный счёт сч. 51).
+  Money get totalCash {
+    final cash50 = ledger.getBalance(Account.a50).netAmount;
+    final cash51 = ledger.getBalance(Account.a51).netAmount;
+    return cash50 + cash51;
+  }
+
   /// Доступный остаток денежных средств для проведения платежей.
   ///
   /// Учитывает остаток на расчётном счёте 51 и разрешённый овердрафт при его активации.
