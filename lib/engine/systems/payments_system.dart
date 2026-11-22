@@ -166,13 +166,37 @@ class PaymentsSystem implements SimulationSubsystem {
     for (final exp in enterprise.preset.fixedExpenses) {
       if (enterprise.currentDate.day == exp.paymentDueDay) {
         final isMarketing = exp.name.toLowerCase().contains('маркетинг');
+        final isRent =
+            exp.name.toLowerCase().contains('аренда') ||
+            exp.name.toLowerCase().contains('rent');
+        final isUtilities =
+            exp.name.toLowerCase().contains('коммунал') ||
+            exp.name.toLowerCase().contains('utilities');
         final debitAccount = isMarketing ? Account.a44 : Account.a26;
+
+        var amountGross = exp.amountGross;
+        // Применяем инфляцию и тарифные модификаторы к аренде и коммунальным (§1, §10, F03)
+        if (isRent) {
+          final rentMult =
+              (enterprise.tariffMultipliers['rent'] ??
+                  enterprise.tariffMultipliers['all'] ??
+                  1.0) *
+              enterprise.inflationMultiplier;
+          amountGross = amountGross.multiplyRate(rentMult);
+        } else if (isUtilities) {
+          final utilMult =
+              (enterprise.tariffMultipliers['utilities'] ??
+                  enterprise.tariffMultipliers['all'] ??
+                  1.0) *
+              enterprise.inflationMultiplier;
+          amountGross = amountGross.multiplyRate(utilMult);
+        }
 
         final isVatEnabled = enterprise.settings.tax.isVatEnabled;
         // Начисление затрат и НДС на счёте 60
         if (isVatEnabled && exp.vatRateBp > 0) {
-          final vat = exp.amountGross.vatFromGross(exp.vatRateBp);
-          final net = exp.amountGross - vat;
+          final vat = amountGross.vatFromGross(exp.vatRateBp);
+          final net = amountGross - vat;
 
           enterprise.ledger.post(
             date: enterprise.currentDate,
@@ -195,19 +219,19 @@ class PaymentsSystem implements SimulationSubsystem {
             date: enterprise.currentDate,
             debit: debitAccount,
             credit: Account.a60,
-            amount: exp.amountGross,
+            amount: amountGross,
             description: '${exp.name}: затраты',
             tags: ['fixed_expense', exp.name],
           );
         }
 
         // Оплата с расчётного счёта при наличии средств
-        if (enterprise.availableCash >= exp.amountGross) {
+        if (enterprise.availableCash >= amountGross) {
           enterprise.ledger.post(
             date: enterprise.currentDate,
             debit: Account.a60,
             credit: Account.a51,
-            amount: exp.amountGross,
+            amount: amountGross,
             description: 'Оплата: ${exp.name}',
             tags: ['fixed_expense', 'payment', exp.name],
           );
@@ -234,7 +258,7 @@ class PaymentsSystem implements SimulationSubsystem {
                 description: exp.name,
                 type: obType,
                 dueDate: enterprise.currentDate,
-                originalAmount: exp.amountGross,
+                originalAmount: amountGross,
               ),
             );
           }

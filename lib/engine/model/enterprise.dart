@@ -173,6 +173,18 @@ class Enterprise {
   /// Модификаторы вероятностей будущих событий (eventId -> deltaP).
   final Map<String, double> eventProbabilityModifiers;
 
+  /// Суточная мощность печи в печных единицах (рассчитывается в ResourcesSystem, дефолт 660.0).
+  double dailyOvenCapacity;
+
+  /// Суточный лимит фонда рабочего времени пекарей в минутах (рассчитывается в ResourcesSystem, дефолт 1320.0).
+  double dailyLaborLimitMinutes;
+
+  /// Накопленный множитель инфляции затрат (рассчитывается в DayStartSystem 1-го числа месяца, дефолт 1.0).
+  double inflationMultiplier;
+
+  /// Множитель производительности труда (дефолт 1.0).
+  double laborProductivityMultiplier;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -232,6 +244,10 @@ class Enterprise {
     List<ActiveContract>? activeContracts,
     this.refinancingRateModifier = 0.0,
     Map<String, double>? eventProbabilityModifiers,
+    this.dailyOvenCapacity = 660.0,
+    this.dailyLaborLimitMinutes = 1320.0,
+    this.inflationMultiplier = 1.0,
+    this.laborProductivityMultiplier = 1.0,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -680,6 +696,10 @@ class Enterprise {
       'refinancingRateModifier': refinancingRateModifier,
     if (eventProbabilityModifiers.isNotEmpty)
       'eventProbabilityModifiers': eventProbabilityModifiers,
+    'dailyOvenCapacity': dailyOvenCapacity,
+    'dailyLaborLimitMinutes': dailyLaborLimitMinutes,
+    'inflationMultiplier': inflationMultiplier,
+    'laborProductivityMultiplier': laborProductivityMultiplier,
   };
 
   factory Enterprise.fromJson(
@@ -995,6 +1015,14 @@ class Enterprise {
       activeContracts: activeContractList,
       refinancingRateModifier: refRateMod,
       eventProbabilityModifiers: eventProbMods,
+      dailyOvenCapacity:
+          (json['dailyOvenCapacity'] as num?)?.toDouble() ?? 660.0,
+      dailyLaborLimitMinutes:
+          (json['dailyLaborLimitMinutes'] as num?)?.toDouble() ?? 1320.0,
+      inflationMultiplier:
+          (json['inflationMultiplier'] as num?)?.toDouble() ?? 1.0,
+      laborProductivityMultiplier:
+          (json['laborProductivityMultiplier'] as num?)?.toDouble() ?? 1.0,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

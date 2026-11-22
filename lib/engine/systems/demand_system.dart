@@ -28,11 +28,17 @@ class DemandSystem implements SimulationSubsystem {
       final price =
           enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
 
-      // Калибруем кривую спроса по опорной точке пресета
+      // Калибруем кривую спроса по опорной точке пресета с учётом модификаторов эластичности
+      final elasticityMult =
+          (enterprise.elasticityMultipliers[product.id] ??
+          enterprise.elasticityMultipliers['all'] ??
+          1.0);
+      final effectiveElasticity = product.priceElasticity * elasticityMult;
+
       final curveResult = LinearDemandCurve.fromReferencePoint(
         q0: product.baseDemandDaily,
         p0: product.retailPriceWithVat,
-        elasticity: product.priceElasticity,
+        elasticity: effectiveElasticity,
       );
 
       final curve = curveResult.valueOrThrow;

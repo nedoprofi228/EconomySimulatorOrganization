@@ -1,9 +1,10 @@
+import 'dart:math' as math;
 import '../model/enterprise.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
 import 'tax_system.dart';
 
-/// Подсистема 1: Начало дня (применение решений, отложенных эффектов и автозаказ сырья).
+/// Подсистема 1: Начало дня (применение решений, отложенных эффектов, инфляция и автозаказ сырья).
 class DayStartSystem implements SimulationSubsystem {
   const DayStartSystem();
 
@@ -20,6 +21,21 @@ class DayStartSystem implements SimulationSubsystem {
       const TaxSystem().resetYearlyTaxBase(enterprise);
     }
 
+    // 2. Ежемесячная инфляция 1-го числа месяца (§1, §10, F03)
+    if (enterprise.currentDate.day == 1) {
+      final monthsElapsed =
+          (enterprise.currentDate.year - 2026) * 12 +
+          (enterprise.currentDate.month - 1);
+      if (monthsElapsed <= 0) {
+        enterprise.inflationMultiplier = 1.0;
+      } else {
+        final rate = enterprise.settings.simulation.purchaseInflationYearly;
+        enterprise.inflationMultiplier = math
+            .pow(1.0 + rate, monthsElapsed / 12.0)
+            .toDouble();
+      }
+    }
+
     if (enterprise.isAutoOrderEnabled) {
       _checkAutoOrders(enterprise);
     }
@@ -27,12 +43,15 @@ class DayStartSystem implements SimulationSubsystem {
 
   void _checkAutoOrders(Enterprise enterprise) {
     for (final material in enterprise.preset.materials) {
-      // Суммарный среднедневной расход материала по плану производства (§11.1, §11.2)
+      // Суммарный среднедневной расход материала по актуальному плану производства (§11.1, §11.2, F03)
       var dailyConsumption = 0.0;
       for (final product in enterprise.preset.products) {
+        final plan =
+            enterprise.productionPlan[product.id] ??
+            product.dailyProductionPlan;
         final norms = enterprise.preset.consumptionNorms[product.id] ?? {};
         final norm = norms[material.id] ?? 0.0;
-        dailyConsumption += product.dailyProductionPlan * norm;
+        dailyConsumption += plan * norm;
       }
 
       if (dailyConsumption <= 0.0) continue;

@@ -32,15 +32,16 @@ class ProductionSystem implements SimulationSubsystem {
       return;
     }
 
-    // Доступная мощность печи (базовая: 60 печных ед/ч * 11 ч = 660 ед/день)
-    var ovenCapacityAvailable = 660.0;
-    // Расстоечный шкаф: "при поломке мощность -50%"
-    if (enterprise.isEquipmentBroken('proofer')) {
-      ovenCapacityAvailable *= 0.5;
-    }
+    // Доступная мощность печи и лимит труда пекарей (из ResourcesSystem):
+    final ovenCapacityAvailable = enterprise.dailyOvenCapacity;
+    final laborLimitAvailable = enterprise.dailyLaborLimitMinutes;
 
-    // Доступный лимит труда пекарей: 2 пекаря * 11 ч * 60 мин = 1 320 чел.-мин/день
-    const laborLimitAvailable = 1320.0;
+    if (ovenCapacityAvailable <= 0 || laborLimitAvailable <= 0) {
+      for (final p in enterprise.preset.products) {
+        enterprise.lastDailyProduction[p.id] = 0;
+      }
+      return;
+    }
 
     // 2. Расчёт требуемых ресурсов по плану производства
     var totalOvenNeeded = 0.0;
@@ -162,13 +163,23 @@ class ProductionSystem implements SimulationSubsystem {
     for (final p in enterprise.preset.products) {
       final qty = actualProduction[p.id] ?? 0;
       final norm = enterprise.preset.variableElectricityNorms[p.id] ?? 0.0;
-      totalElectricityKWh += qty * norm;
+      final energyMult =
+          (enterprise.energyIntensityMultipliers[p.id] ??
+          enterprise.energyIntensityMultipliers['all'] ??
+          1.0);
+      totalElectricityKWh += qty * norm * energyMult;
     }
 
+    final tariffMult =
+        (enterprise.tariffMultipliers['energy'] ??
+        enterprise.tariffMultipliers['utilities'] ??
+        enterprise.tariffMultipliers['all'] ??
+        1.0);
+    final electricityPriceKopecks =
+        enterprise.preset.variableElectricityPriceNet.kopecks * tariffMult;
+
     final electricityCost = Money(
-      (totalElectricityKWh *
-              enterprise.preset.variableElectricityPriceNet.kopecks)
-          .round(),
+      (totalElectricityKWh * electricityPriceKopecks).round(),
     );
 
     if (electricityCost > Money.zero) {
@@ -208,9 +219,37 @@ class ProductionSystem implements SimulationSubsystem {
     // 6. Оприходование готовой продукции на склад с распределением себестоимости
     final totalBatchCost = totalMaterialCost + electricityCost;
 
-    // Веса распределения стоимости по продуктам (директ-костинг из §11.2)
-    // Батон: 0.591 Br, Булочка: 0.412 Br, Круассан: 0.664 Br
-    final directCostKopecks = {'baton': 591, 'bun': 412, 'croissant': 664};
+    // Веса распределения стоимости по продуктам (директ-костинг из §11.2 с учётом динамических затрат)
+    final directCostKopecks = <String, int>{};
+    for (final p in enterprise.preset.products) {
+      var unitMatCost = 0.0;
+      final norms = enterprise.preset.consumptionNorms[p.id] ?? {};
+      for (final entry in norms.entries) {
+        final matId = entry.key;
+        final norm = entry.value;
+        final stock = enterprise.materialStock[matId] ?? 0.0;
+        final bookVal = enterprise.materialBookValue[matId];
+        final unitPrice = (bookVal != null && stock > 0)
+            ? (bookVal.kopecks / stock)
+            : (enterprise.preset.materials
+                  .firstWhere(
+                    (m) => m.id == matId,
+                    orElse: () => enterprise.preset.materials.first,
+                  )
+                  .priceNet
+                  .kopecks
+                  .toDouble());
+        unitMatCost += norm * unitPrice;
+      }
+      final elecNorm = enterprise.preset.variableElectricityNorms[p.id] ?? 0.0;
+      final energyMult =
+          (enterprise.energyIntensityMultipliers[p.id] ??
+          enterprise.energyIntensityMultipliers['all'] ??
+          1.0);
+      final elecCost = elecNorm * energyMult * electricityPriceKopecks;
+      final totalUnitCost = (unitMatCost + elecCost).round();
+      directCostKopecks[p.id] = totalUnitCost > 0 ? totalUnitCost : 500;
+    }
 
     final weights = <int>[];
     final activeProducts = <String>[];
