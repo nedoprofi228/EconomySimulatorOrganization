@@ -5,6 +5,7 @@ import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/home_page.dart';
 import '../features/reports/view/analytics_page.dart';
 import '../features/settings/view/more_page.dart';
+import '../features/simulation/view/notifications_page.dart';
 import '../features/simulation/view/simulation_page.dart';
 import 'scaffold.dart';
 import 'stub_screen.dart';
@@ -181,12 +182,7 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: const StubScreen(
-            title: 'Уведомления',
-            subtitle: 'История операционных уведомлений и оповещений',
-            screenId: 'N13_notifications',
-            isOverlay: true,
-          ),
+          child: const NotificationsPage(),
         ),
       ),
       GoRoute(

@@ -12,7 +12,7 @@ import '../../engine/money.dart';
 /// - [symbol]: Currency symbol appended to the string. Defaults to `'Br'`.
 ///   If empty, no currency symbol or trailing separator is added.
 String formatMoney(
-  Object amount, {
+  dynamic amount, {
   bool showKopecks = true,
   bool? kopecks,
   String symbol = 'Br',
@@ -21,7 +21,7 @@ String formatMoney(
   if (amount is int) {
     amountInKopecks = amount;
   } else if (amount is Money) {
-    amountInKopecks = (amount as Money).kopecks;
+    amountInKopecks = amount.kopecks;
   } else {
     throw ArgumentError.value(
       amount,

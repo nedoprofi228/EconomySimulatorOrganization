@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/widgets/chip_tabs.dart';
+import '../../../core/widgets/status_banner.dart';
+import '../bloc/simulation_bloc.dart';
+import '../widgets/finance_tab.dart';
+import '../widgets/overview_tab.dart';
+import '../widgets/production_tab.dart';
+import '../widgets/time_control_card.dart';
 
-/// Tab 2: Simulation page (Симулятор)
+/// Tab 2: Панель предприятия (макеты 03_business_dashboard и N14_business_dashboard_crisis).
 class SimulationPage extends StatefulWidget {
   const SimulationPage({super.key});
 
@@ -13,145 +23,191 @@ class SimulationPage extends StatefulWidget {
 }
 
 class _SimulationPageState extends State<SimulationPage> {
-  int _counter = 0;
+  int _selectedTabIndex = 0;
+
+  static const _tabs = ['Обзор', 'Производство', 'Финансы'];
+
+  @override
+  void initState() {
+    super.initState();
+    // Если симуляция ещё не запущена, автоматически запускаем со стандартным пресетом
+    final bloc = context.read<SimulationBloc>();
+    if (bloc.state.status == SimulationStatus.idle && bloc.simulation == null) {
+      bloc.add(const GameStarted());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Симулятор', style: AppTextStyles.titleLarge),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: AppSpacing.screenPadding,
-          children: [
-            Card(
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: AppSpacing.borderRadiusSm,
-                      ),
-                      child: Text(
-                        '03_business_dashboard',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w600,
+    return BlocBuilder<SimulationBloc, SimulationState>(
+      builder: (context, state) {
+        final view = state.view;
+        final isCrisis = view != null && view.crisisLevel.index >= 2;
+
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutePaths.home);
+                }
+              },
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Панель предприятия',
+                  style: AppTextStyles.titleLarge,
+                ),
+                Text(
+                  'Пекарня «Успех»',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                icon: Badge(
+                  isLabelVisible: view != null && view.warnings.isNotEmpty,
+                  backgroundColor: AppColors.primary,
+                  smallSize: 8,
+                  child: const Icon(Icons.notifications_none_outlined),
+                ),
+                onPressed: () => context.push(AppRoutePaths.notifications),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+          ),
+          body: view == null
+              ? const Center(child: CircularProgressIndicator())
+              : SafeArea(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.md,
+                          ),
+                          children: [
+                            // Карточка управления временем (03, N14)
+                            const TimeControlCard(),
+                            const SizedBox(height: AppSpacing.md),
+
+                            // Баннер кризиса / просрочки (N14)
+                            if (isCrisis) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                child: StatusBanner(
+                                  type: StatusBannerType.danger,
+                                  title: view.warnings.isNotEmpty
+                                      ? view.warnings.first
+                                      : 'Критическое состояние предприятия!',
+                                  message:
+                                      'Просрочены обязательные платежи. Начисляется ежедневная пеня.',
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ] else if (view.warnings.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                child: StatusBanner(
+                                  type: StatusBannerType.warning,
+                                  title: view.warnings.first,
+                                  message:
+                                      'Внимание руководства: ожидаются изменения параметров.',
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
+
+                            // Вкладки: Обзор / Производство / Финансы (03, N14)
+                            ChipTabs(
+                              items: _tabs,
+                              selectedIndex: _selectedTabIndex,
+                              onSelected: (index) {
+                                setState(() {
+                                  _selectedTabIndex = index;
+                                });
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+
+                            // Содержимое выбранной вкладки
+                            switch (_selectedTabIndex) {
+                              0 => OverviewTab(view: view),
+                              1 => ProductionTab(view: view),
+                              2 => FinanceTab(view: view),
+                              _ => OverviewTab(view: view),
+                            },
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const Text(
-                      'Симулятор',
-                      style: AppTextStyles.headlineMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Пекарня «Успех» · Панель предприятия',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textSecondary,
+
+                      // Закреплённая нижняя кнопка (Управление / Антикризисные меры)
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          border: Border(
+                            top: BorderSide(
+                              color: AppColors.cardBorder.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              if (isCrisis) {
+                                context.push(AppRoutePaths.anticrisisMeasures);
+                              } else {
+                                context.push(AppRoutePaths.management);
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isCrisis
+                                  ? AppColors.danger
+                                  : AppColors.primary,
+                              foregroundColor: AppColors.surface,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.md,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppSpacing.borderRadiusMd,
+                              ),
+                            ),
+                            icon: Icon(
+                              isCrisis ? Icons.shield_outlined : Icons.tune,
+                            ),
+                            label: Text(
+                              isCrisis
+                                  ? 'Антикризисные меры'
+                                  : 'Управление предприятием',
+                              style: AppTextStyles.titleSmall.copyWith(
+                                color: AppColors.surface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Card(
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Состояние вкладки',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Счётчик состояния: $_counter',
-                      key: const Key('simulator_tab_state_counter'),
-                      style: AppTextStyles.bodyLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FilledButton(
-                      key: const Key('simulator_tab_increment_button'),
-                      onPressed: () => setState(() => _counter++),
-                      child: const Text('Увеличить счётчик'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Card(
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Быстрые переходы',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    OutlinedButton(
-                      onPressed: () => context.go('/simulator/management'),
-                      child: const Text('Управление предприятием (06)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.go('/simulator/choose-business'),
-                      child: const Text('Выбор предприятия (02)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.go('/simulator/setup'),
-                      child: const Text('Стартовые параметры (N01)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.go('/simulator/payments'),
-                      child: const Text('Календарь платежей (N04)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () =>
-                          context.go('/simulator/crisis-dashboard'),
-                      child: const Text('Панель в кризисе (N14)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.go('/simulator/decision-result'),
-                      child: const Text('Результат решения (05)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.push('/event'),
-                      child: const Text('Экономическое событие (04)'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.push('/crisis/collapse'),
-                      child: const Text(
-                        'Критическая неплатёжеспособность (N10)',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

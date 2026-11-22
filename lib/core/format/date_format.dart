@@ -1,4 +1,14 @@
+import '../../engine/calendar.dart';
+
 // Russian date formatting functions using pure Dart lookups.
+
+/// Formats a [SimDate] into full Russian string: `«15 апреля 2026»`.
+String formatSimDate(SimDate date) =>
+    formatDate(DateTime(date.year, date.month, date.day));
+
+/// Formats a [SimDate] into short Russian string: `«15 апр.»`.
+String formatSimDateShort(SimDate date) =>
+    formatDateShort(DateTime(date.year, date.month, date.day));
 
 /// Formats a date into full Russian string: `«15 апреля 2026»`.
 String formatDate(DateTime date) {

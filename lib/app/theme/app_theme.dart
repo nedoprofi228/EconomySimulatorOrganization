@@ -57,7 +57,7 @@ abstract final class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
           elevation: 0,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           padding: AppSpacing.buttonPadding,
           shape: const RoundedRectangleBorder(
             borderRadius: AppSpacing.borderRadiusMd,
@@ -69,7 +69,7 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryDark,
           side: const BorderSide(color: AppColors.cardBorder, width: 1),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           padding: AppSpacing.buttonPadding,
           shape: const RoundedRectangleBorder(
             borderRadius: AppSpacing.borderRadiusMd,

@@ -311,8 +311,9 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   }
 
   @override
-  Future<void> close() {
-    _tickerSub?.cancel();
-    return super.close();
+  Future<void> close() async {
+    await _tickerSub?.cancel();
+    _tickerSub = null;
+    await super.close();
   }
 }

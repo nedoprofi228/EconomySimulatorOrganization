@@ -21,7 +21,7 @@ void main() {
       await tester.tap(find.byKey(const Key('nav_destination_simulator')));
       await tester.pumpAndSettle();
       expect(find.text('Симулятор'), findsWidgets);
-      expect(find.text('Пекарня «Успех» · Панель предприятия'), findsOneWidget);
+      expect(find.text('Панель предприятия'), findsOneWidget);
 
       // 3. Switch to Книга (Book)
       await tester.tap(find.byKey(const Key('nav_destination_book')));
@@ -70,18 +70,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 3'), findsOneWidget);
 
-      // Switch to Simulator and increment its counter to 2
-      await tester.tap(find.byKey(const Key('nav_destination_simulator')));
+      // Switch to Book and increment its counter to 2
+      await tester.tap(find.byKey(const Key('nav_destination_book')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 0'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('simulator_tab_increment_button')));
+      await tester.tap(find.byKey(const Key('book_tab_increment_button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('simulator_tab_increment_button')));
+      await tester.tap(find.byKey(const Key('book_tab_increment_button')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 2'), findsOneWidget);
 
-      // Visit other tabs: Book, Analytics, More
-      await tester.tap(find.byKey(const Key('nav_destination_book')));
+      // Visit other tabs: Simulator, Analytics, More
+      await tester.tap(find.byKey(const Key('nav_destination_simulator')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nav_destination_analytics')));
       await tester.pumpAndSettle();
@@ -93,8 +93,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 3'), findsOneWidget);
 
-      // Return to Simulator tab - state MUST be preserved (still 2)
-      await tester.tap(find.byKey(const Key('nav_destination_simulator')));
+      // Return to Book tab - state MUST be preserved (still 2)
+      await tester.tap(find.byKey(const Key('nav_destination_book')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 2'), findsOneWidget);
     });
@@ -248,17 +248,17 @@ void main() {
         // Tap back button again -> should go to /simulator (SimulationPage)
         await tester.tap(find.byTooltip('Назад'));
         await tester.pumpAndSettle();
-        expect(find.text('03_business_dashboard'), findsOneWidget);
+        expect(find.text('Панель предприятия'), findsOneWidget);
 
         // 2. Overlay route via push: /notifications
         router.push(AppRoutePaths.notifications);
         await tester.pumpAndSettle();
-        expect(find.text('N13_notifications'), findsOneWidget);
+        expect(find.text('Уведомления'), findsOneWidget);
 
         // Tap close button on overlay -> should return to /simulator
-        await tester.tap(find.byTooltip('Закрыть'));
+        await tester.tap(find.byType(CloseButton));
         await tester.pumpAndSettle();
-        expect(find.text('03_business_dashboard'), findsOneWidget);
+        expect(find.text('Панель предприятия'), findsOneWidget);
       },
     );
 
@@ -374,7 +374,7 @@ void main() {
         final handledMgmtPop = await tester.binding.handlePopRoute();
         expect(handledMgmtPop, isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('03_business_dashboard'), findsOneWidget);
+        expect(find.text('Панель предприятия'), findsOneWidget);
 
         // System back on Simulator root returns to Home tab
         final handledTabPop = await tester.binding.handlePopRoute();
@@ -473,7 +473,7 @@ void main() {
         // Tap Simulator AGAIN while active (initialLocation: true) resets to root
         await tester.tap(find.byKey(const Key('nav_destination_simulator')));
         await tester.pumpAndSettle();
-        expect(find.text('03_business_dashboard'), findsOneWidget);
+        expect(find.text('Панель предприятия'), findsOneWidget);
       },
     );
 
