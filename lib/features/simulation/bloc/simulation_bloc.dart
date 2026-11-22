@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/storage/save_storage.dart';
+import '../../../engine/events/catalog/events_catalog.dart';
 import '../../../engine/formulas/time_scale.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/presets/bakery_preset.dart';
@@ -96,6 +97,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       preset: event.preset ?? BakeryPreset.defaultPreset(),
       settings: event.settings ?? SimSettings.defaults(),
       seed: event.seed,
+      registerEvents: event.registerEvents,
     );
 
     emit(
@@ -116,7 +118,10 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     final save = await _saveStorage.loadGame(event.slot);
     if (save == null) return;
 
-    _simulation = Simulation.fromJson(save.state);
+    _simulation = Simulation.fromJson(
+      save.state,
+      eventDefinitions: EventsCatalog.all,
+    );
     _accumulatedVirtualDays = 0.0;
     _dayProgress = 0.0;
 

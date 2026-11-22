@@ -206,7 +206,7 @@ void main() {
           tickerStream: ticker.stream,
         );
 
-        bloc.add(const GameStarted(seed: 42));
+        bloc.add(const GameStarted(seed: 42, registerEvents: false));
         await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Устанавливаем скорость x64 (1 тик = 0.4 дня)
@@ -244,7 +244,7 @@ void main() {
         tickerStream: ticker.stream,
       );
 
-      bloc.add(const GameStarted(seed: 42));
+      bloc.add(const GameStarted(seed: 42, registerEvents: false));
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       bloc.add(const SpeedChanged(64));

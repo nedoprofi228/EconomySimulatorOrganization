@@ -217,6 +217,9 @@ class EffectApplier {
           );
           enterprise.equipmentCapacityMultipliers.remove(effect.equipmentId);
           enterprise.brokenEquipment.remove(effect.equipmentId);
+          enterprise.equipmentRepairDays.remove(effect.equipmentId);
+        } else {
+          enterprise.equipmentRepairDays[effect.equipmentId] = effect.daysToFix;
         }
 
       case EquipmentPurchase():
@@ -275,15 +278,14 @@ class EffectApplier {
       case EquipmentDisposal():
         final gross = effect.salePriceGross;
         final vat = gross.vatFromGross(effect.vatRateBp);
-        final net = gross - vat;
 
         // Реализация ОС:
-        // Дт 62 Кт 91 на net
+        // Дт 62 Кт 91 на gross (выручка с НДС)
         enterprise.ledger.post(
           date: currentDate,
           debit: Account.a62,
           credit: Account.a91,
-          amount: net,
+          amount: gross,
           description:
               'Доход от реализации выбывающего ОС (${effect.equipmentId})',
           tags: ['disposal', effect.equipmentId],
@@ -301,7 +303,7 @@ class EffectApplier {
           );
         }
 
-        // Оплата покупателем: Дт 51 Кт 62
+        // Оплата покупателем: Дт 51 Кт 62 на gross
         enterprise.ledger.post(
           date: currentDate,
           debit: Account.a51,
@@ -314,6 +316,7 @@ class EffectApplier {
         enterprise.equipmentCondition.remove(effect.equipmentId);
         enterprise.equipmentCapacityMultipliers.remove(effect.equipmentId);
         enterprise.brokenEquipment.remove(effect.equipmentId);
+        enterprise.equipmentRepairDays.remove(effect.equipmentId);
 
       // 4. Расходы и тарифы
       case OneOffExpense():
@@ -376,6 +379,7 @@ class EffectApplier {
 
       case MaintenanceToggle():
         if (effect.all) {
+          enterprise.equipmentMaintenanceEnabled['all'] = effect.enabled;
           enterprise.areFixedExpensesEnabled = effect.enabled;
         } else if (effect.equipmentId != null) {
           enterprise.equipmentMaintenanceEnabled[effect.equipmentId!] =

@@ -31,7 +31,10 @@ class EquipmentWearSystem implements SimulationSubsystem {
       final loadRatio = (eq.id == 'oven') ? ovenLoadRatio : 0.8;
       final dailyWear = calculateDailyEquipmentWear(loadRatio: loadRatio);
       final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
-      final toRestore = isMaintenanceDay ? 0.05 : 0.0;
+      final isMaintenanceEnabled =
+          (enterprise.equipmentMaintenanceEnabled['all'] ?? true) &&
+          (enterprise.equipmentMaintenanceEnabled[eq.id] ?? true);
+      final toRestore = (isMaintenanceDay && isMaintenanceEnabled) ? 0.05 : 0.0;
 
       final updatedCond = updateEquipmentCondition(
         initialCondition: currentCond,

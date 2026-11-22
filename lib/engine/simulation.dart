@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'calendar.dart';
 import 'decisions/decision.dart';
 import 'decisions/decision_applier.dart';
+import 'events/catalog/events_catalog.dart';
 import 'events/event_definition.dart';
 import 'model/enterprise.dart';
 import 'model/game_event.dart';
@@ -87,6 +88,7 @@ class Simulation {
     BakeryPreset? preset,
     SimSettings? settings,
     int seed = 42,
+    bool registerEvents = false,
   }) {
     final effectivePreset = preset ?? BakeryPreset.defaultPreset();
     final effectiveSettings = settings ?? SimSettings.defaults();
@@ -96,7 +98,15 @@ class Simulation {
       settings: effectiveSettings,
     );
 
-    return Simulation(enterprise: enterprise, seed: seed);
+    final eventsSystem = EventsSystem(
+      definitions: registerEvents ? EventsCatalog.all : null,
+    );
+
+    return Simulation(
+      enterprise: enterprise,
+      seed: seed,
+      eventsSystem: eventsSystem,
+    );
   }
 
   /// Текущая виртуальная календарная дата предприятия.

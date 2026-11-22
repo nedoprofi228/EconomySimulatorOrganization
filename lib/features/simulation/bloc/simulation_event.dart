@@ -16,11 +16,17 @@ class GameStarted extends SimulationEvent {
   final BakeryPreset? preset;
   final SimSettings? settings;
   final int seed;
+  final bool registerEvents;
 
-  const GameStarted({this.preset, this.settings, this.seed = 42});
+  const GameStarted({
+    this.preset,
+    this.settings,
+    this.seed = 42,
+    this.registerEvents = true,
+  });
 
   @override
-  List<Object?> get props => [preset, settings, seed];
+  List<Object?> get props => [preset, settings, seed, registerEvents];
 }
 
 /// Загрузка игры из слота сохранения.
