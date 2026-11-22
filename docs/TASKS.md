@@ -22,7 +22,7 @@
 ## Этап 0. Каркас
 
 ### T00 — Flutter-проект и проверки
-**Статус:** —
+**Статус:** готово
 **Читать:** `ARCHITECTURE.md §2–3`
 **Сделать:**
 - `flutter create --org by.economiclab --project-name economic_lab --platforms android .` в корне (не удалять `docs/`, `mockups/`, `AGENTS.md`).
