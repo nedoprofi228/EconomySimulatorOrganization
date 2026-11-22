@@ -44,10 +44,17 @@ class CrisisSystem implements SimulationSubsystem {
         // Начисление суточной пени на остаток неоплаченного долга
         final dailyPenalty = ob.remainingAmount.multiplyRate(dailyPenaltyRate);
         if (dailyPenalty > Money.zero) {
+          final isTaxObligation =
+              ob.type == ObligationType.vatTax ||
+              ob.type == ObligationType.profitTax ||
+              ob.type == ObligationType.payrollIncomeTax;
+          final debitAcc = isTaxObligation ? Account.a99 : Account.a91;
+          final creditAcc = isTaxObligation ? Account.a68 : Account.a76;
+
           enterprise.ledger.post(
             date: enterprise.currentDate,
-            debit: Account.a91,
-            credit: Account.a76,
+            debit: debitAcc,
+            credit: creditAcc,
             amount: dailyPenalty,
             description:
                 'Пеня за просрочку платежа (${ob.description}): день ${ob.daysOverdue}',

@@ -183,7 +183,8 @@ void main() {
         expect(bal10.netAmount, const Money(125580 - 31571));
 
         final bal76 = sim.enterprise.ledger.getBalance(Account.a76);
-        expect(bal76.credit, const Money(3128));
+        // Электроэнергия 31.28 Br + входной НДС 20% 6.26 Br = 37.54 Br (3 754 коп.) (§11.2, F01)
+        expect(bal76.credit, const Money(3754));
 
         // Strict balance invariant: Assets == Liabilities + Equity
         sim.enterprise.assertInvariants();

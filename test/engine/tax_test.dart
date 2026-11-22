@@ -207,14 +207,20 @@ void main() {
             .toList();
         expect(incomeTaxPaymentPostings, isNotEmpty);
 
-        // Сальдо счетов налогов обнулилось
-        expect(
-          sim.enterprise.ledger.getBalance(Account.a68Vat).credit,
-          Money.zero,
-        );
+        // Обязательства по закрытому периоду Q1 уплачены в бюджет
+        expect(sim.enterprise.vatPayableForClosedPeriod, Money.zero);
+        expect(sim.enterprise.incomeTaxPayableForClosedPeriod, Money.zero);
+
+        // Сальдо счёта налога на прибыль обнулилось
         expect(
           sim.enterprise.ledger.getBalance(Account.a68IncomeTax).credit,
           Money.zero,
+        );
+        // Сальдо сч. 68.НДС на 22 апреля содержит только текущие продажи за 1..22 апреля (2 564.23 Br),
+        // так как НДС за Q2 уплачивается только по окончании квартала 22 июля (F01, ECONOMIC_MODEL.md §3)
+        expect(
+          sim.enterprise.ledger.getBalance(Account.a68Vat).credit,
+          const Money(256423),
         );
 
         // Баланс сходится

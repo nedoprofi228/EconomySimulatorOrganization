@@ -178,7 +178,10 @@ void main() {
             )
             .toList();
         expect(toPostings.length, 1);
-        expect(toPostings.first.amount, const Money(20000)); // 200.00 Br
+        expect(
+          toPostings.first.amount,
+          const Money(24000),
+        ); // 240.00 Br с НДС (F01, §11.6: 200 Br без НДС + 20% НДС)
 
         // Все инварианты баланса выполняются
         sim.enterprise.assertInvariants();

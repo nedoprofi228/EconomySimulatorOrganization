@@ -38,7 +38,8 @@ class TaxSystem implements SimulationSubsystem {
     if (curDate.day != taxSettings.vatPaymentDay) return;
 
     // 1. Уплата НДС в бюджет (Дт 68.НДС Кт 51)
-    final vatPayable = enterprise.ledger.getBalance(Account.a68Vat).credit;
+    // Уплачивается ТОЛЬКО зафиксированный налог за закрытый период (§3, F01)
+    final vatPayable = enterprise.vatPayableForClosedPeriod;
     if (vatPayable > Money.zero) {
       if (enterprise.availableCash >= vatPayable) {
         enterprise.ledger.post(
@@ -46,7 +47,7 @@ class TaxSystem implements SimulationSubsystem {
           debit: Account.a68Vat,
           credit: Account.a51,
           amount: vatPayable,
-          description: 'Уплата НДС в бюджет за налоговый период',
+          description: 'Уплата НДС в бюджет за закрытый налоговый период',
           tags: ['payment', 'tax', 'vat_payment'],
         );
       } else {
@@ -63,12 +64,12 @@ class TaxSystem implements SimulationSubsystem {
           );
         }
       }
+      enterprise.vatPayableForClosedPeriod = Money.zero;
     }
 
     // 2. Уплата налога на прибыль в бюджет (Дт 68.Прибыль Кт 51)
-    final incomeTaxPayable = enterprise.ledger
-        .getBalance(Account.a68IncomeTax)
-        .credit;
+    // Уплачивается ТОЛЬКО налог за закрытый квартал (§4, F01)
+    final incomeTaxPayable = enterprise.incomeTaxPayableForClosedPeriod;
     if (incomeTaxPayable > Money.zero) {
       if (enterprise.availableCash >= incomeTaxPayable) {
         enterprise.ledger.post(
@@ -93,6 +94,7 @@ class TaxSystem implements SimulationSubsystem {
           );
         }
       }
+      enterprise.incomeTaxPayableForClosedPeriod = Money.zero;
     }
   }
 
@@ -128,6 +130,18 @@ class TaxSystem implements SimulationSubsystem {
             tags: ['accrual', 'tax', 'vat_offset'],
           );
         }
+
+        // Фиксация суммы НДС к уплате за закрытый период (ECONOMIC_MODEL.md §3, F01)
+        final currentCredit68 = enterprise.ledger
+            .getBalance(Account.a68Vat)
+            .credit;
+        final unpaidVatObligations = enterprise.obligations
+            .where((o) => o.type == ObligationType.vatTax && !o.isFullyPaid)
+            .fold(Money.zero, (sum, o) => sum + o.remainingAmount);
+        final netVat = currentCredit68 > unpaidVatObligations
+            ? currentCredit68 - unpaidVatObligations
+            : Money.zero;
+        enterprise.vatPayableForClosedPeriod = netVat;
       }
     }
 
@@ -151,6 +165,11 @@ class TaxSystem implements SimulationSubsystem {
               ? taxableProfit
               : enterprise.accumulatedLossCarryforward;
           taxableProfit = taxableProfit - lossOffset;
+          // Фиксация списания в конце года (§4, F01)
+          if (curDate.month == 12) {
+            enterprise.accumulatedLossCarryforward =
+                enterprise.accumulatedLossCarryforward - lossOffset;
+          }
         }
       }
 
@@ -184,6 +203,8 @@ class TaxSystem implements SimulationSubsystem {
           );
           enterprise.cumulativeYearlyIncomeTaxAccrued =
               enterprise.cumulativeYearlyIncomeTaxAccrued + taxDue;
+          enterprise.incomeTaxPayableForClosedPeriod =
+              enterprise.incomeTaxPayableForClosedPeriod + taxDue;
         }
       }
     }

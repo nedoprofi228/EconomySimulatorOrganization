@@ -28,10 +28,13 @@ class PaymentsSystem implements SimulationSubsystem {
     // 3. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
     _processSupplierPayments(enterprise);
 
-    // 4. Регулярные постоянные расходы по календарю (§11.6, T27)
+    // 4. Оплата переменной электроэнергии 15-го числа (§11.2, F01)
+    _processVariableElectricityPayment(enterprise);
+
+    // 5. Регулярные постоянные расходы по календарю (§11.6, T27)
     _processFixedExpenses(enterprise);
 
-    // 5. Аннуитетный платёж по кредиту 5-го числа (§11.7, T27)
+    // 6. Аннуитетный платёж по кредиту 5-го числа (§11.7, T27)
     _processLoanPayment(enterprise);
   }
 
@@ -48,18 +51,20 @@ class PaymentsSystem implements SimulationSubsystem {
           : enterprise.availableCash;
 
       if (toPay > Money.zero) {
-        final debit = switch (ob.type) {
-          ObligationType.payrollSalary ||
-          ObligationType.payrollAdvance => Account.a70,
-          ObligationType.payrollIncomeTax => Account.a68Pit,
-          ObligationType.payrollFszn => Account.a69,
-          ObligationType.payrollInsurance => Account.a76Insurance,
-          ObligationType.vatTax => Account.a68Vat,
-          ObligationType.profitTax => Account.a68IncomeTax,
-          ObligationType.loanAnnuity => Account.a67,
-          ObligationType.supplierOrder => Account.a60,
-          _ => Account.a60,
-        };
+        final debit = ob.id.startsWith('electricity_')
+            ? Account.a76
+            : switch (ob.type) {
+                ObligationType.payrollSalary ||
+                ObligationType.payrollAdvance => Account.a70,
+                ObligationType.payrollIncomeTax => Account.a68Pit,
+                ObligationType.payrollFszn => Account.a69,
+                ObligationType.payrollInsurance => Account.a76Insurance,
+                ObligationType.vatTax => Account.a68Vat,
+                ObligationType.profitTax => Account.a68IncomeTax,
+                ObligationType.loanAnnuity => Account.a67,
+                ObligationType.supplierOrder => Account.a60,
+                _ => Account.a60,
+              };
 
         enterprise.ledger.post(
           date: enterprise.currentDate,
@@ -115,6 +120,39 @@ class PaymentsSystem implements SimulationSubsystem {
     }
   }
 
+  /// Оплата накопленной переменной электроэнергии 15-го числа (§11.2, F01).
+  void _processVariableElectricityPayment(Enterprise enterprise) {
+    if (enterprise.currentDate.day != 15) return;
+    if (enterprise.payableVariableElectricity <= Money.zero) return;
+
+    final toPay = enterprise.payableVariableElectricity;
+    if (enterprise.availableCash >= toPay) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a76,
+        credit: Account.a51,
+        amount: toPay,
+        description: 'Оплата переменной электроэнергии за прошлый месяц',
+        tags: ['payment', 'electricity', 'variable_electricity'],
+      );
+    } else {
+      final obId =
+          'electricity_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+      if (!enterprise.obligations.any((o) => o.id == obId)) {
+        enterprise.obligations.add(
+          Obligation(
+            id: obId,
+            description: 'Оплата переменной электроэнергии',
+            type: ObligationType.utilities,
+            dueDate: enterprise.currentDate,
+            originalAmount: toPay,
+          ),
+        );
+      }
+    }
+    enterprise.payableVariableElectricity = Money.zero;
+  }
+
   /// Регулярные ежемесячные постоянные расходы (§11.6):
   /// - Аренда: 3 500 Br с НДС (предоплата 5-го)
   /// - Маркетинг: 300 Br (1-го)
@@ -130,8 +168,9 @@ class PaymentsSystem implements SimulationSubsystem {
         final isMarketing = exp.name.toLowerCase().contains('маркетинг');
         final debitAccount = isMarketing ? Account.a44 : Account.a26;
 
+        final isVatEnabled = enterprise.settings.tax.isVatEnabled;
         // Начисление затрат и НДС на счёте 60
-        if (exp.vatRateBp > 0) {
+        if (isVatEnabled && exp.vatRateBp > 0) {
           final vat = exp.amountGross.vatFromGross(exp.vatRateBp);
           final net = exp.amountGross - vat;
 

@@ -77,6 +77,18 @@ class Enterprise {
   /// Накопленный непокрытый налоговый убыток прошлых лет для переноса (§4).
   Money accumulatedLossCarryforward;
 
+  /// Сумма НДС к уплате за закрытый налоговый период (§3, F01).
+  Money vatPayableForClosedPeriod;
+
+  /// Сумма налога на прибыль к уплате за закрытый квартал (§4, F01).
+  Money incomeTaxPayableForClosedPeriod;
+
+  /// Начисленная переменная электроэнергия за текущий месяц (F01).
+  Money accruedVariableElectricity;
+
+  /// Переменная электроэнергия к оплате 15-го числа (F01).
+  Money payableVariableElectricity;
+
   /// Текущий остаток основного долга по кредиту банка (§11.7).
   Money loanPrincipal;
 
@@ -188,6 +200,10 @@ class Enterprise {
     List<EmployeeState>? employees,
     Money? cumulativeYearlyIncomeTaxAccrued,
     Money? accumulatedLossCarryforward,
+    Money? vatPayableForClosedPeriod,
+    Money? incomeTaxPayableForClosedPeriod,
+    Money? accruedVariableElectricity,
+    Money? payableVariableElectricity,
     Money? loanPrincipal,
     this.loanPaymentsMade = 0,
     Money? dailyLoanInterest,
@@ -231,6 +247,11 @@ class Enterprise {
        cumulativeYearlyIncomeTaxAccrued =
            cumulativeYearlyIncomeTaxAccrued ?? Money.zero,
        accumulatedLossCarryforward = accumulatedLossCarryforward ?? Money.zero,
+       vatPayableForClosedPeriod = vatPayableForClosedPeriod ?? Money.zero,
+       incomeTaxPayableForClosedPeriod =
+           incomeTaxPayableForClosedPeriod ?? Money.zero,
+       accruedVariableElectricity = accruedVariableElectricity ?? Money.zero,
+       payableVariableElectricity = payableVariableElectricity ?? Money.zero,
        loanPrincipal = loanPrincipal ?? preset.loanAmount,
        dailyLoanInterest = dailyLoanInterest ?? Money.zero,
        accumulatedLoanInterest = accumulatedLoanInterest ?? Money.zero,
@@ -343,7 +364,9 @@ class Enterprise {
         : material.priceNet.multiplyRate(mult);
 
     final net = Money((quantity * unitNet.kopecks).round());
-    final vat = net.percentBp(material.vatRateBp);
+    final vat = settings.tax.isVatEnabled
+        ? net.percentBp(material.vatRateBp)
+        : Money.zero;
     final gross = net + vat;
 
     final deliveryDate = currentDate.addDays(material.deliveryDays);
@@ -613,6 +636,10 @@ class Enterprise {
     'cumulativeYearlyIncomeTaxAccrued':
         cumulativeYearlyIncomeTaxAccrued.kopecks,
     'accumulatedLossCarryforward': accumulatedLossCarryforward.kopecks,
+    'vatPayableForClosedPeriod': vatPayableForClosedPeriod.kopecks,
+    'incomeTaxPayableForClosedPeriod': incomeTaxPayableForClosedPeriod.kopecks,
+    'accruedVariableElectricity': accruedVariableElectricity.kopecks,
+    'payableVariableElectricity': payableVariableElectricity.kopecks,
     'loanPrincipal': loanPrincipal.kopecks,
     'loanPaymentsMade': loanPaymentsMade,
     'dailyLoanInterest': dailyLoanInterest.kopecks,
@@ -921,6 +948,18 @@ class Enterprise {
       ),
       accumulatedLossCarryforward: Money(
         json['accumulatedLossCarryforward'] as int? ?? 0,
+      ),
+      vatPayableForClosedPeriod: Money(
+        json['vatPayableForClosedPeriod'] as int? ?? 0,
+      ),
+      incomeTaxPayableForClosedPeriod: Money(
+        json['incomeTaxPayableForClosedPeriod'] as int? ?? 0,
+      ),
+      accruedVariableElectricity: Money(
+        json['accruedVariableElectricity'] as int? ?? 0,
+      ),
+      payableVariableElectricity: Money(
+        json['payableVariableElectricity'] as int? ?? 0,
       ),
       loanPrincipal: json.containsKey('loanPrincipal')
           ? Money(json['loanPrincipal'] as int)

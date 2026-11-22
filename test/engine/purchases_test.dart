@@ -92,7 +92,8 @@ void main() {
         expect(bal10.debit, const Money(125580 + 57500));
 
         final bal18 = sim.enterprise.ledger.getBalance(Account.a18);
-        expect(bal18.debit, const Money(5750)); // VAT on account 18!
+        // Входной НДС на сч. 18: мука (57.50 Br) + маркетинг 1 января 20% (60.00 Br) = 117.50 Br (11 750 коп.) (F01, §11.6)
+        expect(bal18.debit, const Money(11750));
 
         final bal60 = sim.enterprise.ledger.getBalance(Account.a60);
         expect(bal60.credit, const Money(63250)); // Debt to supplier
@@ -162,10 +163,10 @@ void main() {
         );
         expect(sim.enterprise.ledger.getBalance(Account.a60).debit, Money.zero);
 
-        // VAT is on 18
+        // VAT is on 18: butter (36.00 Br) + marketing 20% VAT on Jan 1 (60.00 Br) = 96.00 Br (F01, §11.6)
         expect(
           sim.enterprise.ledger.getBalance(Account.a18).debit,
-          const Money(3600),
+          const Money(9600),
         );
 
         sim.enterprise.assertInvariants();

@@ -73,9 +73,13 @@ class SalesSystem implements SimulationSubsystem {
           enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
       final revenueGross = priceWithVat * sold;
 
-      // НДС 10% для хлебобулочных изделий в РБ (§11.2, §10)
-      const vatRateBp = 1000;
-      final vatAmount = revenueGross.vatFromGross(vatRateBp);
+      // НДС для хлебобулочных изделий в РБ (§11.2, §10, F01)
+      final vatRateBp = enterprise.settings.tax.isVatEnabled
+          ? enterprise.settings.tax.vatRateReducedBp
+          : 0;
+      final vatAmount = vatRateBp > 0
+          ? revenueGross.vatFromGross(vatRateBp)
+          : Money.zero;
 
       // Разделение платежей: 25% наличные (сч. 50), 75% картой (сч. 57)
       final parts = revenueGross.allocate([25, 75]);

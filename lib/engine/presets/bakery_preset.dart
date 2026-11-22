@@ -457,14 +457,14 @@ class BakeryPreset {
       ),
       FixedExpenseConfig(
         name: 'Маркетинг',
-        amountGross: Money(30000), // 300 Br
-        vatRateBp: 0,
+        amountGross: Money(36000), // 300 Br без НДС + 20% НДС = 360 Br
+        vatRateBp: 2000,
         paymentDueDay: 1,
       ),
       FixedExpenseConfig(
         name: 'Плановое ТО оборудования',
-        amountGross: Money(20000), // 200 Br
-        vatRateBp: 0,
+        amountGross: Money(24000), // 200 Br без НДС + 20% НДС = 240 Br
+        vatRateBp: 2000,
         paymentDueDay: 20,
       ),
     ];

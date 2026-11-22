@@ -181,6 +181,28 @@ class ProductionSystem implements SimulationSubsystem {
             'Электроэнергия на выпечку (${totalElectricityKWh.toStringAsFixed(2)} кВт·ч)',
         tags: ['production', 'electricity'],
       );
+
+      var totalElectricityDebt = electricityCost;
+      if (enterprise.settings.tax.isVatEnabled) {
+        final vatAmount = electricityCost.percentBp(
+          enterprise.preset.variableElectricityVatBp,
+        );
+        if (vatAmount > Money.zero) {
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: Account.a18,
+            credit: Account.a76,
+            amount: vatAmount,
+            description:
+                'Входной НДС на электроэнергию (${enterprise.preset.variableElectricityVatBp ~/ 100}%)',
+            tags: ['production', 'electricity', 'vat'],
+          );
+          totalElectricityDebt = totalElectricityDebt + vatAmount;
+        }
+      }
+
+      enterprise.accruedVariableElectricity =
+          enterprise.accruedVariableElectricity + totalElectricityDebt;
     }
 
     // 6. Оприходование готовой продукции на склад с распределением себестоимости
