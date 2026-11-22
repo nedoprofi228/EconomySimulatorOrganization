@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/book/view/book_page.dart';
+import '../features/book/view/economic_dictionary_page.dart';
+import '../features/book/view/lesson_theory_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/first_launch_page.dart';
 import '../features/home/view/home_page.dart';
@@ -382,19 +384,11 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'lesson',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Себестоимость продукции',
-                      subtitle: 'Теоретический материал урока',
-                      screenId: '08_lesson_theory',
-                    ),
+                    builder: (context, state) => const LessonTheoryPage(),
                     routes: [
                       GoRoute(
                         path: 'theory',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Урок: теория',
-                          subtitle: 'Теоретический материал урока',
-                          screenId: '08_lesson_theory',
-                        ),
+                        builder: (context, state) => const LessonTheoryPage(),
                       ),
                       GoRoute(
                         path: 'simulation',
@@ -443,11 +437,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'dictionary',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Экономический словарь',
-                      subtitle: 'Глоссарий терминов и понятий',
-                      screenId: '12_economic_dictionary',
-                    ),
+                    builder: (context, state) => const EconomicDictionaryPage(),
                   ),
                 ],
               ),
