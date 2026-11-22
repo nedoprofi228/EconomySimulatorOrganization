@@ -2,6 +2,7 @@ import '../accounting/accounts.dart';
 import '../accounting/ledger.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
+import '../events/active_contract.dart';
 import '../formulas/liquidity.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
@@ -121,6 +122,45 @@ class Enterprise {
   /// Количество списанной продукции за текущий месяц (натуральные ед., шт).
   int monthlySpoiled;
 
+  /// Модификаторы закупочных цен сырья (id материала -> множитель к базовой цене).
+  final Map<String, double> materialPriceMultipliers;
+
+  /// Изменённые поставщики сырья (id материала -> id поставщика).
+  final Map<String, String> switchedSuppliers;
+
+  /// Дополнительные дни отсрочки поставщиков (id поставщика -> дни).
+  final Map<String, int> extraSupplierDeferralDays;
+
+  /// Модификаторы спроса (id продукта или 'all' -> множитель спроса).
+  final Map<String, double> demandMultipliers;
+
+  /// Модификаторы эластичности спроса (id продукта или 'all' -> множитель эластичности).
+  final Map<String, double> elasticityMultipliers;
+
+  /// Модификаторы мощности оборудования (id оборудования -> множитель мощности).
+  final Map<String, double> equipmentCapacityMultipliers;
+
+  /// Включено ли ТО для конкретного оборудования (id оборудования -> bool).
+  final Map<String, bool> equipmentMaintenanceEnabled;
+
+  /// Модификаторы удельной энергоёмкости (id продукта или 'all' -> множитель).
+  final Map<String, double> energyIntensityMultipliers;
+
+  /// Модификаторы тарифов (energy, utilities, rent -> множитель).
+  final Map<String, double> tariffMultipliers;
+
+  /// Бонусы к фонду рабочего времени (roleId -> множитель к лимиту труда).
+  final Map<String, double> laborCapacityBonuses;
+
+  /// Активные B2B договоры предприятия (EVENTS.md E07).
+  final List<ActiveContract> activeContracts;
+
+  /// Модификатор ставки рефинансирования (в п.п., например +1.0).
+  double refinancingRateModifier;
+
+  /// Модификаторы вероятностей будущих событий (eventId -> deltaP).
+  final Map<String, double> eventProbabilityModifiers;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -163,6 +203,19 @@ class Enterprise {
     this.monthlyProduced = 0,
     this.monthlySold = 0,
     this.monthlySpoiled = 0,
+    Map<String, double>? materialPriceMultipliers,
+    Map<String, String>? switchedSuppliers,
+    Map<String, int>? extraSupplierDeferralDays,
+    Map<String, double>? demandMultipliers,
+    Map<String, double>? elasticityMultipliers,
+    Map<String, double>? equipmentCapacityMultipliers,
+    Map<String, bool>? equipmentMaintenanceEnabled,
+    Map<String, double>? energyIntensityMultipliers,
+    Map<String, double>? tariffMultipliers,
+    Map<String, double>? laborCapacityBonuses,
+    List<ActiveContract>? activeContracts,
+    this.refinancingRateModifier = 0.0,
+    Map<String, double>? eventProbabilityModifiers,
   }) : materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
@@ -184,7 +237,19 @@ class Enterprise {
        accumulatedLoanPrincipalRepaid =
            accumulatedLoanPrincipalRepaid ?? Money.zero,
        obligations = obligations ?? [],
-       monthlyReports = monthlyReports ?? [];
+       monthlyReports = monthlyReports ?? [],
+       materialPriceMultipliers = materialPriceMultipliers ?? {},
+       switchedSuppliers = switchedSuppliers ?? {},
+       extraSupplierDeferralDays = extraSupplierDeferralDays ?? {},
+       demandMultipliers = demandMultipliers ?? {},
+       elasticityMultipliers = elasticityMultipliers ?? {},
+       equipmentCapacityMultipliers = equipmentCapacityMultipliers ?? {},
+       equipmentMaintenanceEnabled = equipmentMaintenanceEnabled ?? {},
+       energyIntensityMultipliers = energyIntensityMultipliers ?? {},
+       tariffMultipliers = tariffMultipliers ?? {},
+       laborCapacityBonuses = laborCapacityBonuses ?? {},
+       activeContracts = activeContracts ?? [],
+       eventProbabilityModifiers = eventProbabilityModifiers ?? {};
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -558,6 +623,29 @@ class Enterprise {
     'monthlySold': monthlySold,
     'monthlySpoiled': monthlySpoiled,
     'nextOrderId': _nextOrderId,
+    if (materialPriceMultipliers.isNotEmpty)
+      'materialPriceMultipliers': materialPriceMultipliers,
+    if (switchedSuppliers.isNotEmpty) 'switchedSuppliers': switchedSuppliers,
+    if (extraSupplierDeferralDays.isNotEmpty)
+      'extraSupplierDeferralDays': extraSupplierDeferralDays,
+    if (demandMultipliers.isNotEmpty) 'demandMultipliers': demandMultipliers,
+    if (elasticityMultipliers.isNotEmpty)
+      'elasticityMultipliers': elasticityMultipliers,
+    if (equipmentCapacityMultipliers.isNotEmpty)
+      'equipmentCapacityMultipliers': equipmentCapacityMultipliers,
+    if (equipmentMaintenanceEnabled.isNotEmpty)
+      'equipmentMaintenanceEnabled': equipmentMaintenanceEnabled,
+    if (energyIntensityMultipliers.isNotEmpty)
+      'energyIntensityMultipliers': energyIntensityMultipliers,
+    if (tariffMultipliers.isNotEmpty) 'tariffMultipliers': tariffMultipliers,
+    if (laborCapacityBonuses.isNotEmpty)
+      'laborCapacityBonuses': laborCapacityBonuses,
+    if (activeContracts.isNotEmpty)
+      'activeContracts': activeContracts.map((c) => c.toJson()).toList(),
+    if (refinancingRateModifier != 0.0)
+      'refinancingRateModifier': refinancingRateModifier,
+    if (eventProbabilityModifiers.isNotEmpty)
+      'eventProbabilityModifiers': eventProbabilityModifiers,
   };
 
   factory Enterprise.fromJson(
@@ -694,6 +782,110 @@ class Enterprise {
             .map((item) => MonthlyReport.fromJson(item as Map<String, dynamic>))
             .toList();
 
+    final matPriceMultipliers = <String, double>{};
+    if (json.containsKey('materialPriceMultipliers')) {
+      for (final e
+          in (json['materialPriceMultipliers'] as Map<String, dynamic>)
+              .entries) {
+        matPriceMultipliers[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final swSuppliers = <String, String>{};
+    if (json.containsKey('switchedSuppliers')) {
+      for (final e
+          in (json['switchedSuppliers'] as Map<String, dynamic>).entries) {
+        swSuppliers[e.key] = e.value as String;
+      }
+    }
+
+    final extraDefDays = <String, int>{};
+    if (json.containsKey('extraSupplierDeferralDays')) {
+      for (final e
+          in (json['extraSupplierDeferralDays'] as Map<String, dynamic>)
+              .entries) {
+        extraDefDays[e.key] = e.value as int;
+      }
+    }
+
+    final dMultipliers = <String, double>{};
+    if (json.containsKey('demandMultipliers')) {
+      for (final e
+          in (json['demandMultipliers'] as Map<String, dynamic>).entries) {
+        dMultipliers[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final elMultipliers = <String, double>{};
+    if (json.containsKey('elasticityMultipliers')) {
+      for (final e
+          in (json['elasticityMultipliers'] as Map<String, dynamic>).entries) {
+        elMultipliers[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final eqCapMultipliers = <String, double>{};
+    if (json.containsKey('equipmentCapacityMultipliers')) {
+      for (final e
+          in (json['equipmentCapacityMultipliers'] as Map<String, dynamic>)
+              .entries) {
+        eqCapMultipliers[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final eqMaintEnabled = <String, bool>{};
+    if (json.containsKey('equipmentMaintenanceEnabled')) {
+      for (final e
+          in (json['equipmentMaintenanceEnabled'] as Map<String, dynamic>)
+              .entries) {
+        eqMaintEnabled[e.key] = e.value as bool;
+      }
+    }
+
+    final energyIntensityMult = <String, double>{};
+    if (json.containsKey('energyIntensityMultipliers')) {
+      for (final e
+          in (json['energyIntensityMultipliers'] as Map<String, dynamic>)
+              .entries) {
+        energyIntensityMult[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final tMultipliers = <String, double>{};
+    if (json.containsKey('tariffMultipliers')) {
+      for (final e
+          in (json['tariffMultipliers'] as Map<String, dynamic>).entries) {
+        tMultipliers[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final laborCapBonuses = <String, double>{};
+    if (json.containsKey('laborCapacityBonuses')) {
+      for (final e
+          in (json['laborCapacityBonuses'] as Map<String, dynamic>).entries) {
+        laborCapBonuses[e.key] = (e.value as num).toDouble();
+      }
+    }
+
+    final activeContractList =
+        (json['activeContracts'] as List<dynamic>? ?? const [])
+            .map(
+              (item) => ActiveContract.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
+
+    final refRateMod =
+        (json['refinancingRateModifier'] as num?)?.toDouble() ?? 0.0;
+
+    final eventProbMods = <String, double>{};
+    if (json.containsKey('eventProbabilityModifiers')) {
+      for (final e
+          in (json['eventProbabilityModifiers'] as Map<String, dynamic>)
+              .entries) {
+        eventProbMods[e.key] = (e.value as num).toDouble();
+      }
+    }
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -744,6 +936,19 @@ class Enterprise {
       monthlyProduced: json['monthlyProduced'] as int? ?? 0,
       monthlySold: json['monthlySold'] as int? ?? 0,
       monthlySpoiled: json['monthlySpoiled'] as int? ?? 0,
+      materialPriceMultipliers: matPriceMultipliers,
+      switchedSuppliers: swSuppliers,
+      extraSupplierDeferralDays: extraDefDays,
+      demandMultipliers: dMultipliers,
+      elasticityMultipliers: elMultipliers,
+      equipmentCapacityMultipliers: eqCapMultipliers,
+      equipmentMaintenanceEnabled: eqMaintEnabled,
+      energyIntensityMultipliers: energyIntensityMult,
+      tariffMultipliers: tMultipliers,
+      laborCapacityBonuses: laborCapBonuses,
+      activeContracts: activeContractList,
+      refinancingRateModifier: refRateMod,
+      eventProbabilityModifiers: eventProbMods,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

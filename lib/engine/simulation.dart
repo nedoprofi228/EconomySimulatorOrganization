@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'calendar.dart';
 import 'decisions/decision.dart';
 import 'decisions/decision_applier.dart';
+import 'events/event_definition.dart';
 import 'model/enterprise.dart';
 import 'model/game_event.dart';
 import 'presets/bakery_preset.dart';
@@ -227,18 +228,23 @@ class Simulation {
     return hash;
   }
 
-  Map<String, dynamic> toJson() => {
-    'seed': seed,
-    'enterprise': enterprise.toJson(),
-    'monthlySnapshots': monthlySnapshots,
-    if (pendingEvent != null) 'pendingEvent': pendingEvent!.toJson(),
-    'decisions': decisions.map((d) => d.toJson()).toList(),
-    'pendingDecisions': pendingDecisions.map((d) => d.toJson()).toList(),
-  };
+  Map<String, dynamic> toJson() {
+    final eventsJson = eventsSystem.toJson();
+    return {
+      'seed': seed,
+      'enterprise': enterprise.toJson(),
+      'monthlySnapshots': monthlySnapshots,
+      if (pendingEvent != null) 'pendingEvent': pendingEvent!.toJson(),
+      if (eventsJson.isNotEmpty) 'eventsSystem': eventsJson,
+      'decisions': decisions.map((d) => d.toJson()).toList(),
+      'pendingDecisions': pendingDecisions.map((d) => d.toJson()).toList(),
+    };
+  }
 
   factory Simulation.fromJson(
     Map<String, dynamic> json, {
     BakeryPreset? preset,
+    List<EventDefinition>? eventDefinitions,
   }) {
     final seed = json['seed'] as int? ?? 42;
     final enterprise = Enterprise.fromJson(
@@ -259,10 +265,20 @@ class Simulation {
             .map((d) => Decision.fromJson(d as Map<String, dynamic>))
             .toList();
 
+    final eventsSystem = json.containsKey('eventsSystem')
+        ? EventsSystem.fromJson(
+            json['eventsSystem'] as Map<String, dynamic>,
+            definitions: eventDefinitions,
+          )
+        : EventsSystem(pendingEvent: pending, definitions: eventDefinitions);
+    if (pending != null && eventsSystem.pendingEvent == null) {
+      eventsSystem.pendingEvent = pending;
+    }
+
     return Simulation(
       enterprise: enterprise,
       seed: seed,
-      eventsSystem: EventsSystem(pendingEvent: pending),
+      eventsSystem: eventsSystem,
       monthlySnapshots: snapshots,
       decisions: decisions,
       pendingDecisions: pendingDecisions,

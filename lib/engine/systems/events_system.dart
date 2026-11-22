@@ -1,19 +1,601 @@
+import 'dart:math';
+
+import '../accounting/accounts.dart';
+import '../calendar.dart';
+import '../events/effect.dart';
+import '../events/effect_applier.dart';
+import '../events/event_definition.dart';
+import '../events/scheduled_effect_item.dart';
+import '../events/temporary_effect_item.dart';
 import '../model/enterprise.dart';
 import '../model/game_event.dart';
+import '../money.dart';
+import '../rng.dart';
 import 'base_system.dart';
 
-/// Подсистема 11: События (F216: условия, вероятности, кулдауны, очередь).
+/// Подсистема 11: Движок игровых событий (EVENTS.md §1–2, ARCHITECTURE.md §5).
+///
+/// Управляет:
+/// - Реестром определений событий [EventDefinition].
+/// - Проверкой условий, кулдаунов и расчётом вероятностей (F216).
+/// - Очередью приоритетов: critical > warning > opportunity > info (при равенстве — по id).
+/// - Глобальным кулдауном в 10 дней для случайных событий с решениями.
+/// - Очередью отложенных эффектов [ScheduledEffectItem].
+/// - Очередью отката временных эффектов [TemporaryEffectItem].
+/// - Воспроизводимыми вероятностными исходами через поток Rng 'outcome:eventId:choiceId'.
+/// - Журналом истории принятых решений [EventHistoryEntry].
 class EventsSystem implements SimulationSubsystem {
-  GameEvent? pendingEvent;
+  final Map<String, EventDefinition> _definitions = {};
 
-  EventsSystem({this.pendingEvent});
+  GameEvent? pendingEvent;
+  final Map<String, int> lastFiredDay;
+  int lastRandomEventDay;
+  final List<ScheduledEffectItem> scheduledEffects;
+  final List<TemporaryEffectItem> temporaryEffects;
+  final List<EventHistoryEntry> history;
+
+  EventsSystem({
+    this.pendingEvent,
+    Map<String, int>? lastFiredDay,
+    this.lastRandomEventDay = -999,
+    List<ScheduledEffectItem>? scheduledEffects,
+    List<TemporaryEffectItem>? temporaryEffects,
+    List<EventHistoryEntry>? history,
+    List<EventDefinition>? definitions,
+  }) : lastFiredDay = lastFiredDay ?? {},
+       scheduledEffects = scheduledEffects ?? [],
+       temporaryEffects = temporaryEffects ?? [],
+       history = history ?? [] {
+    if (definitions != null) {
+      for (final def in definitions) {
+        _definitions[def.id] = def;
+      }
+    }
+  }
 
   @override
   String get name => 'Events';
 
+  /// Регистрирует определение события.
+  void register(EventDefinition definition) {
+    _definitions[definition.id] = definition;
+  }
+
+  /// Регистрирует коллекцию определений событий.
+  void registerAll(Iterable<EventDefinition> defs) {
+    for (final def in defs) {
+      _definitions[def.id] = def;
+    }
+  }
+
+  /// Получает определение события по идентификатору.
+  EventDefinition? getDefinition(String id) => _definitions[id];
+
+  /// Список всех зарегистрированных определений.
+  List<EventDefinition> get definitions => _definitions.values.toList();
+
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
-    // Если уже есть активное ожидающее событие — ничего нового не генерируем
+    final curDate = enterprise.currentDate;
+
+    // 1. Обслуживание активных B2B договоров (EVENTS.md E07)
+    _processContracts(enterprise, curDate);
+
+    // 2. Откат истекших временных эффектов
+    _processTemporaryEffects(enterprise, dayIndex, curDate);
+
+    // 3. Выполнение наступивших отложенных эффектов (scheduled)
+    _processScheduledEffects(enterprise, dayIndex, seed, curDate);
+
+    // 4. Если уже есть активное событие, ожидающее решения игрока — пауза, не генерируем новое
     if (pendingEvent != null) return;
+
+    // 5. Проход по зарегистрированным определениям в фиксированном порядке по id (§1.1)
+    final sortedDefs = _definitions.values.toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+
+    final candidates = <EventDefinition>[];
+
+    for (final def in sortedDefs) {
+      // 5.1. Проверка minDay
+      if (dayIndex < def.minDay) continue;
+
+      // 5.2. Проверка предусловия condition(state) (§1.1 п. 2, 8)
+      if (!def.condition(enterprise)) continue;
+
+      // 5.3. Проверка индивидуального кулдауна
+      final lastFired = lastFiredDay[def.id];
+      if (lastFired != null && (dayIndex - lastFired) < def.cooldown) {
+        continue;
+      }
+
+      // 5.4. Проверка условий срабатывания
+      if (def.kind == EventKind.random) {
+        // Глобальный кулдаун 10 дней для случайных событий с решением (§1.1 п. 4)
+        if (def.pauseRequired && (dayIndex - lastRandomEventDay) < 10) {
+          continue;
+        }
+
+        // Расчёт вероятности p = clamp(pBase * Kчастоты + модификаторы, 0, 1) (F216)
+        var p = def.pBase * enterprise.settings.simulation.eventFrequency;
+        for (final mod in def.modifiers) {
+          if (mod.condition(enterprise)) {
+            p += mod.deltaP;
+          }
+        }
+        if (enterprise.eventProbabilityModifiers.containsKey(def.id)) {
+          p += enterprise.eventProbabilityModifiers[def.id]!;
+        }
+        p = p.clamp(0.0, 1.0);
+
+        // Бросок Rng.forDay(seed, day, 'events:<id>').chance(p) (§1.1 п. 2)
+        final roll = Rng.forDay(seed, dayIndex, 'events:${def.id}').chance(p);
+        if (!roll) continue;
+
+        candidates.add(def);
+      } else if (def.kind == EventKind.trigger) {
+        // Триггерные critical игнорируют глобальный кулдаун (§1.1 п. 4)
+        if (def.severity != EventSeverity.critical &&
+            def.pauseRequired &&
+            (dayIndex - lastRandomEventDay) < 10) {
+          continue;
+        }
+
+        candidates.add(def);
+      }
+    }
+
+    if (candidates.isEmpty) return;
+
+    // 6. Очередь с приоритетом: critical > warning > opportunity > info; при равенстве — по id (§1.1 п. 3)
+    candidates.sort((a, b) {
+      final rankA = a.severity.priorityRank;
+      final rankB = b.severity.priorityRank;
+      if (rankA != rankB) {
+        return rankA.compareTo(rankB);
+      }
+      return a.id.compareTo(b.id);
+    });
+
+    final winner = candidates.first;
+
+    // 7. Срабатывание выбранного события
+    if (winner.pauseRequired) {
+      // Событие с решением ставит симуляцию на паузу (§1.1 п. 5)
+      pendingEvent = GameEvent(
+        id: winner.id,
+        title: winner.title,
+        description: winner.buildDescription(enterprise),
+        category: winner.category.name,
+        lessonId: winner.lessonId,
+        severity: winner.severity.name,
+        keyFigures: {
+          for (final kf in winner.keyFigures)
+            kf.label: kf.computeValue(enterprise),
+        },
+        choices: winner.choices
+            .map(
+              (c) => GameEventChoice(
+                id: c.id,
+                text: c.title,
+                description: c.description,
+                costHint: c.costHint,
+                risk: c.risk.description,
+                explanation: c.explanation,
+              ),
+            )
+            .toList(),
+        defaultChoiceId: winner.defaultChoiceId,
+        pauseRequired: true,
+      );
+
+      lastFiredDay[winner.id] = dayIndex;
+      if (winner.kind == EventKind.random) {
+        lastRandomEventDay = dayIndex;
+      }
+    } else {
+      // Информационные (info) только применяют эффект по умолчанию и не требуют паузы (§1.1 п. 5)
+      final defaultChoice = winner.choices
+          .where((c) => c.id == winner.defaultChoiceId)
+          .firstOrNull;
+      if (defaultChoice != null) {
+        for (final effect in defaultChoice.effects) {
+          EffectApplier.apply(
+            enterprise: enterprise,
+            effect: effect,
+            currentDate: curDate,
+          );
+        }
+      }
+      lastFiredDay[winner.id] = dayIndex;
+      history.add(
+        EventHistoryEntry(
+          dayIndex: dayIndex,
+          dateString: curDate.toString(),
+          eventId: winner.id,
+          choiceId: winner.defaultChoiceId,
+          title: winner.title,
+          explanation: defaultChoice?.explanation ?? '',
+        ),
+      );
+    }
+  }
+
+  /// Применение выбранного пользователем варианта решения [choiceId] для события [eventId] (§1.1 п. 6).
+  void selectChoice({
+    required Enterprise enterprise,
+    required String eventId,
+    required String choiceId,
+    required int seed,
+    required int dayIndex,
+  }) {
+    final def = _definitions[eventId];
+    if (def == null) {
+      pendingEvent = null;
+      return;
+    }
+
+    final choice = def.choices.where((c) => c.id == choiceId).firstOrNull;
+    if (choice == null) {
+      pendingEvent = null;
+      return;
+    }
+
+    final curDate = enterprise.currentDate;
+
+    // Вероятностный исход варианта решения через Rng outcome:<eventId>:<choiceId> (§1.1 п. 6)
+    var isSuccess = true;
+    if (choice.probability != null) {
+      final rng = Rng.forDay(seed, dayIndex, 'outcome:$eventId:$choiceId');
+      isSuccess = rng.chance(choice.probability!);
+    }
+
+    if (isSuccess) {
+      // Применяем немедленные эффекты
+      for (final effect in choice.effects) {
+        EffectApplier.apply(
+          enterprise: enterprise,
+          effect: effect,
+          currentDate: curDate,
+        );
+        _registerTemporaryEffectIfNeeded(effect, dayIndex);
+      }
+
+      // Планируем отложенные эффекты
+      for (final scheduled in choice.scheduled) {
+        scheduledEffects.add(
+          ScheduledEffectItem(
+            sourceEventId: eventId,
+            sourceChoiceId: choiceId,
+            targetDayIndex: dayIndex + scheduled.delayDays,
+            effect: scheduled.effect,
+            probability: scheduled.probability,
+            noteOnFailure: scheduled.noteOnFailure,
+          ),
+        );
+      }
+    } else {
+      // Применяем альтернативные эффекты при неудачном вероятностном исходе
+      if (choice.fallbackEffects != null) {
+        for (final effect in choice.fallbackEffects!) {
+          EffectApplier.apply(
+            enterprise: enterprise,
+            effect: effect,
+            currentDate: curDate,
+          );
+          _registerTemporaryEffectIfNeeded(effect, dayIndex);
+        }
+      }
+    }
+
+    // Запись в историю решений (§1.3)
+    history.add(
+      EventHistoryEntry(
+        dayIndex: dayIndex,
+        dateString: curDate.toString(),
+        eventId: eventId,
+        choiceId: choiceId,
+        probabilisticSuccess: choice.probability != null ? isSuccess : null,
+        title: choice.title,
+        explanation: choice.explanation,
+      ),
+    );
+
+    pendingEvent = null;
+  }
+
+  /// Обслуживание активных B2B контрактов.
+  void _processContracts(Enterprise enterprise, SimDate curDate) {
+    for (final contract in enterprise.activeContracts) {
+      if (contract.daysRemaining > 0) {
+        final netAmount = contract.priceNet.multiplyRate(
+          contract.qtyPerDay.toDouble(),
+        );
+        final vatAmount = netAmount.vatOnNet(contract.vatRateBp);
+        final grossAmount = netAmount + vatAmount;
+
+        // Отгрузка в дебиторскую задолженность: Дт 62 Кт 90.Выручка
+        enterprise.ledger.post(
+          date: curDate,
+          debit: Account.a62,
+          credit: Account.a90Revenue,
+          amount: grossAmount,
+          description:
+              'Отгрузка по B2B-договору (${contract.contractId}, ${contract.qtyPerDay} шт)',
+          tags: ['b2b_sale', contract.contractId],
+        );
+
+        if (vatAmount > Money.zero) {
+          // Начисление НДС: Дт 90.НДС Кт 68.НДС
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a90Vat,
+            credit: Account.a68Vat,
+            amount: vatAmount,
+            description: 'НДС по B2B-отгрузке (${contract.contractId})',
+            tags: ['vat_out', contract.contractId],
+          );
+        }
+
+        // Списание готовой продукции со склада сч. 43
+        final curStock = enterprise.finishedGoodsStock[contract.productId] ?? 0;
+        enterprise.finishedGoodsStock[contract.productId] = max(
+          0,
+          curStock - contract.qtyPerDay,
+        );
+
+        contract.accumulatedReceivableGross =
+            contract.accumulatedReceivableGross + grossAmount;
+        contract.daysRemaining--;
+
+        if (contract.daysRemaining == 0) {
+          contract.paymentDueDate = curDate.addDays(contract.paymentDelayDays);
+        }
+      } else if (!contract.isPaid) {
+        if (contract.discountPaymentDaysRemaining != null &&
+            contract.discountPaymentDaysRemaining! > 0) {
+          contract.discountPaymentDaysRemaining =
+              contract.discountPaymentDaysRemaining! - 1;
+        }
+
+        if (contract.paymentDueDate != null &&
+            curDate >= contract.paymentDueDate!) {
+          // Оплата покупателем
+          var amountToPay = contract.accumulatedReceivableGross;
+          if (contract.discountPercent > 0.0 &&
+              (contract.discountPaymentDaysRemaining == null ||
+                  contract.discountPaymentDaysRemaining! >= 0)) {
+            final disc = amountToPay.multiplyRate(contract.discountPercent);
+            amountToPay = amountToPay - disc;
+          }
+
+          if (amountToPay > Money.zero) {
+            enterprise.ledger.post(
+              date: curDate,
+              debit: Account.a51,
+              credit: Account.a62,
+              amount: amountToPay,
+              description: 'Оплата по B2B-договору (${contract.contractId})',
+              tags: ['b2b_payment', contract.contractId],
+            );
+          }
+          contract.isPaid = true;
+        }
+      }
+    }
+  }
+
+  /// Откат истекших временных эффектов.
+  void _processTemporaryEffects(
+    Enterprise enterprise,
+    int dayIndex,
+    SimDate curDate,
+  ) {
+    final toRemove = <TemporaryEffectItem>[];
+    for (final item in temporaryEffects) {
+      if (item.expiryDayIndex <= dayIndex) {
+        EffectApplier.apply(
+          enterprise: enterprise,
+          effect: item.revertEffect,
+          currentDate: curDate,
+        );
+        toRemove.add(item);
+      }
+    }
+    temporaryEffects.removeWhere(toRemove.contains);
+  }
+
+  /// Выполнение наступивших отложенных эффектов.
+  void _processScheduledEffects(
+    Enterprise enterprise,
+    int dayIndex,
+    int seed,
+    SimDate curDate,
+  ) {
+    final toRemove = <ScheduledEffectItem>[];
+    for (final item in scheduledEffects) {
+      if (item.targetDayIndex <= dayIndex) {
+        var trigger = true;
+        if (item.probability != null) {
+          final rng = Rng.forDay(
+            seed,
+            dayIndex,
+            'outcome:${item.sourceEventId}:${item.sourceChoiceId}',
+          );
+          trigger = rng.chance(item.probability!);
+        }
+
+        if (trigger) {
+          EffectApplier.apply(
+            enterprise: enterprise,
+            effect: item.effect,
+            currentDate: curDate,
+          );
+          _registerTemporaryEffectIfNeeded(item.effect, dayIndex);
+        }
+        toRemove.add(item);
+      }
+    }
+    scheduledEffects.removeWhere(toRemove.contains);
+  }
+
+  /// Автоматическая регистрация отката временного эффекта, если у него задана длительность в днях.
+  void _registerTemporaryEffectIfNeeded(Effect effect, int dayIndex) {
+    switch (effect) {
+      case MaterialPriceChange():
+        if (!effect.permanent && effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: MaterialPriceChange(
+                materialId: effect.materialId,
+                percent: 0.0,
+              ),
+            ),
+          );
+        }
+
+      case DemandShift():
+        if (effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: DemandShift(
+                productId: effect.productId,
+                all: effect.all,
+                percent: 0.0,
+              ),
+            ),
+          );
+        }
+
+      case ElasticityShift():
+        if (effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: ElasticityShift(
+                productId: effect.productId,
+                all: effect.all,
+                factor: 1.0,
+              ),
+            ),
+          );
+        }
+
+      case CapacityLoss():
+        if (effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: CapacityLoss(
+                equipmentId: effect.equipmentId,
+                percent: 0.0,
+              ),
+            ),
+          );
+        }
+
+      case PlanChange():
+        if (effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: PlanChange(
+                productId: effect.productId,
+                all: effect.all,
+                percent: 0.0,
+              ),
+            ),
+          );
+        }
+
+      case ReputationChange():
+        temporaryEffects.add(
+          TemporaryEffectItem(
+            expiryDayIndex: dayIndex + effect.days,
+            revertEffect: ReputationChange(delta: -effect.delta, days: 0),
+          ),
+        );
+
+      case MaintenanceToggle():
+        if (effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: MaintenanceToggle(
+                equipmentId: effect.equipmentId,
+                all: effect.all,
+                enabled: !effect.enabled,
+              ),
+            ),
+          );
+        }
+
+      case LaborCapacityBonus():
+        if (!effect.permanent && effect.days != null) {
+          temporaryEffects.add(
+            TemporaryEffectItem(
+              expiryDayIndex: dayIndex + effect.days!,
+              revertEffect: LaborCapacityBonus(
+                roleId: effect.roleId,
+                percent: 0.0,
+              ),
+            ),
+          );
+        }
+
+      default:
+        break;
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+    if (pendingEvent != null) 'pendingEvent': pendingEvent!.toJson(),
+    if (lastFiredDay.isNotEmpty) 'lastFiredDay': lastFiredDay,
+    if (lastRandomEventDay != -999) 'lastRandomEventDay': lastRandomEventDay,
+    if (scheduledEffects.isNotEmpty)
+      'scheduledEffects': scheduledEffects.map((s) => s.toJson()).toList(),
+    if (temporaryEffects.isNotEmpty)
+      'temporaryEffects': temporaryEffects.map((t) => t.toJson()).toList(),
+    if (history.isNotEmpty) 'history': history.map((h) => h.toJson()).toList(),
+  };
+
+  factory EventsSystem.fromJson(
+    Map<String, dynamic> json, {
+    List<EventDefinition>? definitions,
+  }) {
+    final pending = json['pendingEvent'] != null
+        ? GameEvent.fromJson(json['pendingEvent'] as Map<String, dynamic>)
+        : null;
+
+    final fired = <String, int>{};
+    if (json.containsKey('lastFiredDay')) {
+      for (final e in (json['lastFiredDay'] as Map<String, dynamic>).entries) {
+        fired[e.key] = e.value as int;
+      }
+    }
+
+    final sched = (json['scheduledEffects'] as List<dynamic>? ?? const [])
+        .map((s) => ScheduledEffectItem.fromJson(s as Map<String, dynamic>))
+        .toList();
+
+    final temp = (json['temporaryEffects'] as List<dynamic>? ?? const [])
+        .map((t) => TemporaryEffectItem.fromJson(t as Map<String, dynamic>))
+        .toList();
+
+    final hist = (json['history'] as List<dynamic>? ?? const [])
+        .map((h) => EventHistoryEntry.fromJson(h as Map<String, dynamic>))
+        .toList();
+
+    return EventsSystem(
+      pendingEvent: pending,
+      lastFiredDay: fired,
+      lastRandomEventDay: json['lastRandomEventDay'] as int? ?? -999,
+      scheduledEffects: sched,
+      temporaryEffects: temp,
+      history: hist,
+      definitions: definitions,
+    );
   }
 }

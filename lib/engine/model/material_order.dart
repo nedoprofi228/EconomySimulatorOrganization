@@ -7,8 +7,8 @@ class MaterialOrder {
   final String materialId;
   final double quantity;
   final SimDate orderDate;
-  final SimDate deliveryDate;
-  final SimDate paymentDueDate;
+  SimDate deliveryDate;
+  SimDate paymentDueDate;
   final Money totalCostNet;
   final Money vatAmount;
   final Money totalCostGross;

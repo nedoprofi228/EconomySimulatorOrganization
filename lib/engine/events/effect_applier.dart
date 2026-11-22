@@ -1,0 +1,532 @@
+import 'dart:math';
+
+import '../accounting/accounts.dart';
+import '../calendar.dart';
+import '../model/employee.dart';
+import '../model/enterprise.dart';
+import '../model/obligation.dart';
+import '../money.dart';
+import 'active_contract.dart';
+import 'effect.dart';
+
+/// Применитель экономических эффектов событий (EVENTS.md §2).
+///
+/// Применяет чистые DTO-эффекты через существующие подсистемы и механизмы:
+/// двойную запись [Ledger], параметры состояния [Enterprise], контракты и обязательства.
+class EffectApplier {
+  const EffectApplier();
+
+  /// Применяет указанный [effect] к состоянию [enterprise] на дату [currentDate].
+  static void apply({
+    required Enterprise enterprise,
+    required Effect effect,
+    required SimDate currentDate,
+  }) {
+    switch (effect) {
+      // 1. Снабжение и материалы
+      case MaterialPriceChange():
+        if (effect.percent == 0.0) {
+          enterprise.materialPriceMultipliers.remove(effect.materialId);
+        } else {
+          enterprise.materialPriceMultipliers[effect.materialId] =
+              1.0 + effect.percent;
+        }
+
+      case SupplierSwitch():
+        enterprise.switchedSuppliers[effect.materialId] = effect.supplierId;
+        if (effect.priceChangePercent != null) {
+          if (effect.priceChangePercent == 0.0) {
+            enterprise.materialPriceMultipliers.remove(effect.materialId);
+          } else {
+            enterprise.materialPriceMultipliers[effect.materialId] =
+                1.0 + effect.priceChangePercent!;
+          }
+        }
+
+      case SupplierTermsChange():
+        if (effect.extraDeferralDays == 0) {
+          enterprise.extraSupplierDeferralDays.remove(effect.supplierId);
+        } else {
+          enterprise.extraSupplierDeferralDays[effect.supplierId] =
+              effect.extraDeferralDays;
+        }
+
+      case DeliveryDelay():
+        for (final order in enterprise.orders) {
+          if (order.materialId == effect.materialId && !order.isDelivered) {
+            order.deliveryDate = order.deliveryDate.addDays(effect.days);
+            order.paymentDueDate = order.paymentDueDate.addDays(effect.days);
+          }
+        }
+
+      case SpotPurchase():
+        final gross = effect.pricePerUnit.multiplyRate(effect.qty);
+        final vat = gross.vatFromGross(effect.vatRateBp);
+        final net = gross - vat;
+
+        // Дт 10 (Сырьё) Кт 60 (Поставщики)
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a10,
+          credit: Account.a60,
+          amount: net,
+          description: 'Спотовая закупка сырья (${effect.materialId})',
+          tags: ['spot_purchase', 'materials', effect.materialId],
+        );
+
+        // Дт 18 (Входной НДС) Кт 60 (Поставщики)
+        if (vat > Money.zero) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a18,
+            credit: Account.a60,
+            amount: vat,
+            description: 'Входной НДС по спотовой закупке',
+            tags: ['vat_in', 'materials'],
+          );
+        }
+
+        // Оплата сразу: Дт 60 Кт 51
+        if (effect.prepay) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: gross,
+            description: 'Оплата спотовой закупки сырья',
+            tags: ['payment', 'supplier', effect.materialId],
+          );
+        }
+
+        // Приход сырья на склад
+        enterprise.materialStock[effect.materialId] =
+            (enterprise.materialStock[effect.materialId] ?? 0.0) + effect.qty;
+        enterprise.materialBookValue[effect.materialId] =
+            (enterprise.materialBookValue[effect.materialId] ?? Money.zero) +
+            net;
+
+      // 2. Спрос, цены и репутация
+      case DemandShift():
+        final key = effect.all ? 'all' : (effect.productId ?? 'all');
+        if (effect.percent == 0.0) {
+          enterprise.demandMultipliers.remove(key);
+        } else {
+          final current = enterprise.demandMultipliers[key] ?? 1.0;
+          enterprise.demandMultipliers[key] = current * (1.0 + effect.percent);
+        }
+
+      case ElasticityShift():
+        final key = effect.all ? 'all' : (effect.productId ?? 'all');
+        if (effect.factor == 1.0) {
+          enterprise.elasticityMultipliers.remove(key);
+        } else {
+          final current = enterprise.elasticityMultipliers[key] ?? 1.0;
+          enterprise.elasticityMultipliers[key] = current * effect.factor;
+        }
+
+      case ReputationChange():
+        enterprise.reputationCoeff = (enterprise.reputationCoeff + effect.delta)
+            .clamp(0.1, 2.0);
+
+      case PriceChange():
+        if (effect.all) {
+          for (final p in enterprise.preset.products) {
+            final oldP = enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
+            final newKopecks = (oldP.kopecks * (1.0 + effect.percent)).round();
+            enterprise.retailPrices[p.id] = Money(newKopecks);
+          }
+        } else if (effect.productId != null) {
+          final p = enterprise.preset.products
+              .where((item) => item.id == effect.productId)
+              .firstOrNull;
+          if (p != null) {
+            final oldP = enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
+            final newKopecks = (oldP.kopecks * (1.0 + effect.percent)).round();
+            enterprise.retailPrices[p.id] = Money(newKopecks);
+          }
+        }
+
+      case PlanChange():
+        if (effect.all) {
+          for (final p in enterprise.preset.products) {
+            final oldPlan =
+                enterprise.productionPlan[p.id] ?? p.baseDemandDaily;
+            final newPlan = (oldPlan * (1.0 + effect.percent)).round();
+            enterprise.productionPlan[p.id] = newPlan < 0 ? 0 : newPlan;
+          }
+        } else if (effect.productId != null) {
+          final p = enterprise.preset.products
+              .where((item) => item.id == effect.productId)
+              .firstOrNull;
+          if (p != null) {
+            final oldPlan =
+                enterprise.productionPlan[p.id] ?? p.baseDemandDaily;
+            final newPlan = (oldPlan * (1.0 + effect.percent)).round();
+            enterprise.productionPlan[p.id] = newPlan < 0 ? 0 : newPlan;
+          }
+        }
+
+      // 3. Оборудование и ремонт
+      case CapacityLoss():
+        enterprise.equipmentCapacityMultipliers[effect.equipmentId] =
+            (1.0 + effect.percent).clamp(0.0, 1.0);
+
+      case RepairOrder():
+        final gross = effect.cost;
+        final vat = gross.vatFromGross(effect.vatRateBp);
+        final net = gross - vat;
+
+        // Дт 26 Кт 60
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a26,
+          credit: Account.a60,
+          amount: net,
+          description: 'Расходы на ремонт оборудования (${effect.equipmentId})',
+          tags: ['repair', effect.equipmentId],
+        );
+
+        if (vat > Money.zero) {
+          // Дт 18 Кт 60
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a18,
+            credit: Account.a60,
+            amount: vat,
+            description: 'Входной НДС по ремонту оборудования',
+            tags: ['vat_in', 'repair'],
+          );
+        }
+
+        // Оплата: Дт 60 Кт 51
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a60,
+          credit: Account.a51,
+          amount: gross,
+          description: 'Оплата ремонта оборудования',
+          tags: ['payment', 'repair', effect.equipmentId],
+        );
+
+        if (effect.daysToFix == 0) {
+          final curCond =
+              enterprise.equipmentCondition[effect.equipmentId] ?? 0.8;
+          enterprise.equipmentCondition[effect.equipmentId] = min(
+            1.0,
+            curCond + effect.conditionAfter,
+          );
+          enterprise.equipmentCapacityMultipliers.remove(effect.equipmentId);
+          enterprise.brokenEquipment.remove(effect.equipmentId);
+        }
+
+      case EquipmentPurchase():
+        final gross = effect.price;
+        final vat = gross.vatFromGross(effect.vatRateBp);
+        final net = gross - vat;
+
+        // Дт 08 Кт 60
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a08,
+          credit: Account.a60,
+          amount: net,
+          description: 'Приобретение оборудования (${effect.spec})',
+          tags: ['capex', effect.spec],
+        );
+
+        if (vat > Money.zero) {
+          // Дт 18 Кт 60
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a18,
+            credit: Account.a60,
+            amount: vat,
+            description: 'Входной НДС по приобретению оборудования',
+            tags: ['vat_in', 'capex'],
+          );
+        }
+
+        if (effect.prepay) {
+          // Дт 60 Кт 51
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: gross,
+            description: 'Оплата поставщику за оборудование',
+            tags: ['payment', 'capex', effect.spec],
+          );
+        }
+
+        // Ввод в эксплуатацию: Дт 01 Кт 08
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a01,
+          credit: Account.a08,
+          amount: net,
+          description: 'Ввод в эксплуатацию оборудования (${effect.spec})',
+          tags: ['fixed_assets', 'commissioning'],
+        );
+
+        enterprise.equipmentCondition[effect.spec] = 1.0;
+        enterprise.equipmentCapacityMultipliers.remove(effect.spec);
+        enterprise.brokenEquipment.remove(effect.spec);
+
+      case EquipmentDisposal():
+        final gross = effect.salePriceGross;
+        final vat = gross.vatFromGross(effect.vatRateBp);
+        final net = gross - vat;
+
+        // Реализация ОС:
+        // Дт 62 Кт 91 на net
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a62,
+          credit: Account.a91,
+          amount: net,
+          description:
+              'Доход от реализации выбывающего ОС (${effect.equipmentId})',
+          tags: ['disposal', effect.equipmentId],
+        );
+
+        // НДС: Дт 91 Кт 68.НДС на vat
+        if (vat > Money.zero) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a91,
+            credit: Account.a68Vat,
+            amount: vat,
+            description: 'НДС при реализации ОС',
+            tags: ['vat_out', 'disposal'],
+          );
+        }
+
+        // Оплата покупателем: Дт 51 Кт 62
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: Account.a51,
+          credit: Account.a62,
+          amount: gross,
+          description: 'Поступление средств от продажи оборудования',
+          tags: ['disposal_cash'],
+        );
+
+        enterprise.equipmentCondition.remove(effect.equipmentId);
+        enterprise.equipmentCapacityMultipliers.remove(effect.equipmentId);
+        enterprise.brokenEquipment.remove(effect.equipmentId);
+
+      // 4. Расходы и тарифы
+      case OneOffExpense():
+        final gross = effect.amount;
+        final vat = gross.vatFromGross(effect.vatRateBp);
+        final net = gross - vat;
+        final expAcc = effect.category == 'marketing'
+            ? Account.a44
+            : Account.a26;
+
+        enterprise.ledger.post(
+          date: currentDate,
+          debit: expAcc,
+          credit: Account.a60,
+          amount: net,
+          description: 'Разовый хозяйственный расход (${effect.category})',
+          tags: ['expense', effect.category],
+        );
+
+        if (vat > Money.zero) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a18,
+            credit: Account.a60,
+            amount: vat,
+            description: 'Входной НДС по разовому расходу',
+            tags: ['vat_in', effect.category],
+          );
+        }
+
+        if (effect.prepay) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: gross,
+            description: 'Оплата разового расхода (${effect.category})',
+            tags: ['payment', effect.category],
+          );
+        }
+
+      case RecurringExpense():
+        final obId =
+            'rec_${effect.category}_${currentDate.year}_${currentDate.month}';
+        final dueDate = SimDate(
+          currentDate.year,
+          currentDate.month,
+          min(effect.dayOfMonth, currentDate.daysInMonth),
+        );
+        enterprise.obligations.add(
+          Obligation(
+            id: obId,
+            description: 'Регулярный расход: ${effect.category}',
+            type: ObligationType.custom,
+            dueDate: dueDate,
+            originalAmount: effect.amountPerMonth,
+            metadata: {'category': effect.category},
+          ),
+        );
+
+      case MaintenanceToggle():
+        if (effect.all) {
+          enterprise.areFixedExpensesEnabled = effect.enabled;
+        } else if (effect.equipmentId != null) {
+          enterprise.equipmentMaintenanceEnabled[effect.equipmentId!] =
+              effect.enabled;
+        }
+
+      case EnergyIntensityChange():
+        final key = effect.all ? 'all' : (effect.productId ?? 'all');
+        enterprise.energyIntensityMultipliers[key] = 1.0 + effect.percent;
+
+      case TariffChange():
+        enterprise.tariffMultipliers[effect.tariff] = 1.0 + effect.percent;
+
+      // 5. Персонал
+      case EmployeeLeaves():
+        var removed = 0;
+        enterprise.employees.removeWhere((emp) {
+          if (removed < effect.count &&
+              emp.position.toLowerCase() == effect.roleId.toLowerCase()) {
+            removed++;
+            return true;
+          }
+          return false;
+        });
+
+      case HireEmployeeEffect():
+        if (effect.recruitingCost != null &&
+            effect.recruitingCost! > Money.zero) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a26,
+            credit: Account.a51,
+            amount: effect.recruitingCost!,
+            description:
+                'Расходы на поиск и найм сотрудника (${effect.roleId})',
+            tags: ['hr', 'recruiting'],
+          );
+        }
+        if (effect.delayDays == 0) {
+          enterprise.employees.add(
+            EmployeeState(
+              id: '${effect.roleId.toLowerCase()}_${enterprise.employees.length + 1}',
+              position: effect.roleId,
+              monthlySalary: effect.salary,
+              schedule: '2/2 12ч',
+              departmentAccountCode: '20',
+            ),
+          );
+        }
+
+      case SalaryChange():
+        for (final emp in enterprise.employees) {
+          if (emp.position.toLowerCase() == effect.roleId.toLowerCase()) {
+            final newSal = (emp.monthlySalary.kopecks * (1.0 + effect.percent))
+                .round();
+            emp.monthlySalary = Money(newSal);
+          }
+        }
+
+      case LaborCapacityBonus():
+        enterprise.laborCapacityBonuses[effect.roleId] =
+            (enterprise.laborCapacityBonuses[effect.roleId] ?? 1.0) *
+            (1.0 + effect.percent);
+
+      // 6. B2B договоры
+      case ContractStart():
+        final contract = ActiveContract(
+          contractId: effect.contractId,
+          productId: effect.productId,
+          qtyPerDay: effect.qtyPerDay,
+          priceNet: effect.priceNet,
+          totalDays: effect.days,
+          daysRemaining: effect.days,
+          paymentDelayDays: effect.paymentDelayDays,
+          prepayPercent: effect.prepayPercent,
+        );
+
+        if (effect.prepayPercent > 0.0) {
+          final totalNet = effect.priceNet.multiplyRate(
+            (effect.qtyPerDay * effect.days).toDouble(),
+          );
+          final vat = totalNet.vatOnNet(2000);
+          final totalGross = totalNet + vat;
+          final prepayGross = totalGross.multiplyRate(effect.prepayPercent);
+
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a51,
+            credit: Account.a62,
+            amount: prepayGross,
+            description: 'Предоплата по B2B-договору (${effect.contractId})',
+            tags: ['b2b_prepay', effect.contractId],
+          );
+          contract.accumulatedReceivableGross =
+              contract.accumulatedReceivableGross - prepayGross;
+        }
+
+        enterprise.activeContracts.add(contract);
+
+      case ContractPaymentDelay():
+        for (final c in enterprise.activeContracts) {
+          if (c.contractId == effect.contractId) {
+            c.paymentDelayDays += effect.days;
+            if (c.paymentDueDate != null) {
+              c.paymentDueDate = c.paymentDueDate!.addDays(effect.days);
+            }
+          }
+        }
+
+      case ContractDiscountForEarlyPay():
+        for (final c in enterprise.activeContracts) {
+          if (c.contractId == effect.contractId) {
+            c.discountPercent = effect.discountPercent;
+            c.discountPaymentDaysRemaining = effect.payInDays;
+          }
+        }
+
+      // 7. Финансы
+      case OverdraftOpen():
+        enterprise.isOverdraftEnabled = true;
+
+      case LoanEarlyRepayment():
+        final repay = effect.amount <= enterprise.loanPrincipal
+            ? effect.amount
+            : enterprise.loanPrincipal;
+        if (repay > Money.zero) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a67,
+            credit: Account.a51,
+            amount: repay,
+            description: 'Досрочное погашение основного долга по кредиту',
+            tags: ['loan', 'early_repayment'],
+          );
+          enterprise.loanPrincipal = enterprise.loanPrincipal - repay;
+          enterprise.accumulatedLoanPrincipalRepaid =
+              enterprise.accumulatedLoanPrincipalRepaid + repay;
+        }
+
+      case RateChange():
+        if (effect.target == 'refinancing') {
+          enterprise.refinancingRateModifier += effect.deltaPp;
+        }
+
+      // 8. Мета-эффекты
+      case EventProbabilityModifier():
+        enterprise.eventProbabilityModifiers[effect.eventId] = effect.deltaP;
+
+      case Note():
+        // Запись в историю / ленту
+        break;
+    }
+  }
+}

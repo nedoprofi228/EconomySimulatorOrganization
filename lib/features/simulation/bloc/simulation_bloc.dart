@@ -268,7 +268,13 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     Emitter<SimulationState> emit,
   ) {
     if (_simulation == null) return;
-    _simulation!.pendingEvent = null;
+    _simulation!.eventsSystem.selectChoice(
+      enterprise: _simulation!.enterprise,
+      eventId: event.eventId,
+      choiceId: event.choiceId,
+      seed: _simulation!.seed,
+      dayIndex: _simulation!.enterprise.dayIndex,
+    );
 
     emit(
       state.copyWith(
