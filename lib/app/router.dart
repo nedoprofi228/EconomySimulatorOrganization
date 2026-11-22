@@ -13,6 +13,7 @@ import '../features/reports/view/decision_history_page.dart';
 import '../features/reports/view/payment_calendar_page.dart';
 import '../features/reports/view/payroll_taxes_page.dart';
 import '../features/reports/view/reports_page.dart';
+import '../features/scenarios/view/scenario_analysis_page.dart';
 import '../features/saves/view/saves_page.dart';
 import '../features/settings/view/more_page.dart';
 import '../features/settings/view/settings_page.dart';
@@ -507,11 +508,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'scenarios',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Сценарный анализ',
-                      subtitle: 'Моделирование сценариев «Что если?»',
-                      screenId: '10_scenario_analysis',
-                    ),
+                    builder: (context, state) => const ScenarioAnalysisPage(),
                   ),
                 ],
               ),

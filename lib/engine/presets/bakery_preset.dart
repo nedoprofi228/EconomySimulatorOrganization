@@ -163,6 +163,55 @@ class BakeryPreset {
     required this.loanMonthlyAnnuity,
   });
 
+  /// Создаёт копию пресета с возможностью переопределения отдельных полей.
+  BakeryPreset copyWith({
+    String? enterpriseName,
+    String? location,
+    int? areaM2,
+    SimDate? startDate,
+    List<ProductConfig>? products,
+    List<MaterialConfig>? materials,
+    Map<String, Map<String, double>>? consumptionNorms,
+    Money? variableElectricityPriceNet,
+    int? variableElectricityVatBp,
+    Map<String, double>? variableElectricityNorms,
+    List<EquipmentConfig>? equipment,
+    List<EmployeeConfig>? employees,
+    List<FixedExpenseConfig>? fixedExpenses,
+    Money? initialCharterCapital,
+    Money? initialCash,
+    Money? loanAmount,
+    double? loanAnnualRate,
+    int? loanTermMonths,
+    Money? loanMonthlyAnnuity,
+  }) {
+    return BakeryPreset(
+      enterpriseName: enterpriseName ?? this.enterpriseName,
+      location: location ?? this.location,
+      areaM2: areaM2 ?? this.areaM2,
+      startDate: startDate ?? this.startDate,
+      products: products ?? this.products,
+      materials: materials ?? this.materials,
+      consumptionNorms: consumptionNorms ?? this.consumptionNorms,
+      variableElectricityPriceNet:
+          variableElectricityPriceNet ?? this.variableElectricityPriceNet,
+      variableElectricityVatBp:
+          variableElectricityVatBp ?? this.variableElectricityVatBp,
+      variableElectricityNorms:
+          variableElectricityNorms ?? this.variableElectricityNorms,
+      equipment: equipment ?? this.equipment,
+      employees: employees ?? this.employees,
+      fixedExpenses: fixedExpenses ?? this.fixedExpenses,
+      initialCharterCapital:
+          initialCharterCapital ?? this.initialCharterCapital,
+      initialCash: initialCash ?? this.initialCash,
+      loanAmount: loanAmount ?? this.loanAmount,
+      loanAnnualRate: loanAnnualRate ?? this.loanAnnualRate,
+      loanTermMonths: loanTermMonths ?? this.loanTermMonths,
+      loanMonthlyAnnuity: loanMonthlyAnnuity ?? this.loanMonthlyAnnuity,
+    );
+  }
+
   /// Создаёт эталонный пресет пекарни по ECONOMIC_MODEL.md §11.
   factory BakeryPreset.defaultPreset() {
     final products = const [

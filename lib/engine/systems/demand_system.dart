@@ -52,7 +52,12 @@ class DemandSystem implements SimulationSubsystem {
         noise: noise,
       );
 
-      enterprise.dailyDemand[product.id] = demand;
+      final mult =
+          (enterprise.demandMultipliers['all'] ?? 1.0) *
+          (enterprise.demandMultipliers[product.id] ?? 1.0);
+      final finalDemand = mult == 1.0 ? demand : (demand * mult).round();
+
+      enterprise.dailyDemand[product.id] = finalDemand > 0 ? finalDemand : 0;
     }
   }
 }

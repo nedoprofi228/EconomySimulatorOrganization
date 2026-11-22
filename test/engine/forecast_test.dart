@@ -178,5 +178,45 @@ void main() {
       expect(json['totalRevenue'], equals(report.totalRevenue.kopecks));
       expect(json['totalNetProfit'], equals(report.totalNetProfit.kopecks));
     });
+
+    test(
+      'ScenarioModifiers alter forecast metrics deterministically and compute minCash & returnOnSales',
+      () {
+        final sim = Simulation.fromPreset(seed: 123);
+        final baseline = runForecast(simulation: sim, days: 30);
+
+        final pessimistic = runForecast(
+          simulation: sim,
+          days: 30,
+          modifiers: const ScenarioModifiers(
+            demandChange: -0.15,
+            rawMaterialPriceChange: 0.10,
+          ),
+        );
+
+        final optimistic = runForecast(
+          simulation: sim,
+          days: 30,
+          modifiers: const ScenarioModifiers(
+            demandChange: 0.15,
+            rawMaterialPriceChange: -0.05,
+          ),
+        );
+
+        // В пессимистичном выручка и прибыль ниже базового:
+        expect(pessimistic.totalRevenue < baseline.totalRevenue, isTrue);
+        expect(pessimistic.totalNetProfit < baseline.totalNetProfit, isTrue);
+
+        // В оптимистичном выручка и прибыль выше базового:
+        expect(optimistic.totalRevenue > baseline.totalRevenue, isTrue);
+        expect(optimistic.totalNetProfit > baseline.totalNetProfit, isTrue);
+
+        // Проверяем новые геттеры
+        expect(baseline.minCash, isA<Money>());
+        expect(baseline.returnOnSales, isA<double>());
+        expect(baseline.totalRevenueNet, isA<Money>());
+        expect(baseline.totalRevenueNet <= baseline.totalRevenue, isTrue);
+      },
+    );
   });
 }

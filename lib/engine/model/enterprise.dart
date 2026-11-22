@@ -17,7 +17,7 @@ class Enterprise {
   SimDate currentDate;
   int dayIndex;
   SimSettings settings;
-  final BakeryPreset preset;
+  BakeryPreset preset;
   final Ledger ledger;
 
   /// Физические остатки сырья на складе (id материала -> количество в кг/шт).
@@ -335,7 +335,14 @@ class Enterprise {
       orElse: () => throw ArgumentError('Неизвестный материал: $materialId'),
     );
 
-    final net = Money((quantity * material.priceNet.kopecks).round());
+    final mult =
+        (materialPriceMultipliers['all'] ?? 1.0) *
+        (materialPriceMultipliers[materialId] ?? 1.0);
+    final unitNet = mult == 1.0
+        ? material.priceNet
+        : material.priceNet.multiplyRate(mult);
+
+    final net = Money((quantity * unitNet.kopecks).round());
     final vat = net.percentBp(material.vatRateBp);
     final gross = net + vat;
 
