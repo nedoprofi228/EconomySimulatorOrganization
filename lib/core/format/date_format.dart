@@ -6,6 +6,13 @@ import '../../engine/calendar.dart';
 String formatSimDate(SimDate date) =>
     formatDate(DateTime(date.year, date.month, date.day));
 
+/// Formats a [SimDate] into month and year: `«Апрель 2026»`.
+String formatSimMonthYear(SimDate date) =>
+    formatMonthYear(DateTime(date.year, date.month, date.day));
+
+/// Formats a month number (1..12) in genitive case: `«апреля»`.
+String formatMonthGenitive(int month) => _genitiveMonths[month - 1];
+
 /// Formats a [SimDate] into short Russian string: `«15 апр.»`.
 String formatSimDateShort(SimDate date) =>
     formatDateShort(DateTime(date.year, date.month, date.day));

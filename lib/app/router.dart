@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/book/view/book_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
+import '../features/home/view/first_launch_page.dart';
 import '../features/home/view/home_page.dart';
+import '../features/new_game/cubit/new_game_cubit.dart';
+import '../features/new_game/view/choose_business_page.dart';
+import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
 import '../features/settings/view/more_page.dart';
 import '../features/simulation/view/notifications_page.dart';
@@ -257,11 +261,7 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'first-launch',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Первый запуск',
-                      subtitle: 'Главная до запуска симуляции',
-                      screenId: 'N25_first_launch',
-                    ),
+                    builder: (context, state) => const FirstLaunchPage(),
                   ),
                 ],
               ),
@@ -277,18 +277,18 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'choose-business',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Выбор предприятия',
-                      subtitle: 'Выбор типа предприятия и сценария',
-                      screenId: '02_choose_business',
+                    builder: (context, state) => ChooseBusinessPage(
+                      cubit: state.extra is NewGameCubit
+                          ? state.extra as NewGameCubit
+                          : null,
                     ),
                   ),
                   GoRoute(
                     path: 'setup',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Стартовые параметры',
-                      subtitle: 'Настройка начальных параметров бизнеса',
-                      screenId: 'N01_game_setup',
+                    builder: (context, state) => GameSetupPage(
+                      cubit: state.extra is NewGameCubit
+                          ? state.extra as NewGameCubit
+                          : null,
                     ),
                   ),
                   GoRoute(

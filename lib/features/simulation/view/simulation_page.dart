@@ -28,16 +28,6 @@ class _SimulationPageState extends State<SimulationPage> {
   static const _tabs = ['Обзор', 'Производство', 'Финансы'];
 
   @override
-  void initState() {
-    super.initState();
-    // Если симуляция ещё не запущена, автоматически запускаем со стандартным пресетом
-    final bloc = context.read<SimulationBloc>();
-    if (bloc.state.status == SimulationStatus.idle && bloc.simulation == null) {
-      bloc.add(const GameStarted());
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return BlocBuilder<SimulationBloc, SimulationState>(
       builder: (context, state) {
@@ -85,7 +75,42 @@ class _SimulationPageState extends State<SimulationPage> {
             ],
           ),
           body: view == null
-              ? const Center(child: CircularProgressIndicator())
+              ? Center(
+                  child: SingleChildScrollView(
+                    padding: AppSpacing.screenPadding,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.storefront_outlined,
+                          size: 64,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        const Text(
+                          'Предприятие ещё не запущено',
+                          style: AppTextStyles.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Выберите предприятие и настройте параметры для старта симуляции.',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              context.go(AppRoutePaths.chooseBusiness),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Выбрать предприятие'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : SafeArea(
                   child: Column(
                     children: [

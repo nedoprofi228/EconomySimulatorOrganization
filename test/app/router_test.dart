@@ -12,10 +12,7 @@ void main() {
 
       // 1. Initial tab: Главная (Home)
       expect(find.text('Главная'), findsWidgets);
-      expect(
-        find.text('Экономическая лаборатория · Панель управления'),
-        findsOneWidget,
-      );
+      expect(find.text('Добро пожаловать!'), findsOneWidget);
 
       // 2. Switch to Симулятор (Simulator)
       await tester.tap(find.byKey(const Key('nav_destination_simulator')));
@@ -45,10 +42,7 @@ void main() {
       await tester.tap(find.byKey(const Key('nav_destination_home')));
       await tester.pumpAndSettle();
       expect(find.text('Главная'), findsWidgets);
-      expect(
-        find.text('Экономическая лаборатория · Панель управления'),
-        findsOneWidget,
-      );
+      expect(find.text('Добро пожаловать!'), findsOneWidget);
     });
 
     testWidgets('Tab state is preserved across navigation switches', (
@@ -58,19 +52,7 @@ void main() {
       await tester.pumpWidget(EconomicLabApp(router: router));
       await tester.pumpAndSettle();
 
-      // Home starts at counter 0
-      expect(find.text('Счётчик состояния: 0'), findsOneWidget);
-
-      // Increment home counter to 3
-      await tester.tap(find.byKey(const Key('home_tab_increment_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home_tab_increment_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('home_tab_increment_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('Счётчик состояния: 3'), findsOneWidget);
-
-      // Switch to Book and increment its counter to 2
+      // Switch to Book tab and increment counter to 3
       await tester.tap(find.byKey(const Key('nav_destination_book')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 0'), findsOneWidget);
@@ -78,23 +60,35 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('book_tab_increment_button')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('book_tab_increment_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Счётчик состояния: 3'), findsOneWidget);
+
+      // Switch to More tab and increment counter to 2
+      await tester.tap(find.byKey(const Key('nav_destination_more')));
+      await tester.pumpAndSettle();
+      expect(find.text('Счётчик состояния: 0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('more_tab_increment_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('more_tab_increment_button')));
+      await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 2'), findsOneWidget);
 
-      // Visit other tabs: Simulator, Analytics, More
+      // Visit other tabs: Home, Simulator, Analytics
+      await tester.tap(find.byKey(const Key('nav_destination_home')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nav_destination_simulator')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nav_destination_analytics')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('nav_destination_more')));
-      await tester.pumpAndSettle();
 
-      // Return to Home tab - state MUST be preserved (still 3)
-      await tester.tap(find.byKey(const Key('nav_destination_home')));
+      // Return to Book tab - state MUST be preserved (still 3)
+      await tester.tap(find.byKey(const Key('nav_destination_book')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 3'), findsOneWidget);
 
-      // Return to Book tab - state MUST be preserved (still 2)
-      await tester.tap(find.byKey(const Key('nav_destination_book')));
+      // Return to More tab - state MUST be preserved (still 2)
+      await tester.tap(find.byKey(const Key('nav_destination_more')));
       await tester.pumpAndSettle();
       expect(find.text('Счётчик состояния: 2'), findsOneWidget);
     });
@@ -185,7 +179,7 @@ void main() {
 
       router.go('/');
       await tester.pumpAndSettle();
-      expect(find.text('01_home'), findsOneWidget);
+      expect(find.text('Добро пожаловать!'), findsOneWidget);
 
       router.go('/settings');
       await tester.pumpAndSettle();
@@ -197,7 +191,7 @@ void main() {
 
       router.go('/new-game');
       await tester.pumpAndSettle();
-      expect(find.text('02_choose_business'), findsOneWidget);
+      expect(find.text('Выбор предприятия'), findsWidgets);
 
       router.go('/crisis');
       await tester.pumpAndSettle();
@@ -278,7 +272,7 @@ void main() {
       // Close button safely brings user to /home
       await tester.tap(find.byTooltip('Закрыть'));
       await tester.pumpAndSettle();
-      expect(find.text('01_home'), findsOneWidget);
+      expect(find.text('Добро пожаловать!'), findsOneWidget);
     });
 
     testWidgets(
@@ -380,7 +374,7 @@ void main() {
         final handledTabPop = await tester.binding.handlePopRoute();
         expect(handledTabPop, isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('01_home'), findsOneWidget);
+        expect(find.text('Добро пожаловать!'), findsOneWidget);
 
         final navBar = tester.widget<NavigationBar>(
           find.byKey(const Key('app_bottom_navigation_bar')),
@@ -403,13 +397,13 @@ void main() {
       // Navigate to subroute on Home branch
       router.go(AppRoutePaths.firstLaunch);
       await tester.pumpAndSettle();
-      expect(find.text('N25_first_launch'), findsOneWidget);
+      expect(find.text('Как это работает'), findsOneWidget);
 
       // System back pops back to Home page
       final handledPop = await tester.binding.handlePopRoute();
       expect(handledPop, isTrue);
       await tester.pumpAndSettle();
-      expect(find.text('01_home'), findsOneWidget);
+      expect(find.text('Добро пожаловать!'), findsOneWidget);
 
       // Next system back exits
       final handledExit = await tester.binding.handlePopRoute();
@@ -431,7 +425,7 @@ void main() {
         final handled404 = await tester.binding.handlePopRoute();
         expect(handled404, isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('01_home'), findsOneWidget);
+        expect(find.text('Добро пожаловать!'), findsOneWidget);
 
         // 2. Standalone deep-linked overlay system back
         final overlayRouter = createAppRouter(
@@ -444,7 +438,7 @@ void main() {
         final handledOverlay = await tester.binding.handlePopRoute();
         expect(handledOverlay, isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('01_home'), findsOneWidget);
+        expect(find.text('Добро пожаловать!'), findsOneWidget);
       },
     );
 
@@ -498,7 +492,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Check home page with 1.5x text scale on narrow 320px width
-        expect(find.text('01_home'), findsOneWidget);
+        expect(find.text('Добро пожаловать!'), findsOneWidget);
         expect(find.text('Экономическая лаборатория'), findsWidgets);
         expect(tester.takeException(), isNull);
 
