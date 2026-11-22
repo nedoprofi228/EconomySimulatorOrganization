@@ -1,4 +1,4 @@
-import 'accounting/accounts.dart';
+import 'accounting/statements.dart';
 import 'calendar.dart';
 import 'decisions/decision.dart';
 import 'model/obligation.dart';
@@ -292,7 +292,6 @@ ForecastReport runForecast({
 
   final startDate = cloned.currentDate;
   final startCash = cloned.enterprise.totalCash;
-  final startProfit = _getProfit(cloned);
   final trajectory = <ForecastDayPoint>[];
 
   var totalRevenue = Money.zero;
@@ -307,6 +306,7 @@ ForecastReport runForecast({
     cloned.step();
 
     final date = cloned.currentDate;
+    final stepDate = cloned.currentDate.addDays(-1);
     final cash = cloned.enterprise.totalCash;
 
     // Суточная выручка
@@ -324,7 +324,11 @@ ForecastReport runForecast({
     totalRevenue += dayRev;
     totalRevenueNet += dayRevNet;
 
-    final profit = _getProfit(cloned);
+    final profit = generateIncomeStatement(
+      cloned.enterprise.ledger,
+      from: startDate,
+      to: stepDate,
+    ).netProfit;
 
     final crisis = cloned.enterprise.crisisLevel;
     if (crisis.index > maxCrisis.index) {
@@ -348,8 +352,14 @@ ForecastReport runForecast({
   }
 
   final endCash = cloned.enterprise.totalCash;
-  final endProfit = _getProfit(cloned);
-  final netProfitForPeriod = endProfit - startProfit;
+  final lastStepDate = days > 0 ? cloned.currentDate.addDays(-1) : startDate;
+  final netProfitForPeriod = days > 0
+      ? generateIncomeStatement(
+          cloned.enterprise.ledger,
+          from: startDate,
+          to: lastStepDate,
+        ).netProfit
+      : Money.zero;
 
   return ForecastReport(
     forecastDays: days,
@@ -389,24 +399,4 @@ DecisionComparison compareForecast({
     deltaNetProfit: withDecisions.totalNetProfit - baseline.totalNetProfit,
     deltaRevenue: withDecisions.totalRevenue - baseline.totalRevenue,
   );
-}
-
-Money _getProfit(Simulation sim) {
-  final bal99 = sim.enterprise.ledger.getBalance(Account.a99);
-  final profit99 = bal99.credit - bal99.debit;
-
-  // Обороты счетов 90, 91 и текущих операционных затрат незакрытого периода
-  final revNet =
-      sim.enterprise.ledger.getCreditTurnover(Account.a90Revenue) -
-      sim.enterprise.ledger.getDebitTurnover(Account.a90Vat);
-  final cogs =
-      sim.enterprise.ledger.getDebitTurnover(Account.a90Cost) +
-      sim.enterprise.ledger.getDebitTurnover(Account.a90Spoilage);
-  final opex =
-      sim.enterprise.ledger.getDebitTurnover(Account.a26) +
-      sim.enterprise.ledger.getDebitTurnover(Account.a44);
-  final interest = sim.enterprise.ledger.getDebitTurnover(Account.a91Interest);
-
-  final unclosedOperatingProfit = revNet - cogs - opex - interest;
-  return profit99 + unclosedOperatingProfit;
 }

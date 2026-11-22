@@ -453,15 +453,37 @@ MarginalStatement generateMarginalStatement(
 }) {
   final stmt = generateIncomeStatement(ledger, from: from, to: to);
 
-  // Переменные затраты: себестоимость выпечки + списания порчи + расходы на продажу (эквайринг)
-  final variableCosts = stmt.costOfGoodsSold + stmt.sellingExpenses;
+  // Переменные затраты считаются напрямую по проводкам:
+  // 1. Списание себестоимости реализованной продукции: Дт 90.Себестоимость Кт 43 (сырьё, упаковка, электроэнергия выпечки)
+  // 2. Списание порчи: Дт 90.Списания Кт 43
+  // 3. Комиссия эквайринга: Дт 44 (или 90.Коммерческие) Кт 57
+  var variableCostsKopecks = 0;
+  for (final p in ledger.postings) {
+    if (p.date.compareTo(from) < 0 || p.date.compareTo(to) > 0) continue;
+
+    final isCogs = p.debit == Account.a90Cost && p.credit == Account.a43;
+    final isSpoilage =
+        p.debit == Account.a90Spoilage && p.credit == Account.a43;
+    final isAcquiringFee =
+        p.credit == Account.a57 &&
+        (p.debit == Account.a44 || p.debit == Account.a90Selling);
+
+    if (isCogs || isSpoilage || isAcquiringFee) {
+      variableCostsKopecks += p.amount.kopecks;
+    }
+  }
+
+  final variableCosts = Money(variableCostsKopecks);
   final contributionMargin = stmt.revenueNet - variableCosts;
   final contributionMarginRatio = stmt.revenueNet > Money.zero
       ? contributionMargin.toByn() / stmt.revenueNet.toByn()
       : 0.0;
 
-  // Постоянные затраты: управленческие расходы (аренда, ФОТ, взносы, амортизация)
-  final fixedCosts = stmt.administrativeExpenses;
+  // Постоянные затраты: все остальные расходы по текущей деятельности
+  // (ФОТ и взносы пекарей/продавцов/администрации, аренда, коммуналка, маркетинг, ТО, амортизация и т.д.)
+  final totalOperatingExpenses =
+      stmt.costOfGoodsSold + stmt.administrativeExpenses + stmt.sellingExpenses;
+  final fixedCosts = totalOperatingExpenses - variableCosts;
   final operatingProfit = contributionMargin - fixedCosts;
   final profitBeforeTax =
       operatingProfit -
@@ -515,25 +537,27 @@ CashFlowStatement generateCashFlowStatement(
     if (debitIsCash) {
       // Поступление денег
       final other = p.credit;
-      if (other == Account.a66 ||
+      if (p.hasTag('disposal_cash') ||
+          other == Account.a01 ||
+          other == Account.a08) {
+        invIn += p.amount.kopecks;
+      } else if (other == Account.a66 ||
           other == Account.a67 ||
           other == Account.a80) {
         finIn += p.amount.kopecks;
-      } else if (other == Account.a01 || other == Account.a08) {
-        invIn += p.amount.kopecks;
       } else {
         opIn += p.amount.kopecks;
       }
     } else if (creditIsCash) {
       // Выбытие денег
       final other = p.debit;
-      if (other == Account.a66 ||
+      if (p.hasTag('capex') || other == Account.a01 || other == Account.a08) {
+        invOut += p.amount.kopecks;
+      } else if (other == Account.a66 ||
           other == Account.a67 ||
           other == Account.a91Interest ||
           other == Account.a80) {
         finOut += p.amount.kopecks;
-      } else if (other == Account.a01 || other == Account.a08) {
-        invOut += p.amount.kopecks;
       } else {
         opOut += p.amount.kopecks;
       }
@@ -555,12 +579,12 @@ CashFlowStatement generateCashFlowStatement(
   final netCashFlow = netOperating + netInvesting + netFinancing;
 
   final beforeFrom = from.addDays(-1);
-  final beg50 = ledger.getBalance(Account.a50, asOf: beforeFrom).debit;
-  final beg51 = ledger.getBalance(Account.a51, asOf: beforeFrom).debit;
+  final beg50 = ledger.getBalance(Account.a50, asOf: beforeFrom).netAmount;
+  final beg51 = ledger.getBalance(Account.a51, asOf: beforeFrom).netAmount;
   final beginningCash = beg50 + beg51;
 
-  final end50 = ledger.getBalance(Account.a50, asOf: to).debit;
-  final end51 = ledger.getBalance(Account.a51, asOf: to).debit;
+  final end50 = ledger.getBalance(Account.a50, asOf: to).netAmount;
+  final end51 = ledger.getBalance(Account.a51, asOf: to).netAmount;
   final endingCash = end50 + end51;
 
   return CashFlowStatement(

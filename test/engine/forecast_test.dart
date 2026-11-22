@@ -1,3 +1,4 @@
+import 'package:economic_lab/engine/accounting/statements.dart';
 import 'package:economic_lab/engine/calendar.dart';
 import 'package:economic_lab/engine/decisions/decision.dart';
 import 'package:economic_lab/engine/forecast.dart';
@@ -216,6 +217,53 @@ void main() {
         expect(baseline.returnOnSales, isA<double>());
         expect(baseline.totalRevenueNet, isA<Money>());
         expect(baseline.totalRevenueNet <= baseline.totalRevenue, isTrue);
+      },
+    );
+
+    test(
+      'runForecast for 45 days crossing month boundary (Jan 15 -> Mar 1): totalNetProfit strictly matches generateIncomeStatement without duplication on 31.01',
+      () {
+        final sim = Simulation.fromPreset(seed: 42);
+        // Запускаем симуляцию до 15 января (14 дней: 1..14 янв)
+        sim.runDays(14);
+        expect(sim.currentDate, equals(const SimDate(2026, 1, 15)));
+
+        // 45 дней прогноза: с 15 января по 1 марта 2026
+        final report = runForecast(simulation: sim, days: 45);
+
+        expect(report.forecastDays, equals(45));
+        expect(report.startDate, equals(const SimDate(2026, 1, 15)));
+        expect(report.endDate, equals(const SimDate(2026, 3, 1)));
+        expect(report.dailyTrajectory.length, equals(45));
+
+        // Выполняем точный параллельный прогон копии симуляции на 45 дней
+        final simCopy = Simulation.fromJson(sim.toJson());
+        simCopy.runDays(45);
+        final directPnl = generateIncomeStatement(
+          simCopy.enterprise.ledger,
+          from: const SimDate(2026, 1, 15),
+          to: const SimDate(2026, 2, 28),
+        );
+
+        // Итоговая прибыль совпадает до единой копейки
+        expect(report.totalNetProfit, equals(directPnl.netProfit));
+
+        // Проверяем непрерывность на переходе через 31 января
+        // Индекс 16: день 31 января (step 17, date advances to 2026-02-01)
+        // Индекс 17: день 1 февраля (step 18, date advances to 2026-02-02)
+        final ptJan31 = report.dailyTrajectory[16];
+        final ptFeb01 = report.dailyTrajectory[17];
+        expect(ptJan31.date, equals(const SimDate(2026, 2, 1)));
+        expect(ptFeb01.date, equals(const SimDate(2026, 2, 2)));
+
+        // Накопленная прибыль не должна удваиваться на 31.01 -> 01.02
+        // Разница между днями должна быть порядка суточного результата (десятки/сотни Br), а не удвоением всей месячной прибыли
+        final diff = ptFeb01.netProfit - ptJan31.netProfit;
+        expect(
+          diff.toByn().abs(),
+          lessThan(1000.0),
+          reason: 'Нет искусственного скачка/удвоения на границе месяца',
+        );
       },
     );
   });

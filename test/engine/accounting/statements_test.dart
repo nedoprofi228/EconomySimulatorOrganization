@@ -3,6 +3,7 @@ import 'package:economic_lab/engine/accounting/ledger.dart';
 import 'package:economic_lab/engine/accounting/statements.dart';
 import 'package:economic_lab/engine/calendar.dart';
 import 'package:economic_lab/engine/money.dart';
+import 'package:economic_lab/engine/simulation.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -478,6 +479,139 @@ void main() {
 
         // Net profit = 37.73 Br
         expect(marginal.netProfit, const Money(3773));
+      },
+    );
+
+    test('Cash Flow Statement handles negative bank balance (overdraft)', () {
+      final l = Ledger();
+      // Начальный остаток 100 Br на сч. 51
+      l.post(
+        date: const SimDate(2026, 1, 1),
+        debit: Account.a51,
+        credit: Account.a00,
+        amount: const Money(10000),
+        description: 'Ввод остатка',
+      );
+      // Оплата поставщику 250 Br (уход в овердрафт на -150 Br)
+      l.post(
+        date: const SimDate(2026, 1, 5),
+        debit: Account.a60,
+        credit: Account.a51,
+        amount: const Money(25000),
+        description: 'Оплата поставщику',
+      );
+
+      final cfs = generateCashFlowStatement(
+        l,
+        from: const SimDate(2026, 1, 2),
+        to: const SimDate(2026, 1, 10),
+      );
+
+      expect(cfs.beginningCash, const Money(10000));
+      expect(cfs.endingCash, const Money(-15000));
+      expect(cfs.netCashFlow, const Money(-25000));
+      expect(cfs.endingCash, equals(cfs.beginningCash + cfs.netCashFlow));
+    });
+
+    test(
+      'Cash Flow Statement classifies CapEx and disposal cash into investing activity',
+      () {
+        final l = Ledger();
+        l.post(
+          date: const SimDate(2026, 1, 1),
+          debit: Account.a51,
+          credit: Account.a00,
+          amount: const Money(500000),
+          description: 'Ввод остатка',
+        );
+        // Покупка ОС с тегом capex: Дт 60 Кт 51
+        l.post(
+          date: const SimDate(2026, 1, 10),
+          debit: Account.a60,
+          credit: Account.a51,
+          amount: const Money(300000),
+          description: 'Оплата оборудования',
+          tags: ['capex'],
+        );
+        // Продажа старого ОС с тегом disposal_cash: Дт 51 Кт 62
+        l.post(
+          date: const SimDate(2026, 1, 15),
+          debit: Account.a51,
+          credit: Account.a62,
+          amount: const Money(100000),
+          description: 'Поступление от продажи оборудования',
+          tags: ['disposal_cash'],
+        );
+
+        final cfs = generateCashFlowStatement(
+          l,
+          from: const SimDate(2026, 1, 2),
+          to: const SimDate(2026, 1, 20),
+        );
+
+        expect(cfs.investingOutflows, const Money(300000));
+        expect(cfs.investingInflows, const Money(100000));
+        expect(cfs.netInvestingCashFlow, const Money(-200000));
+        expect(cfs.operatingOutflows, Money.zero);
+        expect(cfs.operatingInflows, Money.zero);
+        expect(cfs.endingCash, equals(cfs.beginningCash + cfs.netCashFlow));
+      },
+    );
+
+    test(
+      'Bakery January simulation marginal statement: CMD ratio in [0.65, 0.75], operating profit matches P&L',
+      () {
+        final sim = Simulation.fromPreset();
+        sim.runDays(31);
+
+        expect(sim.enterprise.monthlyReports.length, equals(1));
+        final janReport = sim.enterprise.monthlyReports.first;
+        final marginal = janReport.marginalStatement;
+        final pnl = janReport.incomeStatement;
+
+        // Коэффициент маржинального дохода Кмд ≈ 0.68..0.72 (около 70%)
+        expect(
+          marginal.contributionMarginRatio,
+          greaterThanOrEqualTo(0.65),
+          reason: 'Кмд должен быть >= 0.65',
+        );
+        expect(
+          marginal.contributionMarginRatio,
+          lessThanOrEqualTo(0.75),
+          reason: 'Кмд должен быть <= 0.75',
+        );
+
+        // Фундаментальное равенство операционной прибыли:
+        expect(
+          marginal.operatingProfit,
+          equals(pnl.operatingProfit),
+          reason:
+              'Операционная прибыль в маржинальном отчёте строго равна ОПиУ',
+        );
+        expect(
+          marginal.profitBeforeTax,
+          equals(pnl.profitBeforeTax),
+          reason: 'Прибыль до налогообложения строго равна ОПиУ',
+        );
+        expect(
+          marginal.netProfit,
+          equals(pnl.netProfit),
+          reason: 'Чистая прибыль строго равна ОПиУ',
+        );
+
+        // Постоянные затраты содержат ФОТ и взносы всех сотрудников (~15 344 Br),
+        // аренду (~2 917 Br без НДС), коммуналку (~1 100 Br без НДС), маркетинг,
+        // бухгалтерию, связь, ТО и амортизацию (950 Br) -> около 21 911 Br
+        expect(
+          marginal.fixedCosts.kopecks,
+          greaterThan(2100000),
+          reason: 'Постоянные затраты пекарни за месяц должны быть > 21 000 Br',
+        );
+        expect(
+          marginal.fixedCosts.kopecks,
+          lessThan(2300000),
+          reason: 'Постоянные затраты пекарни за месяц должны быть < 23 000 Br',
+        );
       },
     );
   });
