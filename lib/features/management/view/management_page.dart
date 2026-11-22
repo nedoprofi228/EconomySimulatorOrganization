@@ -13,24 +13,32 @@ import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
+import '../widgets/equipment_tab.dart';
+import '../widgets/finance_tab.dart';
 import '../widgets/hire_sheet.dart';
+import '../widgets/loan_sheet.dart';
 import '../widgets/order_sheet.dart';
 import '../widgets/prices_tab.dart';
 import '../widgets/production_tab.dart';
 import '../widgets/purchases_tab.dart';
+import '../widgets/repair_equipment_sheet.dart';
 import '../widgets/staff_tab.dart';
 
-/// Главный экран «Управление предприятием» с табами (макеты 06, N15, N05, N06, SCREENS.md §60).
+/// Главный экран «Управление предприятием» с табами (макеты 06, N15, N05, N06, N07, N08, SCREENS.md §60).
 class ManagementPage extends StatefulWidget {
   final int initialTab;
   final bool autoOpenOrderSheet;
   final bool autoOpenHireSheet;
+  final bool autoOpenRepairSheet;
+  final bool autoOpenLoanSheet;
 
   const ManagementPage({
     super.key,
     this.initialTab = 0,
     this.autoOpenOrderSheet = false,
     this.autoOpenHireSheet = false,
+    this.autoOpenRepairSheet = false,
+    this.autoOpenLoanSheet = false,
   });
 
   @override
@@ -74,6 +82,26 @@ class _ManagementPageState extends State<ManagementPage> {
           builder: (ctx) => BlocProvider<SimulationBloc>.value(
             value: simBloc,
             child: HireSheet(simulation: sim),
+          ),
+        );
+      } else if (widget.autoOpenRepairSheet) {
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (ctx) => BlocProvider<SimulationBloc>.value(
+            value: simBloc,
+            child: RepairEquipmentSheet(simulation: sim),
+          ),
+        );
+      } else if (widget.autoOpenLoanSheet) {
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (ctx) => BlocProvider<SimulationBloc>.value(
+            value: simBloc,
+            child: LoanSheet(simulation: sim),
           ),
         );
       }
@@ -342,7 +370,9 @@ class _ManagementPageState extends State<ManagementPage> {
       case 3:
         return StaffTab(simulation: sim, state: state, cubit: cubit);
       case 4:
+        return EquipmentTab(simulation: sim, state: state, cubit: cubit);
       case 5:
+        return FinanceTab(simulation: sim, state: state, cubit: cubit);
       default:
         return Center(
           child: Padding(

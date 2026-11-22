@@ -240,37 +240,44 @@ void main() {
       expect(dec.runtimeType.toString(), equals('SetPrice'));
     });
 
-    testWidgets('switching to other tabs shows coming soon message', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'switching to equipment and finance tabs renders their components',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final sim = Simulation.fromPreset(seed: 42);
-      final bloc = SimulationBloc(
-        saveStorage: SaveStorage(useInMemoryOnly: true),
-        tickerStream: const Stream.empty(),
-        initialSimulation: sim,
-      );
-      addTearDown(bloc.close);
+        final sim = Simulation.fromPreset(seed: 42);
+        final bloc = SimulationBloc(
+          saveStorage: SaveStorage(useInMemoryOnly: true),
+          tickerStream: const Stream.empty(),
+          initialSimulation: sim,
+        );
+        addTearDown(bloc.close);
 
-      await tester.pumpWidget(buildTestApp(simulationBloc: bloc));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(buildTestApp(simulationBloc: bloc));
+        await tester.pumpAndSettle();
 
-      // Переключаемся на таб «Оборудование» (реализуется в T37)
-      await tester.ensureVisible(find.text('Оборудование'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Оборудование'));
-      await tester.pumpAndSettle();
+        // Переключаемся на таб «Оборудование» (T37)
+        await tester.ensureVisible(find.text('Оборудование'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Оборудование'));
+        await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('реализуется в следующей задаче'),
-        findsOneWidget,
-      );
-    });
+        expect(find.text('Основные средства'), findsOneWidget);
+        expect(find.text('Единицы оборудования'), findsOneWidget);
+
+        // Переключаемся на таб «Финансы» (T37)
+        await tester.ensureVisible(find.text('Финансы'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Финансы'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Кредитные обязательства'), findsOneWidget);
+      },
+    );
   });
 }

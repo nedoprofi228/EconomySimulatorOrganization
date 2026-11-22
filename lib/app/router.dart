@@ -354,36 +354,26 @@ GoRouter createAppRouter({
                       ),
                       GoRoute(
                         path: 'equipment',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Оборудование',
-                          subtitle: 'Состояние оборудования и амортизация',
-                          screenId: 'N07_equipment',
-                        ),
+                        builder: (context, state) =>
+                            const ManagementPage(initialTab: 4),
                       ),
                       GoRoute(
                         path: 'equipment-service',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Обслуживание оборудования',
-                          subtitle: 'Ремонт, ТО и модернизация (bottom sheet)',
-                          screenId: 'equipment_service',
+                        builder: (context, state) => const ManagementPage(
+                          initialTab: 4,
+                          autoOpenRepairSheet: true,
                         ),
                       ),
                       GoRoute(
                         path: 'finance',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Финансы и кредиты',
-                          subtitle:
-                              'Кредитные обязательства и расчёт аннуитета',
-                          screenId: 'N08_finance_loans',
-                        ),
+                        builder: (context, state) =>
+                            const ManagementPage(initialTab: 5),
                       ),
                       GoRoute(
                         path: 'loan',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Взять кредит',
-                          subtitle:
-                              'Оформление кредита и график выплат (bottom sheet)',
-                          screenId: 'take_loan',
+                        builder: (context, state) => const ManagementPage(
+                          initialTab: 5,
+                          autoOpenLoanSheet: true,
                         ),
                       ),
                     ],
