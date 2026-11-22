@@ -1,4 +1,5 @@
 import '../../features/book/models/book_models.dart';
+export 'lessons/lessons_catalog.dart';
 
 /// Образцовый урок-заглушка со всеми 9 типами блоков (T46, docs/BOOK.md §2).
 /// Содержит по 1 блоку каждого типа: TextBlock, DefinitionBlock, FormulaBlock,

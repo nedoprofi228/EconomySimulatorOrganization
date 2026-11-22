@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T48
-- Следующая задача: T49 (Уроки MVP L01..L09)
+- Последняя готовая задача: T49
+- Следующая задача: T50 (Демонстрация и сборка)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 477 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 492 теста прошло, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -55,6 +55,7 @@
 | T46 | готово | 2026-11-22 | format ok, analyze 0, test 445/445 pass | — | Книга: каркас (макеты 07, 08, 12, BOOK.md §1–2, §3, §5): sealed LessonBlock (все 9 типов), BookSection (12 канонических разделов, бейджи «Скоро»), GlossaryTerm (39 терминов словаря, алфавитная группировка А..Э и поиск), BookProgressCubit (прогресс чтения, закладки, 5 недавних, баллы, JSON-сериализация); экран BookPage с оглавлением 12 разделов и фильтрами; экран LessonTheoryPage с чипами навигации, прогрессом и блоком «Применить к моему предприятию»; экран EconomicDictionaryPage с алфавитным индексом и поиском; виджеты рендеринга всех 9 типов блоков с формулами на flutter_math_fork; 4 новых unit/widget-теста |
 | T47 | готово | 2026-11-22 | format ok, analyze 0, test 457/457 pass | — | Мини-симуляции (макеты 09, N23, BOOK.md §2, docs/book/L01..L09): каталог kMiniSimsCatalog со всеми 9 интерактивными симуляциями (ms_cost_price, ms_break_even, ms_price_elasticity, ms_depreciation, ms_inventory, ms_payroll, ms_profit_waterfall, ms_liquidity, ms_npv), расчёт строго через функции engine/formulas с FormulaResult; универсальный виджет MiniSimWidget со слайдерами, выходами, графиком fl_chart, экономическими выводами и алертами граничных условий; экраны LessonSimulationPage (09) и LessonBreakdownPage (N23); 12 новых unit/widget-тестов |
 | T48 | готово | 2026-11-23 | format ok, analyze 0, test 477/477 pass | — | Проверка знаний (макеты 11, N24, docs/book/L01..L09): kQuizzesCatalog со всеми 9 тестами qz_L01..qz_L09 (вопросы с выбором и числовые задачи), экран KnowledgeQuizPage (11) с объяснениями и баллами в BookProgressCubit, экран QuizNumericPage (N24) с вводом чисел, проверкой через formulas с допуском, пошаговым решением с LaTeX и генерацией новых параметров через Rng; фикс бесконечного цикла в Rng.nextInt(max) при max | 2^32; критерий приёмки: по 100 сгенерированных наборов на каждую из 9 задач (всего 15 числовых формул) без деления на 0 и с совпадением ответов; 20 новых unit/widget-тестов |
+| T49 | готово | 2026-11-23 | format ok, analyze 0, test 492/492 pass | — | Уроки MVP L01..L09 (docs/book/L01..L09): 9 файлов уроков в content/book/lessons/, каталог kLessonsCatalog (kLessonL01..kLessonL09) со всеми 9 типами блоков в каждом уроке без отсебятины, связывание с мини-симуляциями и тестами, динамическая маршрутизация /book/lesson?id=..., 15 новых тестов: валидация каталога, блоков, ссылок, всех числовых примеров из текстов уроков через функции lib/engine/formulas, widget-тесты рендера уроков |
 
 ## Открытые вопросы
 

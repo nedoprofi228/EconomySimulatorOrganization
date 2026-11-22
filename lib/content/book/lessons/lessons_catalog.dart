@@ -1,0 +1,54 @@
+import '../../../features/book/models/book_models.dart';
+import 'l01_cost_price.dart';
+import 'l02_break_even.dart';
+import 'l03_price_elasticity.dart';
+import 'l04_fixed_assets.dart';
+import 'l05_working_capital.dart';
+import 'l06_labor_payroll.dart';
+import 'l07_profit.dart';
+import 'l08_liquidity.dart';
+import 'l09_investments.dart';
+
+export 'l01_cost_price.dart';
+export 'l02_break_even.dart';
+export 'l03_price_elasticity.dart';
+export 'l04_fixed_assets.dart';
+export 'l05_working_capital.dart';
+export 'l06_labor_payroll.dart';
+export 'l07_profit.dart';
+export 'l08_liquidity.dart';
+export 'l09_investments.dart';
+
+/// Все 9 канонических уроков MVP экономической книги (docs/BOOK.md §3).
+const List<Lesson> kAllMvpLessons = [
+  kLessonL01,
+  kLessonL02,
+  kLessonL03,
+  kLessonL04,
+  kLessonL05,
+  kLessonL06,
+  kLessonL07,
+  kLessonL08,
+  kLessonL09,
+];
+
+/// Словарь уроков по уникальному идентификатору.
+final Map<String, Lesson> kLessonsCatalog = {
+  for (final lesson in kAllMvpLessons) lesson.id: lesson,
+};
+
+/// Получить урок по ID (поддерживает как 'L01_cost_price', так и сокращённые 'L01' или номера '6.2').
+Lesson? getLessonById(String? id) {
+  if (id == null || id.isEmpty) return null;
+  if (kLessonsCatalog.containsKey(id)) {
+    return kLessonsCatalog[id];
+  }
+  for (final lesson in kAllMvpLessons) {
+    if (lesson.id.toLowerCase() == id.toLowerCase() ||
+        lesson.id.startsWith('${id}_') ||
+        lesson.number == id) {
+      return lesson;
+    }
+  }
+  return null;
+}

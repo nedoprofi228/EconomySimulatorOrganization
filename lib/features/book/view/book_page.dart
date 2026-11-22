@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../content/book/book_sections.dart';
+import '../../../content/book/lessons/lessons_catalog.dart';
 import '../cubit/book_progress_cubit.dart';
 import '../models/book_models.dart';
 
@@ -293,7 +294,15 @@ class _BookPageState extends State<BookPage> {
                   borderRadius: AppSpacing.borderRadiusMd,
                   onTap: () {
                     if (isMvp) {
-                      context.go('/book/lesson');
+                      final mvpLessonId = section.lessonIds.firstWhere(
+                        (id) => kLessonsCatalog.containsKey(id),
+                        orElse: () => '',
+                      );
+                      if (mvpLessonId.isNotEmpty) {
+                        context.go('/book/lesson?id=$mvpLessonId');
+                      } else {
+                        context.go('/book/lesson');
+                      }
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(

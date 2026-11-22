@@ -12,8 +12,9 @@ import '../widgets/block_renderers.dart';
 /// Экран теории урока экономической книги (макет 08_lesson_theory).
 class LessonTheoryPage extends StatefulWidget {
   final Lesson? lesson;
+  final String? lessonId;
 
-  const LessonTheoryPage({super.key, this.lesson});
+  const LessonTheoryPage({super.key, this.lesson, this.lessonId});
 
   @override
   State<LessonTheoryPage> createState() => _LessonTheoryPageState();
@@ -26,7 +27,7 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
   @override
   void initState() {
     super.initState();
-    _lesson = widget.lesson ?? kSampleLesson;
+    _lesson = widget.lesson ?? getLessonById(widget.lessonId) ?? kSampleLesson;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<BookProgressCubit>().addRecent(_lesson.id);
@@ -36,6 +37,10 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final sectionNum = _lesson.number.contains('.')
+        ? _lesson.number.split('.').first
+        : '6';
+
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -48,7 +53,7 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
               ),
             ),
             Text(
-              'Экономическая книга · Раздел 6',
+              'Экономическая книга · Раздел $sectionNum',
               style: AppTextStyles.labelSmall.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -140,13 +145,33 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                   ActionChip(
                     avatar: const Icon(Icons.tune_rounded, size: 16),
                     label: const Text('Симуляция'),
-                    onPressed: () => context.go('/book/lesson/simulation'),
+                    onPressed: () {
+                      final simBlock = _lesson.blocks
+                          .whereType<MiniSimBlock>()
+                          .firstOrNull;
+                      if (simBlock != null) {
+                        context.go(
+                          '/book/lesson/simulation?id=${simBlock.miniSimId}',
+                        );
+                      } else {
+                        context.go('/book/lesson/simulation');
+                      }
+                    },
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   ActionChip(
                     avatar: const Icon(Icons.quiz_outlined, size: 16),
                     label: const Text('Тест'),
-                    onPressed: () => context.go('/book/quiz'),
+                    onPressed: () {
+                      final qBlock = _lesson.blocks
+                          .whereType<QuizBlock>()
+                          .firstOrNull;
+                      if (qBlock != null) {
+                        context.go('/book/quiz?id=${qBlock.quizId}');
+                      } else {
+                        context.go('/book/quiz');
+                      }
+                    },
                   ),
                 ],
               ),
@@ -169,71 +194,81 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                         children: [
                           Wrap(
                             spacing: AppSpacing.xs,
-                            runSpacing: AppSpacing.xs,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
+                                  horizontal: 8,
                                   vertical: 2,
                                 ),
                                 decoration: const BoxDecoration(
-                                  color: AppColors.primaryLight,
+                                  color: AppColors.primary,
                                   borderRadius: AppSpacing.borderRadiusSm,
                                 ),
                                 child: Text(
                                   'Урок ${_lesson.number}',
                                   style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.primaryDark,
+                                    color: Colors.white,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surface,
-                                  borderRadius: AppSpacing.borderRadiusSm,
-                                  border: Border.all(
-                                    color: AppColors.cardBorder,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    size: 14,
+                                    color: AppColors.textSecondary,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.access_time_rounded,
-                                      size: 14,
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${_lesson.minutes} мин',
+                                    style: AppTextStyles.labelSmall.copyWith(
                                       color: AppColors.textSecondary,
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${_lesson.minutes} мин.',
-                                      style: AppTextStyles.labelSmall.copyWith(
-                                        color: AppColors.textSecondary,
-                                        fontWeight: FontWeight.w600,
+                                  ),
+                                ],
+                              ),
+                              if (_lesson.isMvp)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: AppSpacing.borderRadiusSm,
+                                    border: Border.all(
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.3,
                                       ),
                                     ),
-                                  ],
+                                  ),
+                                  child: Text(
+                                    'Базовый курс',
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 10,
+                                    ),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
                             _lesson.heroTitle,
-                            style: AppTextStyles.headlineMedium.copyWith(
-                              color: AppColors.textPrimary,
+                            style: AppTextStyles.titleLarge.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Цель: ${_lesson.goal}',
+                            _lesson.goal,
                             style: AppTextStyles.bodyMedium.copyWith(
                               color: AppColors.textSecondary,
-                              fontStyle: FontStyle.italic,
                             ),
                           ),
                         ],
@@ -246,9 +281,22 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                       padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: buildLessonBlock(
                         b,
-                        onOpenMiniSim: () =>
-                            context.go('/book/lesson/simulation'),
-                        onOpenQuiz: () => context.go('/book/quiz'),
+                        onOpenMiniSim: () {
+                          if (b is MiniSimBlock) {
+                            context.go(
+                              '/book/lesson/simulation?id=${b.miniSimId}',
+                            );
+                          } else {
+                            context.go('/book/lesson/simulation');
+                          }
+                        },
+                        onOpenQuiz: () {
+                          if (b is QuizBlock) {
+                            context.go('/book/quiz?id=${b.quizId}');
+                          } else {
+                            context.go('/book/quiz');
+                          }
+                        },
                       ),
                     ),
                   ),
@@ -282,7 +330,8 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Подставить показатели вашей пекарни в интерактивный расчёт и оценить структуру затрат текущего месяца.',
+                            _lesson.applyAction ??
+                                'Подставить показатели вашей пекарни в интерактивный расчёт.',
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -292,12 +341,19 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                             width: double.infinity,
                             child: FilledButton.icon(
                               icon: const Icon(Icons.arrow_forward_rounded),
-                              label: const Text('Рассчитать на данных пекарни'),
+                              label: Text(
+                                _lesson.applyAction ??
+                                    'Рассчитать на данных пекарни',
+                              ),
                               onPressed: () {
                                 context
                                     .read<BookProgressCubit>()
                                     .markLessonRead(_lesson.id);
-                                context.go('/book/lesson/simulation');
+                                if (_lesson.applyRoute != null) {
+                                  context.go(_lesson.applyRoute!);
+                                } else {
+                                  context.go('/book/lesson/simulation');
+                                }
                               },
                             ),
                           ),
