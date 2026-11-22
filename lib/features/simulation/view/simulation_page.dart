@@ -63,6 +63,11 @@ class _SimulationPageState extends State<SimulationPage> {
             ),
             actions: [
               IconButton(
+                icon: const Icon(Icons.tune_outlined),
+                tooltip: 'Управление',
+                onPressed: () => context.push(AppRoutePaths.management),
+              ),
+              IconButton(
                 icon: Badge(
                   isLabelVisible: view != null && view.warnings.isNotEmpty,
                   backgroundColor: AppColors.primary,

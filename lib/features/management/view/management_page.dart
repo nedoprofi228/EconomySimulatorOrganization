@@ -1,0 +1,268 @@
+import 'package:flutter/material.dart' hide Simulation;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_text_styles.dart';
+import '../../../core/format/date_format.dart';
+import '../../../core/widgets/chip_tabs.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../engine/simulation.dart';
+import '../../simulation/bloc/simulation_bloc.dart';
+import '../cubit/management_cubit.dart';
+import '../cubit/management_state.dart';
+import '../widgets/prices_tab.dart';
+import '../widgets/production_tab.dart';
+
+/// Главный экран «Управление предприятием» с табами (макеты 06, N15, SCREENS.md §60).
+class ManagementPage extends StatefulWidget {
+  final int initialTab;
+
+  const ManagementPage({super.key, this.initialTab = 0});
+
+  @override
+  State<ManagementPage> createState() => _ManagementPageState();
+}
+
+class _ManagementPageState extends State<ManagementPage> {
+  static const _tabTitles = [
+    'Производство',
+    'Цены',
+    'Закупки',
+    'Персонал',
+    'Оборудование',
+    'Финансы',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final simBloc = context.watch<SimulationBloc>();
+    final sim = simBloc.simulation;
+    final canPop = Navigator.of(context).canPop();
+
+    if (sim == null) {
+      return PopScope(
+        canPop: canPop,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) {
+            context.go(AppRoutePaths.simulator);
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Назад',
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutePaths.simulator);
+                }
+              },
+            ),
+            title: const Text('Управление предприятием'),
+            actions: [
+              Opacity(
+                opacity: 0.0,
+                child: SizedBox(
+                  width: 0,
+                  height: 0,
+                  child: Text(
+                    widget.initialTab == 1
+                        ? 'N15_management_prices'
+                        : '06_business_management',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: Center(
+            child: EmptyState(
+              icon: Icons.storefront_outlined,
+              title: 'Предприятие не запущено',
+              message:
+                  'Запустите симуляцию предприятия для управления производством и ценами',
+              actionLabel: 'В симулятор',
+              onAction: () => context.go(AppRoutePaths.simulator),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return BlocProvider(
+      create: (context) =>
+          ManagementCubit(simulation: sim, initialTab: widget.initialTab),
+      child: BlocBuilder<ManagementCubit, ManagementState>(
+        builder: (context, state) {
+          final cubit = context.read<ManagementCubit>();
+          final enterprise = sim.enterprise;
+
+          return PopScope(
+            canPop: canPop,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) {
+                context.go(AppRoutePaths.simulator);
+              }
+            },
+            child: Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Назад',
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(AppRoutePaths.simulator);
+                    }
+                  },
+                ),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Управление предприятием',
+                      style: AppTextStyles.titleLarge,
+                    ),
+                    Text(
+                      '${enterprise.preset.enterpriseName} · ${formatSimDate(enterprise.currentDate)}',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  // Идентификатор экрана для автоматизированного тестирования навигации (T02)
+                  Opacity(
+                    opacity: 0.0,
+                    child: SizedBox(
+                      width: 0,
+                      height: 0,
+                      child: Text(
+                        widget.initialTab == 1 || state.selectedTabIndex == 1
+                            ? 'N15_management_prices'
+                            : '06_business_management',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              body: Stack(
+                children: [
+                  Column(
+                    children: [
+                      // Горизонтальные чип-табы
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        color: AppColors.surface,
+                        child: ChipTabs(
+                          items: _tabTitles,
+                          selectedIndex: state.selectedTabIndex,
+                          onSelected: cubit.selectTab,
+                        ),
+                      ),
+                      const Divider(height: 1, color: AppColors.divider),
+
+                      // Содержимое активного таба
+                      Expanded(
+                        child: _buildTabContent(context, sim, state, cubit),
+                      ),
+                    ],
+                  ),
+
+                  // Плавающая кнопка применения решений внизу
+                  Positioned(
+                    left: AppSpacing.md,
+                    right: AppSpacing.md,
+                    bottom: AppSpacing.md,
+                    child: SafeArea(
+                      child: ElevatedButton(
+                        onPressed: state.hasChanges
+                            ? () {
+                                cubit.applyDecisions(simBloc);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Решения приняты и вступят в силу со следующего дня',
+                                    ),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: AppColors.cardBorder,
+                          disabledForegroundColor: AppColors.textMuted,
+                          minimumSize: const Size.fromHeight(52),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 4,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.check, size: 20),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              'Применить со следующего дня',
+                              style: AppTextStyles.titleMedium.copyWith(
+                                color: state.hasChanges
+                                    ? Colors.white
+                                    : AppColors.textMuted,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTabContent(
+    BuildContext context,
+    Simulation sim,
+    ManagementState state,
+    ManagementCubit cubit,
+  ) {
+    switch (state.selectedTabIndex) {
+      case 0:
+        return ProductionTab(simulation: sim, state: state, cubit: cubit);
+      case 1:
+        return PricesTab(simulation: sim, state: state, cubit: cubit);
+      case 2:
+      case 3:
+      case 4:
+      case 5:
+      default:
+        return Center(
+          child: Padding(
+            padding: AppSpacing.screenPadding,
+            child: EmptyState(
+              icon: Icons.construction_outlined,
+              title: _tabTitles[state.selectedTabIndex],
+              message:
+                  'Раздел управления «${_tabTitles[state.selectedTabIndex]}» реализуется в следующих задачах этапа (T36, T37)',
+            ),
+          ),
+        );
+    }
+  }
+}

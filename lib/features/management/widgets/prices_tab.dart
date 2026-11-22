@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart' hide Simulation;
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_text_styles.dart';
+import '../../../core/format/money_format.dart';
+import '../../../core/widgets/stepper_field.dart';
+import '../../../core/widgets/value_row.dart';
+import '../../../engine/formulas/pricing.dart';
+import '../../../engine/money.dart';
+import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/simulation.dart';
+import '../cubit/management_cubit.dart';
+import '../cubit/management_state.dart';
+import 'decision_preview_card.dart';
+import 'demand_curve_chart.dart';
+
+/// Вкладка «Цены» (макет N15_management_prices).
+class PricesTab extends StatelessWidget {
+  final Simulation simulation;
+  final ManagementState state;
+  final ManagementCubit cubit;
+
+  const PricesTab({
+    super.key,
+    required this.simulation,
+    required this.state,
+    required this.cubit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enterprise = simulation.enterprise;
+    final preset = enterprise.preset;
+
+    // Проверяем, есть ли превышение плана над новым спросом для предупреждения
+    String? overproductionWarning;
+    for (final p in preset.products) {
+      final basePlan =
+          state.draftPlans[p.id] ??
+          (enterprise.productionPlan[p.id] ?? p.dailyProductionPlan);
+      final newPrice =
+          state.draftPrices[p.id] ??
+          (enterprise.retailPrices[p.id] ?? p.retailPriceWithVat);
+
+      final curveResult = LinearDemandCurve.fromReferencePoint(
+        q0: p.baseDemandDaily,
+        p0: p.retailPriceWithVat,
+        elasticity: p.priceElasticity,
+      );
+      final newDemand = curveResult.isDefined
+          ? curveResult.valueOrThrow.discreteDemand(newPrice)
+          : p.baseDemandDaily;
+
+      if (basePlan > newDemand && state.draftPrices.containsKey(p.id)) {
+        overproductionWarning =
+            'План выпуска ${p.name.split(' ').first.toLowerCase()} $basePlan шт. больше нового спроса $newDemand шт. — непроданное спишется.';
+        break;
+      }
+    }
+
+    return SingleChildScrollView(
+      padding: AppSpacing.screenPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Карточки продуктов с ценами
+          for (final product in preset.products) ...[
+            _buildProductPriceCard(context, product),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+
+          // Предупреждающий баннер превышения плана над спросом
+          if (overproductionWarning != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _buildWarningBanner(context, overproductionWarning),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+
+          const SizedBox(height: AppSpacing.sm),
+
+          // Предпросмотр на 30 дней
+          DecisionPreviewCard(
+            comparison: state.comparison,
+            isPricesTab: true,
+            preset: preset,
+            draftPlans: state.draftPlans,
+            draftPrices: state.draftPrices,
+          ),
+
+          const SizedBox(height: AppSpacing.md),
+
+          // Ссылка на теорию в книге
+          Center(
+            child: TextButton.icon(
+              onPressed: () => context.push(AppRoutePaths.book),
+              icon: const Icon(Icons.school_outlined, size: 18),
+              label: const Text(
+                'Разобраться в теме: Ценообразование и эластичность >',
+                style: TextStyle(decoration: TextDecoration.underline),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 80), // Отступ для нижней кнопки
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductPriceCard(BuildContext context, ProductConfig product) {
+    final enterprise = simulation.enterprise;
+    final basePrice =
+        enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
+    final currentDraft = state.draftPrices[product.id] ?? basePrice;
+    final isModified = state.draftPrices.containsKey(product.id);
+    final isExpanded = state.expandedProductIds.contains(product.id);
+
+    // Расчёт показателей спроса и маржи
+    final curveResult = LinearDemandCurve.fromReferencePoint(
+      q0: product.baseDemandDaily,
+      p0: product.retailPriceWithVat,
+      elasticity: product.priceElasticity,
+    );
+    final curve = curveResult.valueOrThrow;
+    final baseDemand = curve.discreteDemand(basePrice);
+    final newDemand = curve.discreteDemand(currentDraft);
+
+    final directCost = Money(
+      (enterprise.preset.directCostPerUnit(product) * 100).round(),
+    );
+
+    final baseNet = basePrice.netFromGross(1000);
+    final draftNet = currentDraft.netFromGross(1000);
+
+    final baseUnitMargin = baseNet - directCost;
+    final draftUnitMargin = draftNet - directCost;
+
+    final baseDailyMargin = baseUnitMargin * baseDemand;
+    final draftDailyMargin = draftUnitMargin * newDemand;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _buildProductIcon(product.id),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name.split(' ').first,
+                      style: AppTextStyles.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isModified
+                          ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} Br · с НДС'
+                          : 'Без изменений',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: isModified
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                        fontWeight: isModified
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              StepperField(
+                value: currentDraft.kopecks / 100.0,
+                min: 0.50,
+                max: 15.0,
+                step: 0.10,
+                unit: 'Br',
+                formatter: (val) =>
+                    '${formatMoney(Money((val * 100).round()))} Br',
+                onChanged: (val) {
+                  final kopecks = (val * 100).round();
+                  cubit.setRetailPrice(product.id, Money(kopecks));
+                },
+              ),
+              IconButton(
+                icon: Icon(
+                  isExpanded ? Icons.expand_less : Icons.expand_more,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () => cubit.toggleProductExpanded(product.id),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
+
+          if (isExpanded) ...[
+            const SizedBox(height: AppSpacing.md),
+            const Divider(height: 1, color: AppColors.divider),
+            const SizedBox(height: AppSpacing.sm),
+
+            ValueRow(
+              label: 'Новая цена без НДС',
+              value: '${formatMoney(draftNet)} Br',
+              isEmphasized: true,
+            ),
+
+            const SizedBox(height: AppSpacing.sm),
+
+            // График спроса от цены
+            DemandCurveMiniChart(
+              basePrice: basePrice,
+              baseDemand: baseDemand,
+              newPrice: currentDraft,
+              newDemand: newDemand,
+              elasticity: product.priceElasticity,
+            ),
+
+            const SizedBox(height: AppSpacing.sm),
+
+            ValueRow(
+              label: 'Маржа на ед.',
+              previousValue: '${formatMoney(baseUnitMargin)} Br',
+              newValue: '${formatMoney(draftUnitMargin)} Br',
+              isPositiveDelta: draftUnitMargin >= baseUnitMargin,
+            ),
+            ValueRow(
+              label: 'Маржинальный доход в день',
+              previousValue: '${formatMoney(baseDailyMargin)} Br',
+              newValue: '${formatMoney(draftDailyMargin)} Br',
+              isPositiveDelta: draftDailyMargin >= baseDailyMargin,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWarningBanner(BuildContext context, String warningText) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.warningLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColors.warning,
+                size: 22,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  warningText,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => cubit.selectTab(0),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                'Скорректировать план >',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductIcon(String id) {
+    IconData icon;
+    switch (id) {
+      case 'baton':
+        icon = Icons.bakery_dining_outlined;
+      case 'bun':
+        icon = Icons.cookie_outlined;
+      case 'croissant':
+        icon = Icons.breakfast_dining_outlined;
+      default:
+        icon = Icons.fastfood_outlined;
+    }
+
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: const BoxDecoration(
+        color: AppColors.primaryLight,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, color: AppColors.primary, size: 22),
+    );
+  }
+}

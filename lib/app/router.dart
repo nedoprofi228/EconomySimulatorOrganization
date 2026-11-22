@@ -4,6 +4,7 @@ import '../features/book/view/book_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/first_launch_page.dart';
 import '../features/home/view/home_page.dart';
+import '../features/management/view/management_page.dart';
 import '../features/new_game/cubit/new_game_cubit.dart';
 import '../features/new_game/view/choose_business_page.dart';
 import '../features/new_game/view/game_setup_page.dart';
@@ -319,19 +320,13 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'management',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Управление предприятием',
-                      subtitle: 'Производство, цены, закупки, персонал',
-                      screenId: '06_business_management',
-                    ),
+                    builder: (context, state) =>
+                        const ManagementPage(initialTab: 0),
                     routes: [
                       GoRoute(
                         path: 'prices',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Управление ценами',
-                          subtitle: 'Цены на продукцию, спрос и эластичность',
-                          screenId: 'N15_management_prices',
-                        ),
+                        builder: (context, state) =>
+                            const ManagementPage(initialTab: 1),
                       ),
                       GoRoute(
                         path: 'purchases',
