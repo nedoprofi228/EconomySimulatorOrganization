@@ -330,36 +330,26 @@ GoRouter createAppRouter({
                       ),
                       GoRoute(
                         path: 'purchases',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Склад и закупки',
-                          subtitle: 'Остатки сырья и оформление поставок',
-                          screenId: 'N05_inventory_purchases',
-                        ),
+                        builder: (context, state) =>
+                            const ManagementPage(initialTab: 2),
                       ),
                       GoRoute(
                         path: 'order',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Новый заказ',
-                          subtitle: 'Оформление заказа сырья (bottom sheet)',
-                          screenId: 'N21_order_sheet',
+                        builder: (context, state) => const ManagementPage(
+                          initialTab: 2,
+                          autoOpenOrderSheet: true,
                         ),
                       ),
                       GoRoute(
                         path: 'staff',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Персонал',
-                          subtitle:
-                              'Штат сотрудников, смены и фонд оплаты труда',
-                          screenId: 'N06_staff',
-                        ),
+                        builder: (context, state) =>
+                            const ManagementPage(initialTab: 3),
                       ),
                       GoRoute(
                         path: 'hire',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Нанять сотрудника',
-                          subtitle:
-                              'Условия найма и расчёт затрат (bottom sheet)',
-                          screenId: 'N20_hire_sheet',
+                        builder: (context, state) => const ManagementPage(
+                          initialTab: 3,
+                          autoOpenHireSheet: true,
                         ),
                       ),
                       GoRoute(

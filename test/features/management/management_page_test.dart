@@ -261,12 +261,14 @@ void main() {
       await tester.pumpWidget(buildTestApp(simulationBloc: bloc));
       await tester.pumpAndSettle();
 
-      // Переключаемся на таб «Закупки»
-      await tester.tap(find.text('Закупки'));
+      // Переключаемся на таб «Оборудование» (реализуется в T37)
+      await tester.ensureVisible(find.text('Оборудование'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Оборудование'));
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('реализуется в следующих задачах'),
+        find.textContaining('реализуется в следующей задаче'),
         findsOneWidget,
       );
     });

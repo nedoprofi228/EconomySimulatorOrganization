@@ -70,11 +70,21 @@ class ManagementCubit extends Cubit<ManagementState> {
       nextPrices[productId] = newPrice;
     }
 
-    _updateComparison(state.draftPlans, nextPrices);
+    _updateComparison(state.draftPlans, nextPrices, state.draftAutoOrder);
+  }
+
+  void toggleAutoOrder(bool enabled) {
+    if (simulation == null) return;
+    final currentVal = simulation!.enterprise.isAutoOrderEnabled;
+    final nextVal = enabled == currentVal ? null : enabled;
+
+    emit(state.copyWith(draftAutoOrder: () => nextVal));
+    _updateComparison(state.draftPlans, state.draftPrices, nextVal);
   }
 
   void resetChanges() {
-    _updateComparison(const {}, const {});
+    emit(state.copyWith(draftAutoOrder: () => null));
+    _updateComparison(const {}, const {}, null);
   }
 
   void applyDecisions(SimulationBloc bloc) {
@@ -103,28 +113,39 @@ class ManagementCubit extends Cubit<ManagementState> {
       );
     }
 
+    if (state.draftAutoOrder != null) {
+      bloc.add(
+        DecisionSubmitted(
+          ToggleAutoOrder(date: curDate, isEnabled: state.draftAutoOrder!),
+        ),
+      );
+    }
+
     emit(
       state.copyWith(
         draftPlans: const {},
         draftPrices: const {},
+        draftAutoOrder: () => null,
         comparison: () => null,
       ),
     );
 
     // Пересчёт базового прогноза после применения решений
-    _updateComparison(const {}, const {});
+    _updateComparison(const {}, const {}, null);
   }
 
   void _updateComparison(
     Map<String, int> nextPlans,
-    Map<String, Money> nextPrices,
-  ) {
+    Map<String, Money> nextPrices, [
+    bool? nextAutoOrder,
+  ]) {
     final sim = simulation;
     if (sim == null) {
       emit(
         state.copyWith(
           draftPlans: nextPlans,
           draftPrices: nextPrices,
+          draftAutoOrder: () => nextAutoOrder,
           comparison: () => null,
         ),
       );
@@ -150,6 +171,11 @@ class ManagementCubit extends Cubit<ManagementState> {
         ),
       );
     }
+    if (nextAutoOrder != null) {
+      proposed.add(
+        ToggleAutoOrder(date: sim.currentDate, isEnabled: nextAutoOrder),
+      );
+    }
 
     final comp = compareForecast(
       simulation: sim,
@@ -161,6 +187,7 @@ class ManagementCubit extends Cubit<ManagementState> {
       state.copyWith(
         draftPlans: nextPlans,
         draftPrices: nextPrices,
+        draftAutoOrder: () => nextAutoOrder,
         comparison: () => comp,
       ),
     );

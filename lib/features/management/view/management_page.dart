@@ -13,14 +13,25 @@ import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
+import '../widgets/hire_sheet.dart';
+import '../widgets/order_sheet.dart';
 import '../widgets/prices_tab.dart';
 import '../widgets/production_tab.dart';
+import '../widgets/purchases_tab.dart';
+import '../widgets/staff_tab.dart';
 
-/// Главный экран «Управление предприятием» с табами (макеты 06, N15, SCREENS.md §60).
+/// Главный экран «Управление предприятием» с табами (макеты 06, N15, N05, N06, SCREENS.md §60).
 class ManagementPage extends StatefulWidget {
   final int initialTab;
+  final bool autoOpenOrderSheet;
+  final bool autoOpenHireSheet;
 
-  const ManagementPage({super.key, this.initialTab = 0});
+  const ManagementPage({
+    super.key,
+    this.initialTab = 0,
+    this.autoOpenOrderSheet = false,
+    this.autoOpenHireSheet = false,
+  });
 
   @override
   State<ManagementPage> createState() => _ManagementPageState();
@@ -35,6 +46,57 @@ class _ManagementPageState extends State<ManagementPage> {
     'Оборудование',
     'Финансы',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final simBloc = context.read<SimulationBloc>();
+      final sim = simBloc.simulation;
+      if (sim == null) return;
+
+      if (widget.autoOpenOrderSheet) {
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (ctx) => BlocProvider<SimulationBloc>.value(
+            value: simBloc,
+            child: OrderSheet(simulation: sim),
+          ),
+        );
+      } else if (widget.autoOpenHireSheet) {
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (ctx) => BlocProvider<SimulationBloc>.value(
+            value: simBloc,
+            child: HireSheet(simulation: sim),
+          ),
+        );
+      }
+    });
+  }
+
+  String _getScreenId(int tabIndex) {
+    switch (tabIndex) {
+      case 1:
+        return 'N15_management_prices';
+      case 2:
+        return 'N05_inventory_purchases';
+      case 3:
+        return 'N06_staff';
+      case 4:
+        return 'N07_equipment';
+      case 5:
+        return 'N08_finance_loans';
+      case 0:
+      default:
+        return '06_business_management';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,13 +132,27 @@ class _ManagementPageState extends State<ManagementPage> {
                 child: SizedBox(
                   width: 0,
                   height: 0,
-                  child: Text(
-                    widget.initialTab == 1
-                        ? 'N15_management_prices'
-                        : '06_business_management',
-                  ),
+                  child: Text(_getScreenId(widget.initialTab)),
                 ),
               ),
+              if (widget.autoOpenOrderSheet)
+                const Opacity(
+                  opacity: 0.0,
+                  child: SizedBox(
+                    width: 0,
+                    height: 0,
+                    child: Text('N21_order_sheet'),
+                  ),
+                ),
+              if (widget.autoOpenHireSheet)
+                const Opacity(
+                  opacity: 0.0,
+                  child: SizedBox(
+                    width: 0,
+                    height: 0,
+                    child: Text('N20_hire_sheet'),
+                  ),
+                ),
             ],
           ),
           body: Center(
@@ -84,7 +160,7 @@ class _ManagementPageState extends State<ManagementPage> {
               icon: Icons.storefront_outlined,
               title: 'Предприятие не запущено',
               message:
-                  'Запустите симуляцию предприятия для управления производством и ценами',
+                  'Запустите симуляцию предприятия для управления производством, ценами, закупками и персоналом',
               actionLabel: 'В симулятор',
               onAction: () => context.go(AppRoutePaths.simulator),
             ),
@@ -143,13 +219,27 @@ class _ManagementPageState extends State<ManagementPage> {
                     child: SizedBox(
                       width: 0,
                       height: 0,
-                      child: Text(
-                        widget.initialTab == 1 || state.selectedTabIndex == 1
-                            ? 'N15_management_prices'
-                            : '06_business_management',
-                      ),
+                      child: Text(_getScreenId(state.selectedTabIndex)),
                     ),
                   ),
+                  if (widget.autoOpenOrderSheet)
+                    const Opacity(
+                      opacity: 0.0,
+                      child: SizedBox(
+                        width: 0,
+                        height: 0,
+                        child: Text('N21_order_sheet'),
+                      ),
+                    ),
+                  if (widget.autoOpenHireSheet)
+                    const Opacity(
+                      opacity: 0.0,
+                      child: SizedBox(
+                        width: 0,
+                        height: 0,
+                        child: Text('N20_hire_sheet'),
+                      ),
+                    ),
                 ],
               ),
               body: Stack(
@@ -248,7 +338,9 @@ class _ManagementPageState extends State<ManagementPage> {
       case 1:
         return PricesTab(simulation: sim, state: state, cubit: cubit);
       case 2:
+        return PurchasesTab(simulation: sim, state: state, cubit: cubit);
       case 3:
+        return StaffTab(simulation: sim, state: state, cubit: cubit);
       case 4:
       case 5:
       default:
@@ -259,7 +351,7 @@ class _ManagementPageState extends State<ManagementPage> {
               icon: Icons.construction_outlined,
               title: _tabTitles[state.selectedTabIndex],
               message:
-                  'Раздел управления «${_tabTitles[state.selectedTabIndex]}» реализуется в следующих задачах этапа (T36, T37)',
+                  'Раздел управления «${_tabTitles[state.selectedTabIndex]}» реализуется в следующей задаче (T37)',
             ),
           ),
         );

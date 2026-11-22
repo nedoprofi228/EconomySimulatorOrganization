@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T35
-- Следующая задача: T36 (Закупки и персонал)
+- Последняя готовая задача: T36
+- Следующая задача: T37 (Оборудование и финансы)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 345 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 351 тест прошёл, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -43,6 +43,7 @@
 | T33 | готово | 2026-11-22 | format ok, analyze 0, test 331/331 pass | — | Сохранения и настройки (макеты N11, N12): SettingsPage со всеми 9 секциями настроек §10, ChangeSetting со следующего дня через DecisionApplier, SavesPage с автосохранением, ручными слотами, диалогом сохранения и загрузки, 11 новых unit и widget-тестов |
 | T34 | готово | 2026-11-22 | format ok, analyze 0, test 339/339 pass | — | Решения (ARCHITECTURE.md §3, §5): sealed class Decision с 10 типами (ChangeSetting, SetPrice, SetProductionPlan, OrderMaterial, ToggleAutoOrder, HireEmployee, FireEmployee, RepairEquipment, TakeLoan, RepayLoanEarly), DecisionApplier, очередь решений и история в сохранениях, прогноз forecast.dart на 30 дней с детерминизмом и сохранением stateHash симуляции, 8 новых unit-тестов |
 | T35 | готово | 2026-11-22 | format ok, analyze 0, test 345/345 pass | — | Производство и цены (макеты 06, N15, SCREENS.md §60): экран ManagementPage с 6 табами, ProductionTab (план выпуска с StepperField, расчёт загрузки печи и пекарей с progress bars, счётчик изменений, предпросмотр маржи и прибыли), PricesTab (аккордеон цен с StepperField, цена без НДС, микрографик DemandCurveMiniChart, предупреждение о превышении выпуска над спросом с переходом), DecisionPreviewCard (30-дневный прогноз из compareForecast), кнопка «Применить со следующего дня», 6 новых widget-тестов |
+| T36 | готово | 2026-11-22 | format ok, analyze 0, test 351/351 pass | — | Закупки и персонал (макеты N05, N21, N06, N20): PurchasesTab со свитчем автозаказа, таблицей запасов по ROP = (leadTime + 2) * dailyConsumption и списком поставщиков; StaffTab с группировкой по должностям, графиком, итогом ФОТ и взносов нанимателя 34.6%; OrderSheet с расчётом стоимости, НДС, даты поставки и прогноза дней запаса; HireSheet с окладом, графиком, датой выхода (+7 дн), прогнозом эффекта за 30 дней (загрузка пекарей 79% -> 63%) и предупреждением о лимите спроса; FireEmployeeSheet с расчётом экономии и предупреждением об единственном сотруднике; маршрутизация по SCREENS.md, 6 новых widget-тестов |
 
 ## Открытые вопросы
 
