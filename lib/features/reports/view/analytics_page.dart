@@ -104,6 +104,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     OutlinedButton(
+                      onPressed: () => context.push('/simulator/payments'),
+                      child: const Text('Календарь платежей (N04)'),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton(
                       onPressed: () => context.go('/analytics/reports'),
                       child: const Text('Прибыли и убытки (N02)'),
                     ),

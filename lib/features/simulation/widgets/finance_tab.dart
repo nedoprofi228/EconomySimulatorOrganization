@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/section_card.dart';
@@ -86,6 +88,15 @@ class FinanceTab extends StatelessWidget {
                   value: 'Срок: 5-е число месяца',
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: const Text('Календарь платежей (N04)'),
+              onPressed: () => context.push(AppRoutePaths.paymentCalendar),
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),

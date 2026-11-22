@@ -9,6 +9,7 @@ import '../features/new_game/cubit/new_game_cubit.dart';
 import '../features/new_game/view/choose_business_page.dart';
 import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
+import '../features/reports/view/payment_calendar_page.dart';
 import '../features/saves/view/saves_page.dart';
 import '../features/settings/view/more_page.dart';
 import '../features/settings/view/settings_page.dart';
@@ -304,11 +305,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'payments',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Календарь платежей',
-                      subtitle: 'График платежей, налогов и обязательств',
-                      screenId: 'N04_payment_calendar',
-                    ),
+                    builder: (context, state) => const PaymentCalendarPage(),
                   ),
                   GoRoute(
                     path: 'decision-result',
