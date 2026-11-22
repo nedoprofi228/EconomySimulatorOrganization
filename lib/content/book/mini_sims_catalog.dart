@@ -1,0 +1,1363 @@
+import '../../engine/formulas/costs.dart';
+import '../../engine/formulas/fixed_assets.dart';
+import '../../engine/formulas/investments.dart';
+import '../../engine/formulas/liquidity.dart';
+import '../../engine/formulas/pricing.dart';
+import '../../engine/formulas/result.dart';
+import '../../engine/money.dart';
+import '../../features/book/models/mini_sim_models.dart';
+
+/// Каталог всех интерактивных мини-симуляций учебника (docs/BOOK.md §2).
+/// Вычисления производятся строго через функции из lib/engine/formulas/.
+final List<MiniSimDefinition> kMiniSimsCatalog = [
+  // 1. L01: Себестоимость продукции (ms_cost_price)
+  MiniSimDefinition(
+    id: 'ms_cost_price',
+    lessonId: 'L01_cost_price',
+    title: 'Себестоимость продукции и эффект масштаба',
+    subtitle:
+        'Исследуйте распределение постоянных затрат при изменении объёма выпуска',
+    inputs: const [
+      MiniSimInput(
+        key: 'Q',
+        label: 'Q — выпуск в день',
+        unit: 'шт',
+        min: 100,
+        max: 1200,
+        step: 10,
+        defaultValue: 650,
+        fromEnterpriseField: 'daily_plan',
+      ),
+      MiniSimInput(
+        key: 'v',
+        label: 'V — переменные затраты на ед.',
+        unit: 'Br',
+        min: 0.30,
+        max: 1.20,
+        step: 0.01,
+        defaultValue: 0.53,
+        fromEnterpriseField: 'avg_direct_cost',
+      ),
+      MiniSimInput(
+        key: 'F',
+        label: 'F — постоянные затраты в день',
+        unit: 'Br',
+        min: 100,
+        max: 600,
+        step: 1,
+        defaultValue: 296,
+        fromEnterpriseField: 'daily_fixed_cost',
+      ),
+      MiniSimInput(
+        key: 'capacity',
+        label: 'Предел мощности',
+        unit: 'шт',
+        min: 500,
+        max: 1000,
+        step: 1,
+        defaultValue: 821,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'fixed_per_unit',
+        label: 'Постоянная часть на ед. F/Q',
+        unit: 'Br',
+        formulaId: 'F148',
+        format: '0.000 Br',
+      ),
+      MiniSimOutput(
+        key: 'unit_cost',
+        label: 'Себестоимость единицы С_ед',
+        unit: 'Br',
+        formulaId: 'F148',
+        format: '0.00 Br',
+      ),
+      MiniSimOutput(
+        key: 'total_cost',
+        label: 'Затраты на весь выпуск TC',
+        unit: 'Br',
+        formulaId: 'F150',
+        format: '0.00 Br',
+      ),
+    ],
+    calculate: (inputs) {
+      final q = (inputs['Q'] ?? 650).round();
+      final v = Money.fromByn(inputs['v'] ?? 0.53);
+      final f = Money.fromByn(inputs['F'] ?? 296);
+
+      if (q <= 0) {
+        return {
+          'fixed_per_unit': const FormulaResult.undefined('Нет выпуска: Q = 0'),
+          'unit_cost': const FormulaResult.undefined(
+            'Себестоимость единицы не определяется: нет выпуска',
+          ),
+          'total_cost': FormulaResult.value(f),
+        };
+      }
+
+      final fixedPerUnitKopecks = (f.kopecks / q).round();
+      final fixedPerUnit = Money(fixedPerUnitKopecks);
+      final unitCostResult = unitCostSimplified(
+        unitVariableCost: v,
+        fixedProductionCosts: f,
+        quantityProduced: q,
+      );
+      final totalCost = totalCostsCvp(
+        fixedCosts: f,
+        unitVariableCost: v,
+        quantity: q,
+      );
+
+      return {
+        'fixed_per_unit': FormulaResult.value(fixedPerUnit),
+        'unit_cost': unitCostResult,
+        'total_cost': FormulaResult.value(totalCost),
+      };
+    },
+    buildChart: (inputs, outputs) {
+      final vByn = inputs['v'] ?? 0.53;
+      final fByn = inputs['F'] ?? 296.0;
+      final capacity = inputs['capacity'] ?? 821.0;
+
+      final points = <MiniSimChartPoint>[];
+      for (var q = 100; q <= 1200; q += 50) {
+        final c = vByn + (fByn / q);
+        points.add(MiniSimChartPoint(x: q.toDouble(), y: c));
+      }
+
+      return MiniSimChartData(
+        type: MiniSimChartType.line,
+        title: 'Зависимость себестоимости единицы от объёма С_ед(Q)',
+        xLabel: 'Выпуск Q, шт.',
+        yLabel: 'Себестоимость, Br',
+        series1: points,
+        verticalMarkerX: capacity,
+        verticalMarkerLabel: 'Предел мощности ($capacity шт)',
+        horizontalMarkerY: vByn,
+        horizontalMarkerLabel: 'Асимптота V (${vByn.toStringAsFixed(2)} Br)',
+        lossZoneStartX: capacity,
+        lossZoneEndX: 1200,
+      );
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) =>
+            (inputs['Q'] ?? 650) > (inputs['capacity'] ?? 821),
+        textBuilder: (inputs, outputs) =>
+            'Такой выпуск (${(inputs['Q'] ?? 650).round()} шт.) невозможен без новых ресурсов: '
+            'постоянные затраты вырастут скачком, и формула с прежним F перестанет быть верной.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => (inputs['Q'] ?? 650) > 650,
+        textBuilder: (inputs, outputs) {
+          final fixedUnit = outputs['fixed_per_unit']?.valueOrNull as Money?;
+          return 'Постоянные затраты распределились на большее число изделий: '
+              'постоянная часть на штуку упала до ${fixedUnit ?? '0'} Br. '
+              'Но выгода будет только при наличии спроса — непроданное уйдёт в порчу.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => (inputs['Q'] ?? 650) < 650,
+        textBuilder: (inputs, outputs) {
+          final unitCost = outputs['unit_cost']?.valueOrNull as Money?;
+          return 'Те же постоянные затраты легли на меньший выпуск: себестоимость единицы выросла до ${unitCost ?? '0'} Br.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Сдвиньте выпуск Q или переменные затраты V, чтобы исследовать эффект масштаба.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['Q'] ?? 650) <= 0,
+        message: 'Себестоимость единицы не определяется: нет выпуска (Q = 0).',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['v'] ?? 0.53) < 0 || (inputs['F'] ?? 296) < 0,
+        message: 'Затраты не могут быть отрицательными.',
+      ),
+    ],
+  ),
+
+  // 2. L02: Безубыточность (ms_break_even)
+  MiniSimDefinition(
+    id: 'ms_break_even',
+    lessonId: 'L02_break_even',
+    title: 'Точка безубыточности и запас финансовой прочности',
+    subtitle: 'Рассчитайте CVP-порог, маржинальный доход и операционный рычаг',
+    inputs: const [
+      MiniSimInput(
+        key: 'P',
+        label: 'P — средняя цена без НДС',
+        unit: 'Br',
+        min: 0.50,
+        max: 5.00,
+        step: 0.01,
+        defaultValue: 1.94,
+      ),
+      MiniSimInput(
+        key: 'v',
+        label: 'v — переменные затраты на ед.',
+        unit: 'Br',
+        min: 0.10,
+        max: 3.00,
+        step: 0.01,
+        defaultValue: 0.58,
+      ),
+      MiniSimInput(
+        key: 'F',
+        label: 'F — постоянные затраты в месяц',
+        unit: 'Br',
+        min: 5000,
+        max: 50000,
+        step: 100,
+        defaultValue: 21900,
+      ),
+      MiniSimInput(
+        key: 'Q',
+        label: 'Q — продажи в месяц',
+        unit: 'шт',
+        min: 0,
+        max: 40000,
+        step: 100,
+        defaultValue: 18800,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'unit_margin',
+        label: 'Маржинальный доход ед. МД_ед',
+        unit: 'Br',
+        formulaId: 'F156',
+      ),
+      MiniSimOutput(
+        key: 'break_even_q',
+        label: 'Точка безубыточности Q₀',
+        unit: 'шт',
+        formulaId: 'F155',
+      ),
+      MiniSimOutput(
+        key: 'break_even_rev',
+        label: 'Порог безубыточности В₀',
+        unit: 'Br',
+        formulaId: 'F159',
+      ),
+      MiniSimOutput(
+        key: 'profit',
+        label: 'Прибыль П(Q)',
+        unit: 'Br',
+        formulaId: 'F157',
+      ),
+      MiniSimOutput(
+        key: 'safety_margin_percent',
+        label: 'Запас финансовой прочности ЗФП',
+        unit: '%',
+        formulaId: 'F158',
+      ),
+    ],
+    calculate: (inputs) {
+      final p = Money.fromByn(inputs['P'] ?? 1.94);
+      final v = Money.fromByn(inputs['v'] ?? 0.58);
+      final f = Money.fromByn(inputs['F'] ?? 21900);
+      final q = (inputs['Q'] ?? 18800).round();
+
+      if (p <= v) {
+        return {
+          'unit_margin': FormulaResult.value(p - v),
+          'break_even_q': const FormulaResult.undefined(
+            'Цена P ≤ v: безубыточность недостижима',
+          ),
+          'break_even_rev': const FormulaResult.undefined(
+            'Цена P ≤ v: порог выручки не существует',
+          ),
+          'profit': FormulaResult.value(
+            cvpProfit(
+              quantity: q,
+              unitPrice: p,
+              unitVariableCost: v,
+              fixedCosts: f,
+            ),
+          ),
+          'safety_margin_percent': const FormulaResult.undefined(
+            'Безубыточность недостижима',
+          ),
+        };
+      }
+
+      final unitMargin = unitContributionMargin(
+        unitPrice: p,
+        unitVariableCost: v,
+      );
+      final breakEvenUnitsRes = breakEvenUnits(
+        fixedCosts: f,
+        unitPrice: p,
+        unitVariableCost: v,
+      );
+      final breakEvenRevRes = breakEvenRevenue(
+        fixedCosts: f,
+        unitPrice: p,
+        unitVariableCost: v,
+      );
+      final profitVal = cvpProfit(
+        quantity: q,
+        unitPrice: p,
+        unitVariableCost: v,
+        fixedCosts: f,
+      );
+
+      FormulaResult<double> safetyRatio;
+      if (q <= 0) {
+        safetyRatio = const FormulaResult.undefined('Нет продаж: Q = 0');
+      } else if (breakEvenUnitsRes.isDefined) {
+        final q0 = breakEvenUnitsRes.valueOrThrow.discrete;
+        final marginUnits = q - q0;
+        safetyRatio = FormulaResult.value(marginUnits / q * 100.0);
+      } else {
+        safetyRatio = const FormulaResult.undefined('Не определено');
+      }
+
+      return {
+        'unit_margin': FormulaResult.value(unitMargin),
+        'break_even_q': breakEvenUnitsRes.map((u) => u.discrete),
+        'break_even_rev': breakEvenRevRes.map((r) => r.discrete),
+        'profit': FormulaResult.value(profitVal),
+        'safety_margin_percent': safetyRatio,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) =>
+            (inputs['P'] ?? 1.94) <= (inputs['v'] ?? 0.58),
+        textBuilder: (inputs, outputs) =>
+            'Каждая проданная единица увеличивает убыток: цена не покрывает даже переменные затраты. Безубыточность недостижима.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final profit = outputs['profit']?.valueOrNull as Money?;
+          return profit != null && profit < Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final profit = outputs['profit']?.valueOrNull as Money?;
+          final q0 = outputs['break_even_q']?.valueOrNull as int?;
+          final q = (inputs['Q'] ?? 18800).round();
+          final deficit = q0 != null ? q0 - q : 0;
+          return 'Продаж не хватает до безубыточности: нужно продать ещё $deficit шт. Текущий убыток: ${profit?.abs() ?? 0} Br.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final zfp = outputs['safety_margin_percent']?.valueOrNull as double?;
+          return zfp != null && zfp < 10.0;
+        },
+        textBuilder: (inputs, outputs) {
+          final zfp = outputs['safety_margin_percent']?.valueOrNull as double?;
+          return 'Запас финансовой прочности всего ${zfp?.toStringAsFixed(1)}%: небольшое падение спроса приведёт к убытку.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final zfp = outputs['safety_margin_percent']?.valueOrNull as double?;
+          return 'Выручка выше точки безубыточности на ${zfp?.toStringAsFixed(1) ?? '—'}%. Предприятие работает в зоне прибыли.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['P'] ?? 1.94) <= (inputs['v'] ?? 0.58),
+        message:
+            'Каждая проданная единица увеличивает убыток: цена не покрывает даже переменные затраты (P ≤ v).',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['Q'] ?? 18800) == 0,
+        message:
+            'При нулевом объёме продаж запас финансовой прочности не определяется.',
+      ),
+    ],
+  ),
+
+  // 3. L03: Ценовая эластичность (ms_price_elasticity)
+  MiniSimDefinition(
+    id: 'ms_price_elasticity',
+    lessonId: 'L03_price_elasticity',
+    title: 'Ценовая эластичность и максимизация маржи',
+    subtitle:
+        'Оцените изменение спроса, выручки и маржинального дохода при изменении цены',
+    inputs: const [
+      MiniSimInput(
+        key: 'P0',
+        label: 'P₀ — текущая цена с НДС',
+        unit: 'Br',
+        min: 0.50,
+        max: 6.00,
+        step: 0.05,
+        defaultValue: 2.10,
+      ),
+      MiniSimInput(
+        key: 'Q0',
+        label: 'Q₀ — опорный спрос',
+        unit: 'шт/день',
+        min: 10,
+        max: 1000,
+        step: 5,
+        defaultValue: 280,
+      ),
+      MiniSimInput(
+        key: 'E0',
+        label: 'E₀ — эластичность',
+        unit: '',
+        min: -3.0,
+        max: -0.1,
+        step: 0.05,
+        defaultValue: -0.8,
+      ),
+      MiniSimInput(
+        key: 'v',
+        label: 'v — прямые затраты на ед.',
+        unit: 'Br',
+        min: 0.10,
+        max: 3.00,
+        step: 0.01,
+        defaultValue: 0.59,
+      ),
+      MiniSimInput(
+        key: 'P',
+        label: 'P — новая цена с НДС',
+        unit: 'Br',
+        min: 0.50,
+        max: 6.00,
+        step: 0.05,
+        defaultValue: 2.30,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'new_demand',
+        label: 'Новый спрос Q(P)',
+        unit: 'шт/день',
+        formulaId: 'F196',
+      ),
+      MiniSimOutput(
+        key: 'point_elasticity',
+        label: 'Точечная эластичность E(P)',
+        unit: '',
+        formulaId: 'F197',
+      ),
+      MiniSimOutput(
+        key: 'unit_margin',
+        label: 'Маржа на ед. без НДС',
+        unit: 'Br',
+        formulaId: 'F156',
+      ),
+      MiniSimOutput(
+        key: 'total_margin',
+        label: 'Маржинальный доход в день',
+        unit: 'Br',
+        formulaId: 'F156',
+      ),
+    ],
+    calculate: (inputs) {
+      final p0 = Money.fromByn(inputs['P0'] ?? 2.10);
+      final q0 = (inputs['Q0'] ?? 280).round();
+      final e0 = inputs['E0'] ?? -0.8;
+      final v = Money.fromByn(inputs['v'] ?? 0.59);
+      final pNew = Money.fromByn(inputs['P'] ?? 2.30);
+
+      final curveRes = LinearDemandCurve.fromReferencePoint(
+        q0: q0,
+        p0: p0,
+        elasticity: e0,
+      );
+
+      if (curveRes.isUndefined) {
+        return {
+          'new_demand': const FormulaResult.undefined(
+            'Ошибка параметров спроса',
+          ),
+          'point_elasticity': const FormulaResult.undefined(
+            'Ошибка параметров спроса',
+          ),
+          'unit_margin': const FormulaResult.undefined(
+            'Ошибка параметров спроса',
+          ),
+          'total_margin': const FormulaResult.undefined(
+            'Ошибка параметров спроса',
+          ),
+        };
+      }
+
+      final curve = curveRes.valueOrThrow;
+      final newQ = curve.discreteDemand(pNew);
+      if (newQ <= 0) {
+        return {
+          'new_demand': const FormulaResult.undefined(
+            'При такой цене спрос падает до нуля (Q=0)',
+          ),
+          'point_elasticity': const FormulaResult.undefined(
+            'Спрос равен 0: за пределами модели',
+          ),
+          'unit_margin': FormulaResult.value(pNew.netFromGross(1000) - v),
+          'total_margin': const FormulaResult.value(Money.zero),
+        };
+      }
+
+      final pNet = pNew.netFromGross(1000); // 10% VAT
+      final unitMargin = pNet - v;
+      final totalMargin = unitMargin * newQ;
+      final pointE = curve.b * pNew.toByn() / newQ;
+
+      return {
+        'new_demand': FormulaResult.value(newQ),
+        'point_elasticity': FormulaResult.value(-pointE),
+        'unit_margin': FormulaResult.value(unitMargin),
+        'total_margin': FormulaResult.value(totalMargin),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) =>
+            outputs['new_demand']?.isUndefined ?? false,
+        textBuilder: (inputs, outputs) =>
+            'При такой цене спрос падает до нуля: модель выходит за границы применимости линейного спроса.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final newQ = outputs['new_demand']?.valueOrNull as int?;
+          final q0 = (inputs['Q0'] ?? 280).round();
+          final totalMargin = outputs['total_margin']?.valueOrNull as Money?;
+          return 'Новый спрос: $newQ шт./день (было $q0 шт.). Суммарный маржинальный доход: ${totalMargin ?? '0'} Br в день.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) {
+          final p0 = Money.fromByn(inputs['P0'] ?? 2.10);
+          final q0 = (inputs['Q0'] ?? 280).round();
+          final e0 = inputs['E0'] ?? -0.8;
+          final pNew = Money.fromByn(inputs['P'] ?? 2.30);
+          final curve = LinearDemandCurve.fromReferencePoint(
+            q0: q0,
+            p0: p0,
+            elasticity: e0,
+          );
+          return curve.isDefined &&
+              curve.valueOrThrow.discreteDemand(pNew) <= 0;
+        },
+        message:
+            'При такой цене модель предсказывает нулевой спрос — это за пределами её применимости.',
+      ),
+    ],
+  ),
+
+  // 4. L04: Амортизация (ms_depreciation)
+  MiniSimDefinition(
+    id: 'ms_depreciation',
+    lessonId: 'L04_fixed_assets',
+    title: 'Методы начисления амортизации основных средств',
+    subtitle:
+        'Сравните линейный метод, кумулятивный и метод уменьшаемого остатка',
+    inputs: const [
+      MiniSimInput(
+        key: 'cost',
+        label: 'Первоначальная стоимость',
+        unit: 'Br',
+        min: 1000,
+        max: 100000,
+        step: 1000,
+        defaultValue: 28000,
+      ),
+      MiniSimInput(
+        key: 'years',
+        label: 'Срок полезного использования',
+        unit: 'лет',
+        min: 2,
+        max: 20,
+        step: 1,
+        defaultValue: 7,
+      ),
+      MiniSimInput(
+        key: 'salvage',
+        label: 'Ликвидационная стоимость',
+        unit: 'Br',
+        min: 0,
+        max: 10000,
+        step: 500,
+        defaultValue: 0,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'linear_annual',
+        label: 'Линейная амортизация (год)',
+        unit: 'Br/год',
+        formulaId: 'F060',
+      ),
+      MiniSimOutput(
+        key: 'linear_monthly',
+        label: 'Линейная амортизация (месяц)',
+        unit: 'Br/мес',
+        formulaId: 'F060',
+      ),
+      MiniSimOutput(
+        key: 'total_depreciable',
+        label: 'Амортизируемая стоимость',
+        unit: 'Br',
+        formulaId: 'F055',
+      ),
+    ],
+    calculate: (inputs) {
+      final cost = Money.fromByn(inputs['cost'] ?? 28000);
+      final years = (inputs['years'] ?? 7).round();
+      final salvage = Money.fromByn(inputs['salvage'] ?? 0);
+
+      if (years <= 0) {
+        return {
+          'linear_annual': const FormulaResult.undefined(
+            'Срок службы должен быть больше 0',
+          ),
+          'linear_monthly': const FormulaResult.undefined(
+            'Срок службы должен быть больше 0',
+          ),
+          'total_depreciable': FormulaResult.value(cost - salvage),
+        };
+      }
+      if (salvage >= cost) {
+        return {
+          'linear_annual': const FormulaResult.undefined(
+            'Ликвидационная стоимость не может превышать первоначальную',
+          ),
+          'linear_monthly': const FormulaResult.undefined(
+            'Ликвидационная стоимость не может превышать первоначальную',
+          ),
+          'total_depreciable': const FormulaResult.value(Money.zero),
+        };
+      }
+
+      final annualRes = linearDepreciationAnnualAmount(
+        initialCost: cost,
+        salvageValue: salvage,
+        usefulLifeYears: years,
+      );
+
+      final monthlyRes = annualRes.map((a) => Money((a.kopecks / 12).round()));
+
+      return {
+        'linear_annual': annualRes,
+        'linear_monthly': monthlyRes,
+        'total_depreciable': FormulaResult.value(cost - salvage),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final annual = outputs['linear_annual']?.valueOrNull as Money?;
+          final monthly = outputs['linear_monthly']?.valueOrNull as Money?;
+          return 'При линейном методе амортизация списывается равными долями: ${annual ?? '0'} Br в год (${monthly ?? '0'} Br/мес.). '
+              'Амортизация не требует денежных выплат, но входит в себестоимость.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['years'] ?? 7) <= 0,
+        message: 'Срок полезного использования должен быть строго больше нуля.',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['salvage'] ?? 0) >= (inputs['cost'] ?? 28000),
+        message:
+            'Ликвидационная стоимость не может превышать или равняться первоначальной стоимости.',
+      ),
+    ],
+  ),
+
+  // 5. L05: Оборотные средства (ms_inventory)
+  MiniSimDefinition(
+    id: 'ms_inventory',
+    lessonId: 'L05_working_capital',
+    title: 'Нормирование производственных запасов',
+    subtitle:
+        'Рассчитайте текущий, страховой запас и совокупный норматив сырья',
+    inputs: const [
+      MiniSimInput(
+        key: 'm',
+        label: 'Среднесуточный расход сырья',
+        unit: 'кг/день',
+        min: 50,
+        max: 1000,
+        step: 10,
+        defaultValue: 300,
+      ),
+      MiniSimInput(
+        key: 't_cur',
+        label: 'Интервал между поставками',
+        unit: 'дней',
+        min: 1,
+        max: 30,
+        step: 1,
+        defaultValue: 7,
+      ),
+      MiniSimInput(
+        key: 't_saf',
+        label: 'Страховой запас',
+        unit: 'дней',
+        min: 0,
+        max: 15,
+        step: 1,
+        defaultValue: 3,
+      ),
+      MiniSimInput(
+        key: 't_prep',
+        label: 'Подготовительный запас',
+        unit: 'дней',
+        min: 0,
+        max: 5,
+        step: 1,
+        defaultValue: 1,
+      ),
+      MiniSimInput(
+        key: 'price',
+        label: 'Цена за 1 кг',
+        unit: 'Br/кг',
+        min: 0.50,
+        max: 5.00,
+        step: 0.10,
+        defaultValue: 1.20,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'norm_days',
+        label: 'Совокупная норма запаса',
+        unit: 'дней',
+        formulaId: 'F141',
+      ),
+      MiniSimOutput(
+        key: 'norm_weight',
+        label: 'Норматив запаса в натуре',
+        unit: 'кг',
+        formulaId: 'F141',
+      ),
+      MiniSimOutput(
+        key: 'norm_money',
+        label: 'Норматив в денежном выражении',
+        unit: 'Br',
+        formulaId: 'F141',
+      ),
+    ],
+    calculate: (inputs) {
+      final m = inputs['m'] ?? 300.0;
+      final tCur = inputs['t_cur'] ?? 7.0;
+      final tSaf = inputs['t_saf'] ?? 3.0;
+      final tPrep = inputs['t_prep'] ?? 1.0;
+      final price = Money.fromByn(inputs['price'] ?? 1.20);
+
+      if (m <= 0) {
+        return {
+          'norm_days': const FormulaResult.undefined(
+            'Расход = 0: запас не требуется',
+          ),
+          'norm_weight': const FormulaResult.undefined(
+            'Норматив не нужен: материал не расходуется',
+          ),
+          'norm_money': const FormulaResult.value(Money.zero),
+        };
+      }
+
+      final normDays = tCur / 2.0 + tSaf + tPrep;
+      final normWeight = m * normDays;
+      final normMoney = price.multiplyRate(normWeight);
+
+      return {
+        'norm_days': FormulaResult.value(normDays),
+        'norm_weight': FormulaResult.value(normWeight),
+        'norm_money': FormulaResult.value(normMoney),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => (inputs['t_saf'] ?? 3.0) == 0,
+        textBuilder: (inputs, outputs) =>
+            'Страховой запас равен нулю: любая задержка поставки остановит производство пекарни.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => (inputs['t_cur'] ?? 7.0) > 14.0,
+        textBuilder: (inputs, outputs) =>
+            'Большой интервал поставок замораживает лишние деньги в обороте и увеличивает риск порчи сырья.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final money = outputs['norm_money']?.valueOrNull as Money?;
+          return 'Норматив запаса: ${money ?? '0'} Br. Столько денежных средств постоянно связано в запасе этого материала.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['m'] ?? 300) <= 0,
+        message: 'Норматив не нужен: материал не расходуется (m = 0).',
+      ),
+    ],
+  ),
+
+  // 6. L06: Оплата труда (ms_payroll)
+  MiniSimDefinition(
+    id: 'ms_payroll',
+    lessonId: 'L06_labor_payroll',
+    title: 'Фонд оплаты труда и налоговая нагрузка в РБ',
+    subtitle:
+        'Рассчитайте оклад, удержания (подоходный 13%, ФСЗН 1%) и взносы нанимателя (34.6%)',
+    inputs: const [
+      MiniSimInput(
+        key: 'salary',
+        label: 'Оклад одного работника',
+        unit: 'Br/мес',
+        min: 500,
+        max: 5000,
+        step: 50,
+        defaultValue: 1500,
+      ),
+      MiniSimInput(
+        key: 'headcount',
+        label: 'Количество работников',
+        unit: 'чел.',
+        min: 1,
+        max: 20,
+        step: 1,
+        defaultValue: 4,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'fot',
+        label: 'ФОТ начисленный',
+        unit: 'Br',
+        formulaId: 'F110',
+      ),
+      MiniSimOutput(
+        key: 'net_pay',
+        label: 'К выплате на руки (86%)',
+        unit: 'Br',
+        formulaId: 'F114',
+      ),
+      MiniSimOutput(
+        key: 'employer_taxes',
+        label: 'Взносы нанимателя (34.6%)',
+        unit: 'Br',
+        formulaId: 'F115',
+      ),
+      MiniSimOutput(
+        key: 'total_cost',
+        label: 'Полные затраты на персонал',
+        unit: 'Br',
+        formulaId: 'F117',
+      ),
+    ],
+    calculate: (inputs) {
+      final salary = Money.fromByn(inputs['salary'] ?? 1500);
+      final count = (inputs['headcount'] ?? 4).round();
+
+      if (salary <= Money.zero) {
+        return {
+          'fot': const FormulaResult.undefined('Нет начисления зарплаты'),
+          'net_pay': const FormulaResult.undefined('Нет выплат'),
+          'employer_taxes': const FormulaResult.value(Money.zero),
+          'total_cost': const FormulaResult.value(Money.zero),
+        };
+      }
+
+      final fot = salary * count;
+      final incomeTax = fot.percentBp(1300); // 13%
+      final fszn1 = fot.percentBp(100); // 1%
+      final netPay = fot - incomeTax - fszn1;
+
+      final fszn34 = fot.percentBp(3400); // 34%
+      final belgosstrakh = fot.percentBp(60); // 0.6%
+      final employerTaxes = fszn34 + belgosstrakh;
+      final totalCost = fot + employerTaxes;
+
+      return {
+        'fot': FormulaResult.value(fot),
+        'net_pay': FormulaResult.value(netPay),
+        'employer_taxes': FormulaResult.value(employerTaxes),
+        'total_cost': FormulaResult.value(totalCost),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => (inputs['salary'] ?? 1500) < 858,
+        textBuilder: (inputs, outputs) =>
+            'Оклад ниже минимальной заработной платы в РБ (858 Br) при полной занятости — законодательное нарушение.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'На каждый рубль, полученный работником на руки, предприятие тратит 1,565 Br затрат (с учётом ФСЗН 34% и Белгосстраха 0.6%).',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['salary'] ?? 1500) <= 0,
+        message: 'Оклад должен быть строго больше нуля.',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['salary'] ?? 1500) < 858,
+        message:
+            'Оклад ниже минимальной заработной платы при полной ставке (858 Br) — так нельзя.',
+      ),
+    ],
+  ),
+
+  // 7. L07: Прибыль и рентабельность (ms_profit_waterfall)
+  MiniSimDefinition(
+    id: 'ms_profit_waterfall',
+    lessonId: 'L07_profit',
+    title: 'Формирование финансовых результатов и чистой прибыли',
+    subtitle:
+        'Исследуйте цепочку формирования чистой прибыли от выручки до налога на прибыль',
+    inputs: const [
+      MiniSimInput(
+        key: 'revenue',
+        label: 'Выручка без НДС',
+        unit: 'Br',
+        min: 0,
+        max: 80000,
+        step: 500,
+        defaultValue: 36500,
+      ),
+      MiniSimInput(
+        key: 'cogs',
+        label: 'Себестоимость реализованной продукции',
+        unit: 'Br',
+        min: 0,
+        max: 60000,
+        step: 500,
+        defaultValue: 20400,
+      ),
+      MiniSimInput(
+        key: 'mgmt',
+        label: 'Управленческие расходы',
+        unit: 'Br',
+        min: 0,
+        max: 20000,
+        step: 100,
+        defaultValue: 5000,
+      ),
+      MiniSimInput(
+        key: 'sell',
+        label: 'Расходы на реализацию',
+        unit: 'Br',
+        min: 0,
+        max: 20000,
+        step: 100,
+        defaultValue: 7400,
+      ),
+      MiniSimInput(
+        key: 'interest',
+        label: 'Проценты к уплате',
+        unit: 'Br',
+        min: 0,
+        max: 3000,
+        step: 50,
+        defaultValue: 350,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'gross_profit',
+        label: 'Валовая прибыль',
+        unit: 'Br',
+        formulaId: 'F160',
+      ),
+      MiniSimOutput(
+        key: 'operating_profit',
+        label: 'Прибыль от реализации',
+        unit: 'Br',
+        formulaId: 'F160',
+      ),
+      MiniSimOutput(
+        key: 'net_profit',
+        label: 'Чистая прибыль',
+        unit: 'Br',
+        formulaId: 'F162',
+      ),
+      MiniSimOutput(
+        key: 'ros',
+        label: 'Рентабельность продаж (ROS)',
+        unit: '%',
+        formulaId: 'F163',
+      ),
+    ],
+    calculate: (inputs) {
+      final rev = Money.fromByn(inputs['revenue'] ?? 36500);
+      final cogs = Money.fromByn(inputs['cogs'] ?? 20400);
+      final mgmt = Money.fromByn(inputs['mgmt'] ?? 5000);
+      final sell = Money.fromByn(inputs['sell'] ?? 7400);
+      final interest = Money.fromByn(inputs['interest'] ?? 350);
+
+      final gross = rev - cogs;
+      final opProfit = gross - mgmt - sell;
+      final ebt = opProfit - interest;
+      final tax = ebt > Money.zero ? ebt.percentBp(2000) : Money.zero;
+      final netProfit = ebt - tax;
+
+      FormulaResult<double> rosRes;
+      if (rev <= Money.zero) {
+        rosRes = const FormulaResult.undefined(
+          'Рентабельность продаж не определяется: нет выручки',
+        );
+      } else {
+        rosRes = returnOnSales(operatingProfit: opProfit, revenue: rev);
+      }
+
+      return {
+        'gross_profit': FormulaResult.value(gross),
+        'operating_profit': FormulaResult.value(opProfit),
+        'net_profit': FormulaResult.value(netProfit),
+        'ros': rosRes,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final net = outputs['net_profit']?.valueOrNull as Money?;
+          return net != null && net <= Money.zero;
+        },
+        textBuilder: (inputs, outputs) =>
+            'Прибыли до налогообложения нет — налог на прибыль равен 0. Убыток уменьшит налоговую базу следующих периодов.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final ros = outputs['ros']?.valueOrNull as double?;
+          return ros != null && ros < 5.0;
+        },
+        textBuilder: (inputs, outputs) {
+          final ros = outputs['ros']?.valueOrNull as double?;
+          return 'Рентабельность продаж ${ros?.toStringAsFixed(1)}%: небольшое падение выручки приведёт к убытку.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final net = outputs['net_profit']?.valueOrNull as Money?;
+          return 'Чистая прибыль предприятия: ${net ?? '0'} Br. Предприятие эффективно окупает затраты.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['revenue'] ?? 36500) <= 0,
+        message: 'Рентабельность продаж не определяется: нет выручки (В = 0).',
+      ),
+    ],
+  ),
+
+  // 8. L08: Ликвидность и кассовый разрыв (ms_liquidity)
+  MiniSimDefinition(
+    id: 'ms_liquidity',
+    lessonId: 'L08_liquidity',
+    title: 'Кассовый разрыв и оперативная ликвидность',
+    subtitle:
+        'Смоделируйте ежедневный денежный баланс и оцените потребность в овердрафте',
+    inputs: const [
+      MiniSimInput(
+        key: 'start_cash',
+        label: 'Остаток денег на начало месяца',
+        unit: 'Br',
+        min: 0,
+        max: 30000,
+        step: 500,
+        defaultValue: 8000,
+      ),
+      MiniSimInput(
+        key: 'daily_inflow',
+        label: 'Ежедневные поступления от продаж',
+        unit: 'Br/день',
+        min: 500,
+        max: 3000,
+        step: 50,
+        defaultValue: 1200,
+      ),
+      MiniSimInput(
+        key: 'overdraft_limit',
+        label: 'Лимит овердрафта',
+        unit: 'Br',
+        min: 0,
+        max: 20000,
+        step: 1000,
+        defaultValue: 10000,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'min_cash',
+        label: 'Минимальный остаток денег',
+        unit: 'Br',
+        formulaId: 'F201',
+      ),
+      MiniSimOutput(
+        key: 'max_gap',
+        label: 'Максимальный кассовый разрыв',
+        unit: 'Br',
+        formulaId: 'F214',
+      ),
+      MiniSimOutput(
+        key: 'ending_cash',
+        label: 'Остаток на конец месяца (день 30)',
+        unit: 'Br',
+        formulaId: 'F201',
+      ),
+    ],
+    calculate: (inputs) {
+      final startCash = Money.fromByn(inputs['start_cash'] ?? 8000);
+      final dailyInflow = Money.fromByn(inputs['daily_inflow'] ?? 1200);
+
+      // Модель платежей месяца:
+      // День 5: зарплата, налоги, кредит, аренда (~15 311 Br)
+      // День 15: коммуналка (~1 320 Br)
+      // День 20: аванс (~4 560 Br)
+      // День 22: налоги (~4 000 Br)
+      final dailyFlows = <({Money inflow, Money outflow})>[];
+      for (var day = 1; day <= 30; day++) {
+        var outflow = Money.zero;
+        if (day == 5) outflow = Money.fromByn(15311);
+        if (day == 15) outflow = Money.fromByn(1320);
+        if (day == 20) outflow = Money.fromByn(4560);
+        if (day == 22) outflow = Money.fromByn(4000);
+        dailyFlows.add((inflow: dailyInflow, outflow: outflow));
+      }
+
+      final gapForecast = forecastCashGap(
+        startingCash: startCash,
+        dailyCashFlows: dailyFlows,
+      );
+
+      return {
+        'min_cash': FormulaResult.value(gapForecast.lowestBalance),
+        'max_gap': FormulaResult.value(gapForecast.maximumShortfall),
+        'ending_cash': FormulaResult.value(gapForecast.endingBalance),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final maxGap = outputs['max_gap']?.valueOrNull as Money?;
+          final overdraftLimit = Money.fromByn(
+            inputs['overdraft_limit'] ?? 10000,
+          );
+          return maxGap != null && maxGap > overdraftLimit;
+        },
+        textBuilder: (inputs, outputs) {
+          final maxGap = outputs['max_gap']?.valueOrNull as Money?;
+          return 'Кассовый разрыв (${maxGap ?? '0'} Br) превышает лимит овердрафта: платежи будут заблокированы.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final maxGap = outputs['max_gap']?.valueOrNull as Money?;
+          return maxGap != null && maxGap > Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final maxGap = outputs['max_gap']?.valueOrNull as Money?;
+          return 'Разрыв ${maxGap ?? '0'} Br успешно закрывается овердрафтом. Проценты составят небольшую сумму.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final minCash = outputs['min_cash']?.valueOrNull as Money?;
+          return 'Денег хватает на все обязательства. Минимальный остаток месяца: ${minCash ?? '0'} Br.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['daily_inflow'] ?? 1200) < 0,
+        message: 'Поступления не могут быть отрицательными.',
+      ),
+    ],
+  ),
+
+  // 9. L09: Инвестиции (ms_npv)
+  MiniSimDefinition(
+    id: 'ms_npv',
+    lessonId: 'L09_investments',
+    title: 'Инвестиции: окупаемость и NPV',
+    subtitle:
+        'Рассчитайте простой срок окупаемости, дисконтированный доход и индекс доходности',
+    inputs: const [
+      MiniSimInput(
+        key: 'I0',
+        label: 'I₀ — начальные инвестиции',
+        unit: 'Br',
+        min: 1000,
+        max: 100000,
+        step: 500,
+        defaultValue: 12000,
+      ),
+      MiniSimInput(
+        key: 'CF',
+        label: 'CF — ежегодный чистый поток',
+        unit: 'Br/год',
+        min: 0,
+        max: 50000,
+        step: 100,
+        defaultValue: 3600,
+      ),
+      MiniSimInput(
+        key: 'r',
+        label: 'r — ставка дисконтирования',
+        unit: '%',
+        min: 0,
+        max: 30,
+        step: 0.5,
+        defaultValue: 14,
+      ),
+      MiniSimInput(
+        key: 'T',
+        label: 'T — срок проекта',
+        unit: 'лет',
+        min: 1,
+        max: 15,
+        step: 1,
+        defaultValue: 5,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'simple_payback',
+        label: 'Простая окупаемость',
+        unit: 'лет',
+        formulaId: 'F178',
+      ),
+      MiniSimOutput(
+        key: 'npv',
+        label: 'Чистый дисконтированный доход (NPV)',
+        unit: 'Br',
+        formulaId: 'F173',
+      ),
+      MiniSimOutput(
+        key: 'pi',
+        label: 'Индекс доходности (PI)',
+        unit: '',
+        formulaId: 'F177',
+      ),
+      MiniSimOutput(
+        key: 'discounted_payback',
+        label: 'Дисконтированная окупаемость',
+        unit: 'лет',
+        formulaId: 'F179',
+      ),
+    ],
+    calculate: (inputs) {
+      final i0 = Money.fromByn(inputs['I0'] ?? 12000);
+      final cf = Money.fromByn(inputs['CF'] ?? 3600);
+      final rPercent = inputs['r'] ?? 14.0;
+      final t = (inputs['T'] ?? 5).round();
+
+      if (cf <= Money.zero) {
+        return {
+          'simple_payback': const FormulaResult.undefined(
+            'Окупаемость не наступает: CF ≤ 0',
+          ),
+          'npv': FormulaResult.value(-i0),
+          'pi': const FormulaResult.undefined(
+            'Индекс доходности не определяется: доход = 0',
+          ),
+          'discounted_payback': const FormulaResult.undefined(
+            'Окупаемость не наступает: CF ≤ 0',
+          ),
+        };
+      }
+      if (i0 <= Money.zero) {
+        return {
+          'simple_payback': const FormulaResult.value(0.0),
+          'npv': const FormulaResult.undefined('Инвестиции I0 ≤ 0'),
+          'pi': const FormulaResult.undefined(
+            'Индекс доходности не определяется: нет инвестиций',
+          ),
+          'discounted_payback': const FormulaResult.value(0.0),
+        };
+      }
+
+      final rate = rPercent / 100.0;
+      final flows = List<Money>.filled(t, cf);
+
+      final simplePb = simplePaybackPeriod(
+        initialInvestment: i0,
+        annualCashFlow: cf,
+      );
+      final npvRes = netPresentValue(
+        initialInvestment: i0,
+        cashFlows: flows,
+        discountRate: rate,
+      );
+      final piRes = profitabilityIndex(
+        initialInvestment: i0,
+        cashFlows: flows,
+        discountRate: rate,
+      );
+      final discPb = paybackPeriod(
+        initialInvestment: i0,
+        cashFlows: flows,
+        discountRate: rate,
+      );
+
+      return {
+        'simple_payback': simplePb,
+        'npv': npvRes,
+        'pi': piRes,
+        'discounted_payback': discPb,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final npv = outputs['npv']?.valueOrNull as Money?;
+          return npv != null && npv > Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final npv = outputs['npv']?.valueOrNull as Money?;
+          final r = inputs['r'] ?? 14.0;
+          return 'Проект окупает вложения и приносит сверх требуемой ставки $r% ещё ${npv ?? '0'} Br чистой приведённой стоимости.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final npv = outputs['npv']?.valueOrNull as Money?;
+          return npv != null && npv < Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final npv = outputs['npv']?.valueOrNull as Money?;
+          final r = inputs['r'] ?? 14.0;
+          return 'При ставке $r% проект не окупается: дисконтированные поступления меньше вложений на ${npv?.abs() ?? '0'} Br.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Оцените показатели окупаемости и влияние ставки дисконтирования на инвестиционную привлекательность.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['CF'] ?? 3600) <= 0,
+        message:
+            'Окупаемость не наступает: проект не генерирует положительного денежного потока (CF ≤ 0).',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) => (inputs['I0'] ?? 12000) <= 0,
+        message:
+            'Индекс доходности не определяется: нет начальных инвестиций (I₀ ≤ 0).',
+      ),
+    ],
+  ),
+];

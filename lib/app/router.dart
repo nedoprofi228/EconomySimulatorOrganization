@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/book/view/book_page.dart';
 import '../features/book/view/economic_dictionary_page.dart';
+import '../features/book/view/lesson_breakdown_page.dart';
+import '../features/book/view/lesson_simulation_page.dart';
 import '../features/book/view/lesson_theory_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/first_launch_page.dart';
@@ -392,19 +394,13 @@ GoRouter createAppRouter({
                       ),
                       GoRoute(
                         path: 'simulation',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Мини-симуляция',
-                          subtitle: 'Интерактивная модель расчёта формул',
-                          screenId: '09_lesson_simulation',
-                        ),
+                        builder: (context, state) =>
+                            const LessonSimulationPage(),
                       ),
                       GoRoute(
                         path: 'breakdown',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Разбор по шагам',
-                          subtitle: 'Пошаговый расчёт себестоимости',
-                          screenId: 'N23_lesson_breakdown',
-                        ),
+                        builder: (context, state) =>
+                            const LessonBreakdownPage(),
                       ),
                       GoRoute(
                         path: 'summary',

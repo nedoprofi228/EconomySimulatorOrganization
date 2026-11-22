@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: T46
-- Следующая задача: T47 (Мини-симуляции)
+- Последняя готовая задача: T47
+- Следующая задача: T48 (Проверка знаний)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 445 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 457 тестов прошло, 0 упало (All tests passed!)
 
 ## Журнал задач
 
@@ -53,6 +53,7 @@
 | T44 | готово | 2026-11-22 | format ok, analyze 0, test 435/435 pass | — | Финансовые отчёты, зарплата и налоги, история решений (макеты N02, N19, N18, N17, N03, N09): экран ReportsPage с 4 отчётами (ОПиУ по форме РБ, Маржинальный отчёт с графиком безубыточности fl_chart и операционным рычагом DOL, ДДС косвенным методом моста "почему прибыль != деньги", Бухгалтерский баланс с проверкой равенства и коэффициентами ликвидности/автономии), селектор периодов PeriodSelectorCard; PayrollTaxesPage с расчётной ведомостью, взносами нанимателя 34.6% и налогами предприятия; DecisionHistoryPage с хронологией и категориями; AnalyticsPage; 7 новых widget-тестов |
 | T45 | готово | 2026-11-22 | format ok, analyze 0, test 445/445 pass | — | Сценарный анализ (макет 10): ScenarioModifiers в forecast.dart (спрос, цены сырья, розничные цены, постоянные затраты), ScenarioCubit с изолированным параллельным прогоном 4 сценариев (Базовый, Оптимистичный, Пессимистичный, Свой) на 30 дней с сохранением stateHash; экран ScenarioAnalysisPage, график динамики чистой прибыли ScenarioChartCard на fl_chart с 4 кривыми и зоной убытка, таблица ScenarioComparisonTableCard со сравнением выручки без НДС, чистой прибыли, ROS, остатка денег и минимума денег с подсветкой риска; карточка вывода ScenarioInsightCard; модальный боттомшит CustomScenarioSheet со слайдерами параметров; 10 новых unit/widget-тестов |
 | T46 | готово | 2026-11-22 | format ok, analyze 0, test 445/445 pass | — | Книга: каркас (макеты 07, 08, 12, BOOK.md §1–2, §3, §5): sealed LessonBlock (все 9 типов), BookSection (12 канонических разделов, бейджи «Скоро»), GlossaryTerm (39 терминов словаря, алфавитная группировка А..Э и поиск), BookProgressCubit (прогресс чтения, закладки, 5 недавних, баллы, JSON-сериализация); экран BookPage с оглавлением 12 разделов и фильтрами; экран LessonTheoryPage с чипами навигации, прогрессом и блоком «Применить к моему предприятию»; экран EconomicDictionaryPage с алфавитным индексом и поиском; виджеты рендеринга всех 9 типов блоков с формулами на flutter_math_fork; 4 новых unit/widget-теста |
+| T47 | готово | 2026-11-22 | format ok, analyze 0, test 457/457 pass | — | Мини-симуляции (макеты 09, N23, BOOK.md §2, docs/book/L01..L09): каталог kMiniSimsCatalog со всеми 9 интерактивными симуляциями (ms_cost_price, ms_break_even, ms_price_elasticity, ms_depreciation, ms_inventory, ms_payroll, ms_profit_waterfall, ms_liquidity, ms_npv), расчёт строго через функции engine/formulas с FormulaResult; универсальный виджет MiniSimWidget со слайдерами, выходами, графиком fl_chart, экономическими выводами и алертами граничных условий; экраны LessonSimulationPage (09) и LessonBreakdownPage (N23); 12 новых unit/widget-тестов |
 
 ## Открытые вопросы
 
