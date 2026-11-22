@@ -149,8 +149,11 @@ class Rng {
     }
     if (max == 1) return 0;
 
-    // Rejection sampling threshold: (2^32 - (2^32 % max)) % 2^32
-    final threshold = (4294967296 - (4294967296 % max)) % 4294967296;
+    final rem = 4294967296 % max;
+    if (rem == 0) {
+      return _nextUint32() % max;
+    }
+    final threshold = 4294967296 - rem;
 
     while (true) {
       final raw = _nextUint32();

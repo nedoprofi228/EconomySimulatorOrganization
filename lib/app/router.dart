@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/book/view/book_page.dart';
 import '../features/book/view/economic_dictionary_page.dart';
+import '../features/book/view/knowledge_quiz_page.dart';
 import '../features/book/view/lesson_breakdown_page.dart';
 import '../features/book/view/lesson_simulation_page.dart';
 import '../features/book/view/lesson_theory_page.dart';
+import '../features/book/view/quiz_numeric_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/first_launch_page.dart';
 import '../features/home/view/home_page.dart';
@@ -414,20 +416,27 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'quiz',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Проверка знаний',
-                      subtitle: 'Тест с выбором ответа',
-                      screenId: '11_knowledge_quiz',
-                    ),
+                    builder: (context, state) {
+                      final id =
+                          state.uri.queryParameters['id'] ??
+                          state.uri.queryParameters['quizId'] ??
+                          (state.extra as String?);
+                      return KnowledgeQuizPage(quizId: id);
+                    },
                     routes: [
                       GoRoute(
                         path: 'numeric',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Числовая задача',
-                          subtitle:
-                              'Экономическая задача с расчётом показателя',
-                          screenId: 'N24_quiz_numeric',
-                        ),
+                        builder: (context, state) {
+                          final quizId = state.uri.queryParameters['quizId'];
+                          final taskId =
+                              state.uri.queryParameters['id'] ??
+                              state.uri.queryParameters['taskId'] ??
+                              (state.extra as String?);
+                          return QuizNumericPage(
+                            quizId: quizId,
+                            taskId: taskId,
+                          );
+                        },
                       ),
                     ],
                   ),
