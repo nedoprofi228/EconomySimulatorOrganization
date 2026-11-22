@@ -9,7 +9,10 @@ import '../features/new_game/cubit/new_game_cubit.dart';
 import '../features/new_game/view/choose_business_page.dart';
 import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
+import '../features/reports/view/decision_history_page.dart';
 import '../features/reports/view/payment_calendar_page.dart';
+import '../features/reports/view/payroll_taxes_page.dart';
+import '../features/reports/view/reports_page.dart';
 import '../features/saves/view/saves_page.dart';
 import '../features/settings/view/more_page.dart';
 import '../features/settings/view/settings_page.dart';
@@ -459,62 +462,38 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'reports',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Отчёты: Прибыли и убытки',
-                      subtitle: 'Отчёт о прибылях и убытках (ОПиУ)',
-                      screenId: 'N02_reports',
-                    ),
+                    builder: (context, state) =>
+                        const ReportsPage(initialTab: 0),
                     routes: [
                       GoRoute(
                         path: 'pnl',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Отчёты: Прибыли и убытки',
-                          subtitle: 'Отчёт о прибылях и убытках (ОПиУ)',
-                          screenId: 'N02_reports',
-                        ),
+                        builder: (context, state) =>
+                            const ReportsPage(initialTab: 0),
                       ),
                       GoRoute(
                         path: 'margin',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Маржинальный отчёт',
-                          subtitle: 'CVP-анализ и точка безубыточности',
-                          screenId: 'N19_report_margin',
-                        ),
+                        builder: (context, state) =>
+                            const ReportsPage(initialTab: 1),
                       ),
                       GoRoute(
                         path: 'cashflow',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Движение денег',
-                          subtitle: 'Отчёт о движении денежных средств (ДДС)',
-                          screenId: 'N18_report_cashflow',
-                        ),
+                        builder: (context, state) =>
+                            const ReportsPage(initialTab: 2),
                       ),
                       GoRoute(
                         path: 'balance',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Бухгалтерский баланс',
-                          subtitle:
-                              'Активы, пассивы и коэффициенты ликвидности',
-                          screenId: 'N17_report_balance',
-                        ),
+                        builder: (context, state) =>
+                            const ReportsPage(initialTab: 3),
                       ),
                       GoRoute(
                         path: 'payroll-taxes',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Зарплата и налоги',
-                          subtitle: 'ФСЗН, подоходный налог и начисления',
-                          screenId: 'N03_payroll_taxes',
-                        ),
+                        builder: (context, state) => const PayrollTaxesPage(),
                       ),
                     ],
                   ),
                   GoRoute(
                     path: 'history',
-                    builder: (context, state) => const StubScreen(
-                      title: 'История решений',
-                      subtitle: 'Журнал управленческих решений',
-                      screenId: 'N09_decision_history',
-                    ),
+                    builder: (context, state) => const DecisionHistoryPage(),
                     routes: [
                       GoRoute(
                         path: 'detail',
