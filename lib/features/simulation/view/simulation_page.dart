@@ -29,7 +29,17 @@ class _SimulationPageState extends State<SimulationPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SimulationBloc, SimulationState>(
+    return BlocConsumer<SimulationBloc, SimulationState>(
+      listener: (context, state) {
+        if (state.status == SimulationStatus.awaitingDecision &&
+            state.view?.activeEvent != null &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          context.push(
+            AppRoutePaths.economicEvent,
+            extra: state.view!.activeEvent,
+          );
+        }
+      },
       builder: (context, state) {
         final view = state.view;
         final isCrisis = view != null && view.crisisLevel.index >= 2;
@@ -128,6 +138,29 @@ class _SimulationPageState extends State<SimulationPage> {
                             // Карточка управления временем (03, N14)
                             const TimeControlCard(),
                             const SizedBox(height: AppSpacing.md),
+
+                            // Баннер ожидающего решения события (04)
+                            if (state.status ==
+                                    SimulationStatus.awaitingDecision &&
+                                view.activeEvent != null) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                child: StatusBanner(
+                                  type: StatusBannerType.warning,
+                                  title: 'Событие: ${view.activeEvent!.title}',
+                                  message:
+                                      'Требуется управленческое решение для продолжения работы.',
+                                  actionLabel: 'Открыть событие',
+                                  onAction: () => context.push(
+                                    AppRoutePaths.economicEvent,
+                                    extra: view.activeEvent,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
 
                             // Баннер кризиса / просрочки (N14)
                             if (isCrisis) ...[

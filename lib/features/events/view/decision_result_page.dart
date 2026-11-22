@@ -1,0 +1,348 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_text_styles.dart';
+import '../../../core/format/date_format.dart';
+import '../../../core/format/money_format.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/section_card.dart';
+import '../../../core/widgets/status_banner.dart';
+import '../../../engine/money.dart';
+import '../../simulation/bloc/simulation_bloc.dart';
+import '../models/event_forecast.dart';
+import '../widgets/decision_comparison_table.dart';
+
+/// Экран «Результат решения» (макет 05_decision_result).
+///
+/// Отображает трёхколоночное сравнение финансовых показателей (До события / Без решения /
+/// Ваше решение) на горизонте 30 дней, краткосрочные и долгосрочные последствия,
+/// расшифровку формулы расчёта прибыли и кнопки перехода к симуляции или книге.
+class DecisionResultPage extends StatefulWidget {
+  final EventComparisonResult? result;
+
+  const DecisionResultPage({this.result, super.key});
+
+  @override
+  State<DecisionResultPage> createState() => _DecisionResultPageState();
+}
+
+class _DecisionResultPageState extends State<DecisionResultPage> {
+  bool _isFormulaExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final comparison = _resolveComparison(context);
+    final sim = context.watch<SimulationBloc>().simulation;
+
+    if (comparison == null) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Результат решения'),
+        ),
+        body: Center(
+          child: EmptyState(
+            icon: Icons.analytics_outlined,
+            title: 'Нет данных о решении',
+            description: 'Информация о последнем решении ещё не сформирована.',
+            actionLabel: 'Вернуться на панель',
+            onAction: () => context.go(AppRoutePaths.simulator),
+          ),
+        ),
+      );
+    }
+
+    final dateStr = sim != null
+        ? formatSimDate(sim.currentDate)
+        : '15 апреля 2026';
+
+    final event = comparison.event;
+    final choice = event.choices.firstWhere(
+      (c) => c.id == comparison.selectedChoiceId,
+      orElse: () => event.choices.first,
+    );
+
+    final withDec = comparison.withDecision;
+    final deltaVsDefault = comparison.deltaVsDefaultNetProfit;
+    final deltaVsBefore = comparison.deltaVsBeforeNetProfit;
+
+    // Текст баннера влияния на прибыль
+    final impactText = _buildImpactText(deltaVsDefault);
+
+    // Текст краткосрочного эффекта
+    final shortTermText = _buildShortTermText(withDec.netProfit, deltaVsBefore);
+
+    // Текст долгосрочного эффекта
+    final longTermText =
+        choice.explanation ??
+        'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            final nav = Navigator.of(context);
+            if (nav.canPop()) {
+              nav.pop();
+            } else {
+              context.go(AppRoutePaths.simulator);
+            }
+          },
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Результат решения', style: AppTextStyles.titleLarge),
+            Text(
+              dateStr,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: AppSpacing.screenPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Статус-баннер «Решение применено» (макет 05)
+              StatusBanner(
+                type: StatusBannerType.success,
+                title: 'Решение применено',
+                message: choice.description ?? choice.title,
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // 2. Таблица сравнения за 30 дней (макет 05)
+              DecisionComparisonTable(comparison: comparison),
+              const SizedBox(height: AppSpacing.md),
+
+              // 3. Баннер финансового эффекта в сравнении с бездействием
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySurface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  border: Border.all(
+                    color: AppColors.primary.withAlpha(60),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      deltaVsDefault >= Money.zero
+                          ? Icons.trending_up_rounded
+                          : Icons.trending_down_rounded,
+                      color: deltaVsDefault >= Money.zero
+                          ? AppColors.primary
+                          : AppColors.warning,
+                      size: 26,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        impactText,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // 4. Карточка «Краткосрочно»
+              SectionCard(
+                title: 'Краткосрочно',
+                leading: const Icon(
+                  Icons.schedule_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                child: Text(
+                  shortTermText,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // 5. Карточка «Долгосрочно»
+              SectionCard(
+                title: 'Долгосрочно',
+                leading: const Icon(
+                  Icons.people_outline_rounded,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                child: Text(
+                  longTermText,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // 6. Аккордеон «Как посчитано» (макет 05)
+              SectionCard(
+                title: 'Как посчитано',
+                trailing: IconButton(
+                  icon: Icon(
+                    _isFormulaExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    color: AppColors.textSecondary,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _isFormulaExpanded = !_isFormulaExpanded;
+                    });
+                  },
+                ),
+                child: _isFormulaExpanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySurface,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusSm,
+                              ),
+                            ),
+                            child: Text(
+                              '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // 7. Подпись оценки модели (AGENTS.md §5, SCREENS.md §53)
+              Center(
+                child: Text(
+                  'Прогноз модели на 30 дней, не гарантия',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // 8. Кнопка «Открыть тему в книге» (вторичная)
+              OutlinedButton.icon(
+                onPressed: () => context.go(AppRoutePaths.book),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Открыть тему в книге'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+
+              // 9. Кнопка «Продолжить симуляцию ×8» (первичная)
+              FilledButton.icon(
+                onPressed: () {
+                  // Возобновляем симуляцию на скорости ×8
+                  final bloc = context.read<SimulationBloc>();
+                  bloc.add(const SpeedChanged(8));
+                  bloc.add(const PauseToggled());
+
+                  // Возвращаемся на панель предприятия
+                  try {
+                    final nav = Navigator.of(context);
+                    if (nav.canPop()) {
+                      nav.pop();
+                    } else {
+                      context.go(AppRoutePaths.simulator);
+                    }
+                  } catch (_) {
+                    // Безопасное завершение при отсутствии роутера в тестовом окружении
+                  }
+                },
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Продолжить симуляцию ×8'),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  EventComparisonResult? _resolveComparison(BuildContext context) {
+    if (widget.result != null) return widget.result;
+
+    final sim = context.read<SimulationBloc>().simulation;
+    if (sim == null) return null;
+
+    final activeEvent = context.read<SimulationBloc>().state.view?.activeEvent;
+    if (activeEvent != null && activeEvent.choices.isNotEmpty) {
+      return EventForecastHelper.computeComparison(
+        simulation: sim,
+        event: activeEvent,
+        selectedChoiceId:
+            activeEvent.defaultChoiceId ?? activeEvent.choices.first.id,
+      );
+    }
+
+    return null;
+  }
+
+  String _buildImpactText(Money deltaVsDefault) {
+    if (deltaVsDefault > Money.zero) {
+      return 'Решение сократило потерю / увеличило чистую прибыль на ${formatMoney(deltaVsDefault)} по сравнению с бездействием.';
+    } else if (deltaVsDefault < Money.zero) {
+      return 'Решение снизило чистую прибыль на ${formatMoney(-deltaVsDefault)} по сравнению с вариантом по умолчанию.';
+    } else {
+      return 'Финансовый результат совпадает с вариантом по умолчанию.';
+    }
+  }
+
+  String _buildShortTermText(Money profit, Money deltaVsBefore) {
+    final base = 'Чистая прибыль составит около ${formatMoney(profit)}.';
+    if (deltaVsBefore > Money.zero) {
+      return '$base Это на ${formatMoney(deltaVsBefore)} больше уровня до события.';
+    } else if (deltaVsBefore < Money.zero) {
+      return '$base Это на ${formatMoney(-deltaVsBefore)} меньше уровня до события.';
+    } else {
+      return '$base Показатель сохранится на уровне до события.';
+    }
+  }
+}

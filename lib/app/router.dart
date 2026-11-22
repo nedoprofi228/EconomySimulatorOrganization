@@ -15,6 +15,10 @@ import '../features/settings/view/more_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../features/simulation/view/notifications_page.dart';
 import '../features/simulation/view/simulation_page.dart';
+import '../engine/model/game_event.dart';
+import '../features/events/models/event_forecast.dart';
+import '../features/events/view/decision_result_page.dart';
+import '../features/events/view/economic_event_page.dart';
 import 'scaffold.dart';
 import 'stub_screen.dart';
 
@@ -199,11 +203,8 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: const StubScreen(
-            title: 'Экономическое событие',
-            subtitle: 'Внеплановое событие, требующее управленческого решения',
-            screenId: '04_economic_event',
-            isOverlay: true,
+          child: EconomicEventPage(
+            event: state.extra is GameEvent ? state.extra as GameEvent : null,
           ),
         ),
       ),
@@ -309,10 +310,10 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'decision-result',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Результат решения',
-                      subtitle: 'Оценка влияния принятого решения',
-                      screenId: '05_decision_result',
+                    builder: (context, state) => DecisionResultPage(
+                      result: state.extra is EventComparisonResult
+                          ? state.extra as EventComparisonResult
+                          : null,
                     ),
                   ),
                   GoRoute(

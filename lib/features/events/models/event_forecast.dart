@@ -1,0 +1,228 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../engine/accounting/statements.dart';
+import '../../../engine/events/catalog/events_catalog.dart';
+import '../../../engine/model/game_event.dart';
+import '../../../engine/model/obligation.dart';
+import '../../../engine/money.dart';
+import '../../../engine/simulation.dart';
+
+/// 30-дневный прогноз финансово-хозяйственных показателей для конкретного варианта выбора.
+@immutable
+class EventChoiceForecast {
+  /// Идентификатор варианта выбора (A, B, C, D).
+  final String choiceId;
+
+  /// Выручка без НДС за 30 дней (сч. 90.Выручка − сч. 90.НДС).
+  final Money revenueNet;
+
+  /// Затраты на сырьё (себестоимость списанного в производство и реализованного сырья сч. 90.Себестоимость).
+  final Money rawMaterialsCost;
+
+  /// Прочие хозяйственные расходы (управленческие сч. 26, коммерческие сч. 44, проценты сч. 91).
+  final Money otherExpenses;
+
+  /// Налог на прибыль за 30 дней (сч. 68.Прибыль).
+  final Money incomeTax;
+
+  /// Чистая прибыль за 30 дней (сч. 99).
+  final Money netProfit;
+
+  /// Прогнозный остаток денежных средств на конец 30 дней (сч. 50 + сч. 51).
+  final Money endCash;
+
+  /// Наступило ли банкротство в течение 30-дневного прогнозного периода.
+  final bool bankruptcyOccurred;
+
+  const EventChoiceForecast({
+    required this.choiceId,
+    required this.revenueNet,
+    required this.rawMaterialsCost,
+    required this.otherExpenses,
+    required this.incomeTax,
+    required this.netProfit,
+    required this.endCash,
+    required this.bankruptcyOccurred,
+  });
+}
+
+/// Сравнительный результат анализа решения: До события vs Без решения vs Ваше решение.
+@immutable
+class EventComparisonResult {
+  /// Само игровое событие.
+  final GameEvent event;
+
+  /// Идентификатор выбранного пользователем варианта.
+  final String selectedChoiceId;
+
+  /// Прогноз по базовому сценарию «До события» (без сработавшего события).
+  final EventChoiceForecast beforeEvent;
+
+  /// Прогноз по сценарию «Без решения» (вариант по умолчанию defaultChoiceId).
+  final EventChoiceForecast withoutDecision;
+
+  /// Прогноз по сценарию «Ваше решение» (выбранный вариант).
+  final EventChoiceForecast withDecision;
+
+  const EventComparisonResult({
+    required this.event,
+    required this.selectedChoiceId,
+    required this.beforeEvent,
+    required this.withoutDecision,
+    required this.withDecision,
+  });
+
+  /// Разница чистой прибыли по сравнению со сценарием «До события».
+  Money get deltaVsBeforeNetProfit =>
+      withDecision.netProfit - beforeEvent.netProfit;
+
+  /// Разница чистой прибыли по сравнению со сценарием «Без решения» (бездействие).
+  Money get deltaVsDefaultNetProfit =>
+      withDecision.netProfit - withoutDecision.netProfit;
+
+  /// Разница денег на счёте по сравнению с бездействием.
+  Money get deltaVsDefaultCash =>
+      withDecision.endCash - withoutDecision.endCash;
+
+  /// Улучшает ли решение результат по сравнению с бездействием.
+  bool get isPositiveImpact => deltaVsDefaultNetProfit >= Money.zero;
+}
+
+/// Помощник для расчёта 30-дневных прогнозов вариантов игровых событий (mockups 04, 05).
+abstract final class EventForecastHelper {
+  /// Рассчитывает изолированный 30-дневный прогноз для одного варианта решения [choiceId].
+  ///
+  /// Исходный объект [simulation] остаётся полностью неизменным.
+  static EventChoiceForecast forecastChoice({
+    required Simulation simulation,
+    required String eventId,
+    required String choiceId,
+    int days = 30,
+  }) {
+    final cloned = Simulation.fromJson(
+      simulation.toJson(),
+      eventDefinitions: EventsCatalog.all,
+    );
+
+    // Применяем вариант выбора в изолированной симуляции
+    cloned.eventsSystem.selectChoice(
+      enterprise: cloned.enterprise,
+      eventId: eventId,
+      choiceId: choiceId,
+      seed: cloned.seed,
+      dayIndex: cloned.enterprise.dayIndex,
+    );
+
+    return _runIsolatedTrajectory(cloned, choiceId, days);
+  }
+
+  /// Рассчитывает базовый 30-дневный прогноз «До события» (без эффектов события).
+  static EventChoiceForecast forecastBeforeEvent({
+    required Simulation simulation,
+    int days = 30,
+  }) {
+    final cloned = Simulation.fromJson(
+      simulation.toJson(),
+      eventDefinitions: const [],
+    );
+    cloned.eventsSystem.pendingEvent = null;
+
+    return _runIsolatedTrajectory(cloned, 'before', days);
+  }
+
+  /// Формирует полный сравнительный анализ для экрана 05_decision_result.
+  static EventComparisonResult computeComparison({
+    required Simulation simulation,
+    required GameEvent event,
+    required String selectedChoiceId,
+    int days = 30,
+  }) {
+    final before = forecastBeforeEvent(simulation: simulation, days: days);
+
+    final defaultId =
+        event.defaultChoiceId ??
+        (event.choices.isNotEmpty ? event.choices.first.id : 'A');
+
+    final withoutDec = forecastChoice(
+      simulation: simulation,
+      eventId: event.id,
+      choiceId: defaultId,
+      days: days,
+    );
+
+    final withDec = (selectedChoiceId == defaultId)
+        ? withoutDec
+        : forecastChoice(
+            simulation: simulation,
+            eventId: event.id,
+            choiceId: selectedChoiceId,
+            days: days,
+          );
+
+    return EventComparisonResult(
+      event: event,
+      selectedChoiceId: selectedChoiceId,
+      beforeEvent: before,
+      withoutDecision: withoutDec,
+      withDecision: withDec,
+    );
+  }
+
+  /// Рассчитывает прогнозы для всех вариантов выбора события для экрана 04_economic_event.
+  static Map<String, EventChoiceForecast> forecastAllChoices({
+    required Simulation simulation,
+    required GameEvent event,
+    int days = 30,
+  }) {
+    final result = <String, EventChoiceForecast>{};
+    for (final choice in event.choices) {
+      result[choice.id] = forecastChoice(
+        simulation: simulation,
+        eventId: event.id,
+        choiceId: choice.id,
+        days: days,
+      );
+    }
+    return result;
+  }
+
+  static EventChoiceForecast _runIsolatedTrajectory(
+    Simulation cloned,
+    String choiceId,
+    int days,
+  ) {
+    final startDate = cloned.currentDate;
+    var bankruptcyOccurred = false;
+
+    for (var i = 0; i < days; i++) {
+      cloned.step();
+      if (cloned.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
+        bankruptcyOccurred = true;
+      }
+    }
+
+    final isReport = generateIncomeStatement(
+      cloned.enterprise.ledger,
+      from: startDate,
+      to: cloned.currentDate,
+    );
+
+    final rawCost = isReport.costOfGoodsSold;
+    final otherExp =
+        isReport.administrativeExpenses +
+        isReport.sellingExpenses +
+        isReport.interestExpense +
+        isReport.otherExpenses;
+
+    return EventChoiceForecast(
+      choiceId: choiceId,
+      revenueNet: isReport.revenueNet,
+      rawMaterialsCost: rawCost,
+      otherExpenses: otherExp,
+      incomeTax: isReport.incomeTax,
+      netProfit: isReport.netProfit,
+      endCash: cloned.enterprise.totalCash,
+      bankruptcyOccurred: bankruptcyOccurred,
+    );
+  }
+}
