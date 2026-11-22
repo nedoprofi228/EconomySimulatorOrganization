@@ -38,6 +38,9 @@ class _SimulationPageState extends State<SimulationPage> {
             AppRoutePaths.economicEvent,
             extra: state.view!.activeEvent,
           );
+        } else if (state.status == SimulationStatus.collapsed &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          context.push(AppRoutePaths.financialCollapse);
         }
       },
       builder: (context, state) {

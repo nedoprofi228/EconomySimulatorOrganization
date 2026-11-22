@@ -9,6 +9,7 @@ import '../../../engine/model/obligation.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/settings/sim_settings.dart';
 import '../../../engine/simulation.dart';
+import '../../crisis/models/anticrisis_measure.dart';
 import 'simulation_event.dart';
 import 'simulation_state.dart';
 
@@ -59,6 +60,8 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     on<RunToMonthEndRequested>(_onRunToMonthEndRequested);
     on<DecisionSubmitted>(_onDecisionSubmitted);
     on<EventChoiceSelected>(_onEventChoiceSelected);
+    on<ReplayFromMonthRequested>(_onReplayFromMonthRequested);
+    on<ApplyAnticrisisMeasures>(_onApplyAnticrisisMeasures);
     on<Ticked>(_onTicked);
 
     _startTicker();
@@ -281,6 +284,44 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       dayIndex: _simulation!.enterprise.dayIndex,
     );
 
+    emit(
+      state.copyWith(
+        status: SimulationStatus.paused,
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onReplayFromMonthRequested(
+    ReplayFromMonthRequested event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    _simulation!.restoreFromMonthlySnapshot(event.snapshotIndex);
+    _accumulatedVirtualDays = 0.0;
+    _dayProgress = 0.0;
+    emit(
+      state.copyWith(
+        status: SimulationStatus.paused,
+        speed: 1,
+        lastSpeed: 1,
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onApplyAnticrisisMeasures(
+    ApplyAnticrisisMeasures event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    AnticrisisMeasure.applyMeasures(
+      _simulation!.enterprise,
+      event.measureIds,
+      null,
+    );
     emit(
       state.copyWith(
         status: SimulationStatus.paused,

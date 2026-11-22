@@ -125,3 +125,23 @@ class Ticked extends SimulationEvent {
   @override
   List<Object?> get props => [elapsed];
 }
+
+/// Повтор симуляции с выбранного снимка месяца (макет N22_replay_from_month).
+class ReplayFromMonthRequested extends SimulationEvent {
+  final int snapshotIndex;
+
+  const ReplayFromMonthRequested(this.snapshotIndex);
+
+  @override
+  List<Object?> get props => [snapshotIndex];
+}
+
+/// Применение выбранных антикризисных мер (макет N16_anticrisis_measures).
+class ApplyAnticrisisMeasures extends SimulationEvent {
+  final List<String> measureIds;
+
+  const ApplyAnticrisisMeasures(this.measureIds);
+
+  @override
+  List<Object?> get props => [measureIds];
+}

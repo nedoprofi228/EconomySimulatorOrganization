@@ -16,6 +16,9 @@ import '../features/settings/view/settings_page.dart';
 import '../features/simulation/view/notifications_page.dart';
 import '../features/simulation/view/simulation_page.dart';
 import '../engine/model/game_event.dart';
+import '../features/crisis/view/anticrisis_measures_page.dart';
+import '../features/crisis/view/financial_collapse_page.dart';
+import '../features/crisis/view/replay_from_month_page.dart';
 import '../features/events/models/event_forecast.dart';
 import '../features/events/view/decision_result_page.dart';
 import '../features/events/view/economic_event_page.dart';
@@ -214,12 +217,7 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: const StubScreen(
-            title: 'Антикризисные меры',
-            subtitle: 'Выбор пакета экстренных мер для спасения предприятия',
-            screenId: 'N16_anticrisis_measures',
-            isOverlay: true,
-          ),
+          child: const AnticrisisMeasuresPage(),
         ),
       ),
       GoRoute(
@@ -228,12 +226,7 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: const StubScreen(
-            title: 'Критическая неплатёжеспособность',
-            subtitle: 'Финансовый крах и анализ причин несостоятельности',
-            screenId: 'N10_financial_collapse',
-            isOverlay: true,
-          ),
+          child: const FinancialCollapsePage(),
         ),
       ),
       GoRoute(
@@ -242,12 +235,7 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => MaterialPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: const StubScreen(
-            title: 'Повторить с месяца',
-            subtitle: 'Возврат к контрольной точке симуляции',
-            screenId: 'N22_replay_from_month',
-            isOverlay: true,
-          ),
+          child: const ReplayFromMonthPage(),
         ),
       ),
 

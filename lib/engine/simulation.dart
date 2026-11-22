@@ -28,7 +28,7 @@ import 'systems/spoilage_system.dart';
 /// Управляет дневным шагом [step], вызовом 13 подсистем в строгом порядке,
 /// проверкой бухгалтерских и экономических инвариантов, сериализацией и детерминизмом.
 class Simulation {
-  final Enterprise enterprise;
+  Enterprise enterprise;
   final int seed;
 
   // 13 подсистем дневного шага симуляции (ARCHITECTURE.md §5)
@@ -222,6 +222,22 @@ class Simulation {
     for (var i = 0; i < days; i++) {
       step();
     }
+  }
+
+  /// Восстанавливает состояние симуляции из ежемесячного снимка [snapshotIndex] (макет N22_replay_from_month).
+  void restoreFromMonthlySnapshot(int snapshotIndex) {
+    if (snapshotIndex < 0 || snapshotIndex >= monthlySnapshots.length) {
+      throw RangeError.index(snapshotIndex, monthlySnapshots, 'snapshotIndex');
+    }
+    final snapshotJson = monthlySnapshots[snapshotIndex];
+    enterprise = Enterprise.fromJson(snapshotJson);
+    monthlySnapshots.removeRange(snapshotIndex + 1, monthlySnapshots.length);
+    decisions.removeWhere((d) => d.date.compareTo(enterprise.currentDate) >= 0);
+    pendingDecisions.clear();
+    pendingEvent = null;
+    eventsSystem.scheduledEffects.removeWhere(
+      (item) => item.targetDayIndex >= enterprise.dayIndex,
+    );
   }
 
   /// Детерминированный 64-битный хеш состояния симуляции (FNV-1a).
