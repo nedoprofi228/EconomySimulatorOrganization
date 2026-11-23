@@ -19,7 +19,7 @@ const Lesson kLesson21 = Lesson(
   relatedLessonIds: ['L04_fixed_assets', '2.3', '9.2'],
   relatedEventIds: ['EVT_04_OVEN_BREAKDOWN'],
   applyAction: 'Открыть оборудование в разделе Производство',
-  applyRoute: '/production',
+  applyRoute: '/simulator/management/equipment',
   blocks: [
     TextBlock(
       markdown:

@@ -157,7 +157,13 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
               FilledButton.icon(
                 icon: const Icon(Icons.storefront_rounded),
                 label: const Text('Открыть в управлении'),
-                onPressed: () => context.push(lesson!.applyRoute!),
+                onPressed: () {
+                  final route = lesson!.applyRoute!;
+                  final target = route.startsWith('/book/lesson/simulation')
+                      ? '/simulator/management'
+                      : route;
+                  context.push(target);
+                },
               ),
             ],
             const SizedBox(height: AppSpacing.md),

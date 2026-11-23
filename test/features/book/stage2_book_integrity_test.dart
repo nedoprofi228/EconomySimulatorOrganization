@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:economic_lab/app/router.dart';
 import 'package:economic_lab/content/book/book_sections.dart';
 import 'package:economic_lab/content/book/glossary_data.dart';
 import 'package:economic_lab/content/book/lessons/lessons_catalog.dart';
@@ -263,6 +264,57 @@ void main() {
             }
             expect(instance.solutionSteps, isNotEmpty);
           }
+        }
+      },
+    );
+
+    test(
+      '6) У каждого из 31 урока kAllLessons applyRoute валиден и содержится в AppRoutePaths.allScreenPaths',
+      () {
+        expect(kAllLessons.length, 31);
+        final validPaths = AppRoutePaths.allScreenPaths.toSet();
+
+        for (final lesson in kAllLessons) {
+          if (lesson.applyRoute != null) {
+            final uri = Uri.parse(lesson.applyRoute!);
+            expect(
+              validPaths.contains(uri.path),
+              isTrue,
+              reason:
+                  'Урок ${lesson.id} имеет битый applyRoute "${lesson.applyRoute}" (путь "${uri.path}" не найден в AppRoutePaths.allScreenPaths)',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      '7) Каждая из 17 мини-симуляций в kMiniSimsCatalog подключена через MiniSimBlock в своём уроке',
+      () {
+        expect(
+          kMiniSimsCatalog.length,
+          17,
+          reason: 'В каталоге должно быть ровно 17 мини-симуляций',
+        );
+
+        for (final sim in kMiniSimsCatalog) {
+          final lesson = getLessonById(sim.lessonId);
+          expect(
+            lesson,
+            isNotNull,
+            reason:
+                'Мини-симуляция ${sim.id} ссылается на несуществующий урок "${sim.lessonId}"',
+          );
+
+          final hasMatchingBlock = lesson!.blocks.whereType<MiniSimBlock>().any(
+            (b) => b.miniSimId == sim.id,
+          );
+          expect(
+            hasMatchingBlock,
+            isTrue,
+            reason:
+                'Урок ${lesson.id} ("${lesson.title}") не содержит MiniSimBlock с miniSimId == "${sim.id}"',
+          );
         }
       },
     );

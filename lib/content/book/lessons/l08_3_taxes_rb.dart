@@ -16,7 +16,7 @@ const Lesson kLesson83 = Lesson(
   relatedLessonIds: ['L07_profit', '7.1', 'L06_labor_payroll', '9.2'],
   relatedEventIds: ['EVT_11_TAX_AUDIT'],
   applyAction: 'Открыть налоги и обязательства в финансах',
-  applyRoute: '/finance',
+  applyRoute: '/analytics/reports/payroll-taxes',
   blocks: [
     TextBlock(
       markdown:

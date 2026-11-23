@@ -15,7 +15,7 @@ const Lesson kLesson12 = Lesson(
   relatedLessonIds: ['1.1', '8.3', '9.2'],
   relatedEventIds: [],
   applyAction: 'Посмотреть уставный капитал в балансе',
-  applyRoute: '/finance',
+  applyRoute: '/analytics/reports/balance',
   blocks: [
     TextBlock(
       markdown:

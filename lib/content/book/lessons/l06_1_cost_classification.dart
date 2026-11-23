@@ -20,7 +20,7 @@ const Lesson kLesson61 = Lesson(
   relatedLessonIds: ['L01_cost_price', '6.3', 'L02_break_even'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE', 'EVT_08_RENT_INCREASE'],
   applyAction: 'Открыть маржинальный отчёт (CVP) в финансах',
-  applyRoute: '/finance',
+  applyRoute: '/analytics/reports/margin',
   blocks: [
     TextBlock(
       markdown:

@@ -19,7 +19,7 @@ const Lesson kLesson121 = Lesson(
   relatedLessonIds: ['12.2', '12.3', 'L07_profit'],
   relatedEventIds: [],
   applyAction: 'Открыть графики динамики в анализе',
-  applyRoute: '/analysis',
+  applyRoute: '/analytics',
   blocks: [
     TextBlock(
       markdown:

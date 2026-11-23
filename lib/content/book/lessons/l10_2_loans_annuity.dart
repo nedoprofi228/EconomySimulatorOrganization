@@ -16,7 +16,7 @@ const Lesson kLesson102 = Lesson(
   relatedLessonIds: ['L09_investments', '9.2', 'L08_liquidity'],
   relatedEventIds: ['EVT_09_BANK_OFFER', 'EVT_12_REFINANCING_RATE'],
   applyAction: 'Посчитать график кредита в мини-симуляции',
-  applyRoute: '/book/lesson/simulation?id=ms_loan_annuity',
+  applyRoute: '/simulator/management/finance',
   blocks: [
     TextBlock(
       markdown:
@@ -116,6 +116,10 @@ const Lesson kLesson102 = Lesson(
           'Переплата по долгосрочному кредиту составляет 6 911,88 Br за 3 года (около 192 Br/мес). Краткосрочный овердрафт на 5 дней обошёлся всего в 8,77 Br и позволил избежать блокировки счёта при уплате налогов.',
       calculationBox:
           r'A = 1\,025{,}33\text{ Br},\quad \text{Переплата} = 6\,911{,}88\text{ Br},\quad I_{\text{оверд}} = 8{,}77\text{ Br}',
+    ),
+    MiniSimBlock(
+      miniSimId: 'ms_loan_annuity',
+      title: 'Мини-симуляция: Калькулятор кредита и аннуитета',
     ),
     MistakesBlock(
       items: [

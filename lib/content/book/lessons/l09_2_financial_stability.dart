@@ -16,7 +16,7 @@ const Lesson kLesson92 = Lesson(
   relatedLessonIds: ['L08_liquidity', 'L07_profit', '8.3', '10.2'],
   relatedEventIds: ['EVT_09_BANK_OFFER', 'EVT_11_TAX_AUDIT'],
   applyAction: 'Открыть баланс, ДДС и журнал проводок',
-  applyRoute: '/finance',
+  applyRoute: '/analytics/reports/balance',
   blocks: [
     TextBlock(
       markdown:

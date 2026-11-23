@@ -20,7 +20,7 @@ const Lesson kLesson63 = Lesson(
   relatedLessonIds: ['6.1', 'L01_cost_price', '5.3'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE', 'EVT_08_RENT_INCREASE'],
   applyAction: 'Оценить факторы снижения себестоимости в мини-симуляции',
-  applyRoute: '/book/lesson/simulation?id=ms_cost_factors',
+  applyRoute: '/analytics/reports/margin',
   blocks: [
     TextBlock(
       markdown:
@@ -130,6 +130,10 @@ const Lesson kLesson63 = Lesson(
           'За счёт опережающего роста выработки над зарплатой (+15% против +10%) себестоимость снижается на 2,03%. Но если выработка не вырастет (I_пт = 1,0), индексация зарплаты увеличит себестоимость на 4,67%!',
       calculationBox:
           r'З_{1р} = 0{,}899\text{ Br},\quad \Delta C_{м} = +0{,}69\%,\quad \Delta C_{зп} = +2{,}03\%',
+    ),
+    MiniSimBlock(
+      miniSimId: 'ms_cost_factors',
+      title: 'Мини-симуляция: Факторы снижения себестоимости',
     ),
     MistakesBlock(
       items: [

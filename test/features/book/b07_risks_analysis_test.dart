@@ -61,7 +61,7 @@ void main() {
       expect(deltaPct, isNotNull);
 
       // Базовые цифры по модели (§11.8)
-      expect(rev!.toByn(), closeTo(36538.0, 0.01));
+      expect(rev!.toByn(), closeTo(36535.0, 0.01));
       expect(margin!.toByn(), closeTo(25598.0, 0.01));
       expect(profit!.toByn(), closeTo(3687.0, 0.01));
       expect(deltaPct!, closeTo(0.0, 0.1));

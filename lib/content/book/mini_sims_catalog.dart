@@ -2482,8 +2482,8 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       final rawCostDelta = inputs['raw_cost_delta_pct'] ?? 0.0;
       final payrollDelta = inputs['payroll_delta_pct'] ?? 0.0;
 
-      const baseRevenue = 36538.0;
-      const baseVariable = 10940.0;
+      const baseRevenue = 36535.0;
+      const baseVariable = 10937.0;
       const baseFixed = 21911.0;
       const baseOperatingProfit = 3687.0;
 

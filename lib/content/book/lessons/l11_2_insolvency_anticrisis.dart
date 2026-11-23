@@ -20,7 +20,7 @@ const Lesson kLesson112 = Lesson(
   relatedLessonIds: ['11.1', 'L08_liquidity', '9.2', '10.2'],
   relatedEventIds: ['EVT_08_RENT_INCREASE', 'EVT_02_COMPETITOR'],
   applyAction: 'Открыть антикризисный план симулятора',
-  applyRoute: '/finance',
+  applyRoute: '/crisis/measures',
   blocks: [
     TextBlock(
       markdown:

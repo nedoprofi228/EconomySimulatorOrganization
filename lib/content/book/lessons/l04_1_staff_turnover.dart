@@ -19,7 +19,7 @@ const Lesson kLesson41 = Lesson(
   relatedLessonIds: ['L06_labor_payroll', '5.2', '11.1'],
   relatedEventIds: ['EVT_06_BAKER_ILLNESS'],
   applyAction: 'Открыть штат и ФОТ в управлении',
-  applyRoute: '/production',
+  applyRoute: '/simulator/management/staff',
   blocks: [
     TextBlock(
       markdown:

@@ -19,7 +19,7 @@ const Lesson kLesson11 = Lesson(
   relatedLessonIds: ['1.2', '1.3', '11.1'],
   relatedEventIds: ['EVT_02_COMPETITOR', 'EVT_12_REFINANCING_RATE'],
   applyAction: 'Посмотреть профиль предприятия на главном экране',
-  applyRoute: '/',
+  applyRoute: '/home',
   blocks: [
     TextBlock(
       markdown:

@@ -20,7 +20,7 @@ const Lesson kLesson31 = Lesson(
   relatedLessonIds: ['L05_working_capital', '3.3', 'L08_liquidity'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE'],
   applyAction: 'Посмотреть остатки сырья и денег в финансах',
-  applyRoute: '/finance',
+  applyRoute: '/analytics/reports/balance',
   blocks: [
     TextBlock(
       markdown:

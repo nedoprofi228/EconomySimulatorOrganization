@@ -24,7 +24,7 @@ const Lesson kLesson111 = Lesson(
     'EVT_06_BAKER_ILLNESS',
   ],
   applyAction: 'Открыть журнал событий симулятора',
-  applyRoute: '/events',
+  applyRoute: '/analytics/history',
   blocks: [
     TextBlock(
       markdown:

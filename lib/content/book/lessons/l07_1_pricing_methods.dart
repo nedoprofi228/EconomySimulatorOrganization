@@ -16,7 +16,7 @@ const Lesson kLesson71 = Lesson(
   relatedLessonIds: ['L03_price_elasticity', 'L01_cost_price', '8.3'],
   relatedEventIds: ['EVT_02_COMPETITOR', 'EVT_01_RAW_MATERIAL_PRICE'],
   applyAction: 'Посчитать наценку, маржу и НДС в мини-симуляции',
-  applyRoute: '/book/lesson/simulation?id=ms_pricing_markup',
+  applyRoute: '/simulator/management/prices',
   blocks: [
     TextBlock(
       markdown:
@@ -124,6 +124,10 @@ const Lesson kLesson71 = Lesson(
           'При цене 2,10 Br пекарня отдаёт государству 0,19 Br НДС, оставляет себе 1,91 Br, из которых 0,59 Br уходит на сырьё, а 1,32 Br (маржа 69,1%, наценка 223%) идёт на покрытие окладов, аренды и прибыль.',
       calculationBox:
           r'P_{без\,НДС} = 1{,}91\text{ Br},\quad \text{Наценка} = 223{,}2\%,\quad \text{Маржа} = 69{,}1\%',
+    ),
+    MiniSimBlock(
+      miniSimId: 'ms_pricing_markup',
+      title: 'Мини-симуляция: Калькулятор наценки, маржи и НДС',
     ),
     MistakesBlock(
       items: [

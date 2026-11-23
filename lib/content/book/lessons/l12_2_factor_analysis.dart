@@ -16,7 +16,7 @@ const Lesson kLesson122 = Lesson(
   relatedLessonIds: ['12.1', '12.3', '6.3', 'L07_profit'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE', 'EVT_02_COMPETITOR'],
   applyAction: 'Открыть факторный разбор в анализе',
-  applyRoute: '/analysis',
+  applyRoute: '/analytics',
   blocks: [
     TextBlock(
       markdown:

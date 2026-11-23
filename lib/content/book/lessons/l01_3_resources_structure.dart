@@ -20,7 +20,7 @@ const Lesson kLesson13 = Lesson(
   relatedLessonIds: ['2.1', '3.1', '4.1', '5.2'],
   relatedEventIds: [],
   applyAction: 'Перейти в раздел Производство',
-  applyRoute: '/production',
+  applyRoute: '/simulator/management',
   blocks: [
     TextBlock(
       markdown:
