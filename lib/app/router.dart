@@ -5,6 +5,7 @@ import '../features/book/view/economic_dictionary_page.dart';
 import '../features/book/view/knowledge_quiz_page.dart';
 import '../features/book/view/lesson_breakdown_page.dart';
 import '../features/book/view/lesson_simulation_page.dart';
+import '../features/book/view/lesson_summary_page.dart';
 import '../features/book/view/lesson_theory_page.dart';
 import '../features/book/view/quiz_numeric_page.dart';
 import '../features/book/models/book_models.dart';
@@ -17,12 +18,14 @@ import '../features/new_game/cubit/new_game_cubit.dart';
 import '../features/new_game/view/choose_business_page.dart';
 import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
+import '../features/reports/view/decision_detail_page.dart';
 import '../features/reports/view/decision_history_page.dart';
 import '../features/reports/view/payment_calendar_page.dart';
 import '../features/reports/view/payroll_taxes_page.dart';
 import '../features/reports/view/reports_page.dart';
 import '../features/scenarios/view/scenario_analysis_page.dart';
 import '../features/saves/view/saves_page.dart';
+import '../features/settings/view/about_page.dart';
 import '../features/settings/view/more_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../features/simulation/view/notifications_page.dart';
@@ -298,11 +301,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'crisis-dashboard',
-                    builder: (context, state) => const StubScreen(
-                      title: 'Панель в кризисе',
-                      subtitle: 'Панель предприятия в состоянии кризиса',
-                      screenId: 'N14_business_dashboard_crisis',
-                    ),
+                    builder: (context, state) => const SimulationPage(),
                   ),
                   GoRoute(
                     path: 'payments',
@@ -440,11 +439,13 @@ GoRouter createAppRouter({
                       ),
                       GoRoute(
                         path: 'summary',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Вывод по уроку',
-                          subtitle: 'Ключевые выводы и закрепление материала',
-                          screenId: 'lesson_summary',
-                        ),
+                        builder: (context, state) {
+                          final id =
+                              state.uri.queryParameters['id'] ??
+                              state.uri.queryParameters['lessonId'] ??
+                              (state.extra as String?);
+                          return LessonSummaryPage(lessonId: id);
+                        },
                       ),
                     ],
                   ),
@@ -527,11 +528,12 @@ GoRouter createAppRouter({
                     routes: [
                       GoRoute(
                         path: 'detail',
-                        builder: (context, state) => const StubScreen(
-                          title: 'Подробности решения',
-                          subtitle: 'Детальный разбор принятого решения',
-                          screenId: 'decision_detail',
-                        ),
+                        builder: (context, state) {
+                          final data = state.extra is Map<String, dynamic>
+                              ? state.extra as Map<String, dynamic>
+                              : null;
+                          return DecisionDetailPage(data: data);
+                        },
                       ),
                     ],
                   ),
@@ -561,11 +563,7 @@ GoRouter createAppRouter({
                   ),
                   GoRoute(
                     path: 'about',
-                    builder: (context, state) => const StubScreen(
-                      title: 'О проекте',
-                      subtitle: 'Учебный симулятор «Экономическая лаборатория»',
-                      screenId: 'about',
-                    ),
+                    builder: (context, state) => const AboutPage(),
                   ),
                 ],
               ),

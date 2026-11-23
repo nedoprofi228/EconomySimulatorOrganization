@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
@@ -56,7 +57,6 @@ class _MorePageState extends State<MorePage> {
               title: 'Настройки',
               subtitle: 'Параметры экономической модели',
               icon: Icons.settings_outlined,
-              badge: 'N11',
               onTap: () => context.go(AppRoutePaths.settings),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -65,7 +65,6 @@ class _MorePageState extends State<MorePage> {
               title: 'Сохранения',
               subtitle: 'Управление слотами и автосохранение',
               icon: Icons.save_outlined,
-              badge: 'N12',
               onTap: () => context.go(AppRoutePaths.saves),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -76,52 +75,54 @@ class _MorePageState extends State<MorePage> {
               icon: Icons.info_outline_rounded,
               onTap: () => context.go('/more/about'),
             ),
-            const SizedBox(height: AppSpacing.lg),
 
-            // Инструменты разработки и витрина компонентов
-            Card(
-              elevation: 0,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
-                side: BorderSide(color: AppColors.cardBorder),
-              ),
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Инструменты разработчика',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Счётчик состояния: $_counter',
-                      key: const Key('more_tab_state_counter'),
-                      style: AppTextStyles.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.md,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        FilledButton.tonal(
-                          key: const Key('more_tab_increment_button'),
-                          onPressed: () => setState(() => _counter++),
-                          child: const Text('Тест состояния'),
-                        ),
-                        OutlinedButton(
-                          key: const Key('more_page_debug_widgets_button'),
-                          onPressed: () =>
-                              context.push(AppRoutePaths.debugWidgets),
-                          child: const Text('Витрина виджетов'),
-                        ),
-                      ],
-                    ),
-                  ],
+            // Инструменты разработки и витрина компонентов (только в режиме отладки)
+            if (kDebugMode) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Card(
+                elevation: 0,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppSpacing.borderRadiusMd,
+                  side: BorderSide(color: AppColors.cardBorder),
+                ),
+                child: Padding(
+                  padding: AppSpacing.cardPadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Инструменты разработчика',
+                        style: AppTextStyles.titleMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Счётчик состояния: $_counter',
+                        key: const Key('more_tab_state_counter'),
+                        style: AppTextStyles.bodyMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Wrap(
+                        spacing: AppSpacing.md,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          FilledButton.tonal(
+                            key: const Key('more_tab_increment_button'),
+                            onPressed: () => setState(() => _counter++),
+                            child: const Text('Тест состояния'),
+                          ),
+                          OutlinedButton(
+                            key: const Key('more_page_debug_widgets_button'),
+                            onPressed: () =>
+                                context.push(AppRoutePaths.debugWidgets),
+                            child: const Text('Витрина виджетов'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

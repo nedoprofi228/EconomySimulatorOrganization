@@ -201,6 +201,14 @@ class _ReportsPageState extends State<ReportsPage> {
           _ => 'N02_reports',
         };
 
+        final tabTitle = switch (_selectedTab) {
+          0 => 'Прибыли и убытки',
+          1 => 'Маржинальный отчёт',
+          2 => 'Движение денег',
+          3 => 'Бухгалтерский баланс',
+          _ => 'Прибыли и убытки',
+        };
+
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -210,10 +218,7 @@ class _ReportsPageState extends State<ReportsPage> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Отчёты: Прибыли и убытки',
-                  style: AppTextStyles.titleMedium,
-                ),
+                Text('Отчёты: $tabTitle', style: AppTextStyles.titleMedium),
                 Text(
                   businessName,
                   style: AppTextStyles.labelSmall.copyWith(

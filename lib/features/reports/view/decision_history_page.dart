@@ -6,10 +6,12 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/format/money_format.dart';
 import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/calendar.dart';
 import '../../../engine/decisions/decision.dart';
+import '../../../engine/events/scheduled_effect_item.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 
 /// Экран "История решений" (макет N09_decision_history).
@@ -32,10 +34,12 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
         final enterprise = sim?.enterprise;
         final businessName = 'Пекарня «Успех»';
         final allDecisions = sim?.decisions ?? const [];
+        final eventHistory = sim?.eventsSystem.history ?? const [];
 
         // Стандартные начальные записи истории решений (включая стартовые параметры из пресета)
         final historyItems = _buildHistoryItems(
           allDecisions,
+          eventHistory,
           enterprise?.currentDate,
         );
 
@@ -268,6 +272,14 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
   }
 
   void _showDecisionDetail(BuildContext context, _HistoryDisplayItem item) {
+    try {
+      context.push('/analytics/history/detail', extra: item.toMap());
+    } catch (_) {
+      _showModalDetail(context, item);
+    }
+  }
+
+  void _showModalDetail(BuildContext context, _HistoryDisplayItem item) {
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -329,26 +341,60 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
 
   List<_HistoryDisplayItem> _buildHistoryItems(
     List<Decision> decisions,
+    List<EventHistoryEntry> eventHistory,
     SimDate? currentDate,
   ) {
     final list = <_HistoryDisplayItem>[];
 
     // Добавляем реальные решения из симуляции
-    for (final d in decisions.reversed) {
+    for (final d in decisions) {
+      final info = _formatDecision(d);
       list.add(
         _HistoryDisplayItem(
           date: d.date,
-          title: d.runtimeType.toString(),
-          variant: d.toString(),
-          effectDescription: 'Решение утверждено и вступило в силу',
-          category: _categoryForDecision(d),
-          icon: _iconForDecision(d),
+          title: info.title,
+          variant: info.variant,
+          effectDescription: info.effectDescription,
+          category: info.category,
+          icon: info.icon,
           iconColor: AppColors.primary,
           iconBgColor: AppColors.primaryLight,
           isNegativeEffect: false,
+          lessonId: info.lessonId,
         ),
       );
     }
+
+    // Добавляем решения по событиям
+    for (final e in eventHistory) {
+      final date =
+          SimDate.tryParse(e.dateString) ??
+          const SimDate(2026, 1, 1).addDays(e.dayIndex);
+      final isSuccess = e.probabilisticSuccess;
+      final outcomeText = isSuccess == null
+          ? ''
+          : (isSuccess ? ' (Успешный исход)' : ' (Неблагоприятный исход)');
+      list.add(
+        _HistoryDisplayItem(
+          date: date,
+          title: 'Событие: ${e.title}',
+          variant: 'Вариант ${e.choiceId}$outcomeText',
+          effectDescription: e.explanation,
+          category: _DecisionCategory.other,
+          icon: Icons.event_note_outlined,
+          iconColor: isSuccess == false
+              ? AppColors.danger
+              : AppColors.warningDark,
+          iconBgColor: isSuccess == false
+              ? AppColors.dangerLight
+              : AppColors.warningLight,
+          isNegativeEffect: isSuccess == false,
+        ),
+      );
+    }
+
+    // Сортируем: сначала новые
+    list.sort((a, b) => b.date.compareTo(a.date));
 
     // Если история пуста или для полноты обучающего контекста (макет N09)
     if (list.isEmpty) {
@@ -357,7 +403,7 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
           date: SimDate(2026, 1, 1),
           title: 'Открытие пекарни',
           variant: 'Применить стартовые параметры',
-          effectDescription: '• Стартовый капитал 55 000 Br',
+          effectDescription: 'Стартовый капитал 55 000 Br, кредит 30 000 Br',
           category: _DecisionCategory.finance,
           icon: Icons.store_mall_directory_outlined,
           iconColor: AppColors.primary,
@@ -370,24 +416,134 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
     return list;
   }
 
-  _DecisionCategory _categoryForDecision(Decision d) {
+  _DecisionFormatInfo _formatDecision(Decision d) {
     return switch (d) {
-      SetPrice() => _DecisionCategory.pricing,
-      SetProductionPlan() => _DecisionCategory.production,
-      OrderMaterial() || ToggleAutoOrder() => _DecisionCategory.production,
-      TakeLoan() || RepayLoanEarly() => _DecisionCategory.finance,
-      _ => _DecisionCategory.other,
+      SetPrice() => _DecisionFormatInfo(
+        title: 'Изменение цены',
+        variant: '${_productName(d.productId)}: ${formatMoney(d.price)}',
+        effectDescription: 'Новая отпускная цена с НДС вступила в силу',
+        category: _DecisionCategory.pricing,
+        icon: Icons.local_offer_outlined,
+        lessonId: 'L03_price_elasticity',
+      ),
+      SetProductionPlan() => _DecisionFormatInfo(
+        title: 'План производства',
+        variant: '${_productName(d.productId)}: ${d.dailyQuantity} шт./день',
+        effectDescription: 'Скорректирован суточный план выпечки',
+        category: _DecisionCategory.production,
+        icon: Icons.precision_manufacturing_outlined,
+        lessonId: 'L01_cost_price',
+      ),
+      OrderMaterial() => _DecisionFormatInfo(
+        title: 'Заказ сырья',
+        variant:
+            '${_materialName(d.materialId)}: ${d.quantity} ${_materialUnit(d.materialId)}',
+        effectDescription: 'Заказ отправлен поставщику',
+        category: _DecisionCategory.production,
+        icon: Icons.inventory_2_outlined,
+        lessonId: 'L05_working_capital',
+      ),
+      ToggleAutoOrder() => _DecisionFormatInfo(
+        title: 'Автозаказ сырья',
+        variant: d.isEnabled ? 'Включён' : 'Выключен',
+        effectDescription: d.isEnabled
+            ? 'Автоматический заказ сырья по точке заказа (ROP) активен'
+            : 'Автозаказ отключён',
+        category: _DecisionCategory.production,
+        icon: Icons.sync_alt_outlined,
+        lessonId: 'L05_working_capital',
+      ),
+      HireEmployee() => _DecisionFormatInfo(
+        title: 'Наём сотрудника',
+        variant: '${d.position} (${formatMoney(d.monthlySalary)}/мес)',
+        effectDescription: 'Сотрудник выйдет на работу через 7 дней',
+        category: _DecisionCategory.production,
+        icon: Icons.person_add_outlined,
+        lessonId: 'L06_labor_payroll',
+      ),
+      FireEmployee() => _DecisionFormatInfo(
+        title: 'Увольнение сотрудника',
+        variant: 'Сотрудник ID: ${d.employeeId}',
+        effectDescription: 'Выплачено выходное пособие в размере 1 оклада',
+        category: _DecisionCategory.production,
+        icon: Icons.person_remove_outlined,
+        lessonId: 'L06_labor_payroll',
+      ),
+      RepairEquipment() => _DecisionFormatInfo(
+        title: 'Ремонт / ТО оборудования',
+        variant: 'Оборудование: ${_equipmentName(d.equipmentId)}',
+        effectDescription:
+            'Проведено обслуживание, ресурс оборудования продлён',
+        category: _DecisionCategory.production,
+        icon: Icons.build_outlined,
+        lessonId: 'L04_fixed_assets',
+      ),
+      TakeLoan() => _DecisionFormatInfo(
+        title: 'Получение кредита',
+        variant:
+            '${formatMoney(d.amount)}, ${d.termMonths} мес. (${(d.annualRateBp / 100).toStringAsFixed(1)}%)',
+        effectDescription: 'Кредитные средства зачислены на счёт 51',
+        category: _DecisionCategory.finance,
+        icon: Icons.account_balance_outlined,
+        lessonId: 'L08_liquidity',
+      ),
+      RepayLoanEarly() => _DecisionFormatInfo(
+        title: 'Досрочное погашение кредита',
+        variant: formatMoney(d.amount),
+        effectDescription:
+            'Основной долг уменьшен на ${formatMoney(d.amount)}, экономия на процентах',
+        category: _DecisionCategory.finance,
+        icon: Icons.payments_outlined,
+        lessonId: 'L08_liquidity',
+      ),
+      ChangeSetting() => _DecisionFormatInfo(
+        title: 'Изменение настройки',
+        variant: '${d.path}: ${d.value}',
+        effectDescription: 'Параметр модели обновлён',
+        category: _DecisionCategory.other,
+        icon: Icons.tune,
+      ),
+      ApplyAnticrisisDecision() => _DecisionFormatInfo(
+        title: 'Антикризисная мера',
+        variant: 'Мера: ${d.measureId}',
+        effectDescription: 'Применено экстренное управленческое решение',
+        category: _DecisionCategory.finance,
+        icon: Icons.warning_amber_rounded,
+        lessonId: 'L08_liquidity',
+      ),
     };
   }
 
-  IconData _iconForDecision(Decision d) {
-    return switch (d) {
-      SetPrice() => Icons.local_offer_outlined,
-      SetProductionPlan() => Icons.precision_manufacturing_outlined,
-      OrderMaterial() || ToggleAutoOrder() => Icons.inventory_2_outlined,
-      TakeLoan() || RepayLoanEarly() => Icons.account_balance_outlined,
-      HireEmployee() || FireEmployee() => Icons.people_outline,
-      _ => Icons.tune,
+  static String _productName(String id) {
+    return switch (id) {
+      'baton' => 'Батон нарезной',
+      'bun' => 'Булочка с маком',
+      'croissant' => 'Круассан',
+      _ => id,
+    };
+  }
+
+  static String _materialName(String id) {
+    return switch (id) {
+      'flour' => 'Мука пшеничная в/с',
+      'sugar' => 'Сахар-песок',
+      'butter' => 'Масло сливочное 82,5%',
+      'yeast' => 'Дрожжи прессованные',
+      'salt' => 'Соль поваренная',
+      'packaging' => 'Пакеты упаковочные',
+      _ => id,
+    };
+  }
+
+  static String _materialUnit(String id) => id == 'packaging' ? 'шт.' : 'кг';
+
+  static String _equipmentName(String id) {
+    return switch (id) {
+      'oven' || 'oven_deck' => 'Печь подовая',
+      'mixer' => 'Тестомес спиральный',
+      'proofer' => 'Шкаф расстоечный',
+      'fridge' => 'Холодильный шкаф',
+      _ => id,
     };
   }
 
@@ -402,6 +558,24 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
   }
 }
 
+class _DecisionFormatInfo {
+  final String title;
+  final String variant;
+  final String effectDescription;
+  final _DecisionCategory category;
+  final IconData icon;
+  final String? lessonId;
+
+  const _DecisionFormatInfo({
+    required this.title,
+    required this.variant,
+    required this.effectDescription,
+    required this.category,
+    required this.icon,
+    this.lessonId,
+  });
+}
+
 enum _DecisionCategory { pricing, production, finance, other }
 
 class _HistoryDisplayItem {
@@ -414,6 +588,7 @@ class _HistoryDisplayItem {
   final Color iconColor;
   final Color iconBgColor;
   final bool isNegativeEffect;
+  final String? lessonId;
 
   const _HistoryDisplayItem({
     required this.date,
@@ -425,5 +600,15 @@ class _HistoryDisplayItem {
     required this.iconColor,
     required this.iconBgColor,
     required this.isNegativeEffect,
+    this.lessonId,
   });
+
+  Map<String, dynamic> toMap() => {
+    'date': date,
+    'title': title,
+    'variant': variant,
+    'effectDescription': effectDescription,
+    'isNegative': isNegativeEffect,
+    'lessonId': lessonId,
+  };
 }

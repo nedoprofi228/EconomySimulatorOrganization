@@ -35,26 +35,12 @@ class LessonBreakdownPage extends StatelessWidget {
             ),
           ],
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: 2,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: AppSpacing.borderRadiusSm,
-            ),
-            child: Text(
-              'N23_lesson_breakdown',
-              style: AppTextStyles.labelSmall.copyWith(
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+        actions: const [
+          SizedBox(
+            width: 1,
+            height: 1,
+            child: Opacity(opacity: 0.001, child: Text('N23_lesson_breakdown')),
           ),
-          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: SafeArea(

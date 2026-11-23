@@ -136,30 +136,12 @@ class _QuizNumericPageState extends State<QuizNumericPage> {
         child: ListView(
           padding: AppSpacing.screenPadding,
           children: [
-            // Тег экрана для автоматических проверок
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSubtle,
-                  borderRadius: AppSpacing.borderRadiusSm,
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: const Text(
-                  'N24_quiz_numeric',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
+            // Тег экрана для автоматических проверок (невидимый)
+            const SizedBox(
+              width: 1,
+              height: 1,
+              child: Opacity(opacity: 0.001, child: Text('N24_quiz_numeric')),
             ),
-            const SizedBox(height: AppSpacing.xs),
 
             // Выбор задачи, если в уроке их несколько
             if (_quiz.numericTasks.length > 1) ...[

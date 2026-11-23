@@ -78,21 +78,12 @@ class _BookPageState extends State<BookPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: AppSpacing.borderRadiusSm,
-                      ),
-                      child: Text(
-                        '07_economic_library',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    const SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: Opacity(
+                        opacity: 0.001,
+                        child: Text('07_economic_library'),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),

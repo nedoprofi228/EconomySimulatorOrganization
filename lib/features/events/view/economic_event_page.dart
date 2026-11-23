@@ -359,21 +359,21 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     switch (event.category) {
       case 'supply':
         icon = Icons.inventory_2_outlined;
-        gradientStart = const Color(0xFFD97706);
-        gradientEnd = const Color(0xFFB45309);
+        gradientStart = AppColors.eventSupplyStart;
+        gradientEnd = AppColors.eventSupplyEnd;
       case 'equipment':
         icon = Icons.precision_manufacturing_outlined;
-        gradientStart = const Color(0xFFDC2626);
-        gradientEnd = const Color(0xFF991B1B);
+        gradientStart = AppColors.eventEquipmentStart;
+        gradientEnd = AppColors.eventEquipmentEnd;
       case 'staff':
         icon = Icons.group_outlined;
-        gradientStart = const Color(0xFF0284C7);
-        gradientEnd = const Color(0xFF0369A1);
+        gradientStart = AppColors.eventStaffStart;
+        gradientEnd = AppColors.eventStaffEnd;
       case 'finance':
       case 'tariff':
         icon = Icons.account_balance_outlined;
-        gradientStart = const Color(0xFF4F46E5);
-        gradientEnd = const Color(0xFF3730A3);
+        gradientStart = AppColors.eventFinanceStart;
+        gradientEnd = AppColors.eventFinanceEnd;
       case 'demand':
       case 'calendar':
       default:

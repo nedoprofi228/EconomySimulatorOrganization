@@ -91,30 +91,11 @@ class _KnowledgeQuizPageState extends State<KnowledgeQuizPage> {
         child: ListView(
           padding: AppSpacing.screenPadding,
           children: [
-            // Тег идентификатора экрана для тестов
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSubtle,
-                  borderRadius: AppSpacing.borderRadiusSm,
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: const Text(
-                  '11_knowledge_quiz',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
+            const SizedBox(
+              width: 1,
+              height: 1,
+              child: Opacity(opacity: 0.001, child: Text('11_knowledge_quiz')),
             ),
-            const SizedBox(height: AppSpacing.xs),
 
             // Карточка статуса / прогресса
             Card(

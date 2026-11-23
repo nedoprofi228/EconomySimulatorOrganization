@@ -48,6 +48,16 @@ abstract final class AppColors {
   static const Color scenarioPessimistic = Color(0xFFDC2626);
   static const Color scenarioCustom = Color(0xFF7C3AED);
 
+  // Event Category Colors & Gradients
+  static const Color eventSupplyStart = Color(0xFFD97706);
+  static const Color eventSupplyEnd = Color(0xFFB45309);
+  static const Color eventEquipmentStart = Color(0xFFDC2626);
+  static const Color eventEquipmentEnd = Color(0xFF991B1B);
+  static const Color eventStaffStart = Color(0xFF0284C7);
+  static const Color eventStaffEnd = Color(0xFF0369A1);
+  static const Color eventFinanceStart = Color(0xFF4F46E5);
+  static const Color eventFinanceEnd = Color(0xFF3730A3);
+
   // Overlays
   static const Color scrim = Color(0x6617212B);
   static const Color dragHandle = Color(0xFFC2CFC7);
