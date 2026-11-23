@@ -4,13 +4,13 @@ import '../../engine/formulas/fixed_assets.dart';
 import '../../engine/formulas/investments.dart';
 import '../../engine/formulas/liquidity.dart';
 import '../../engine/formulas/pricing.dart';
+import '../../engine/formulas/production.dart';
 import '../../engine/formulas/result.dart';
 import '../../engine/money.dart';
 import '../../features/book/models/mini_sim_models.dart';
 
-/// Каталог всех интерактивных мини-симуляций учебника (docs/BOOK.md §2).
-/// Вычисления производятся строго через функции из lib/engine/formulas/.
-final List<MiniSimDefinition> kMiniSimsCatalog = [
+/// Канонические мини-симуляции MVP (L01..L09).
+final List<MiniSimDefinition> kAllMvpMiniSims = [
   // 1. L01: Себестоимость продукции (ms_cost_price)
   MiniSimDefinition(
     id: 'ms_cost_price',
@@ -1376,4 +1376,341 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
       ),
     ],
   ),
+];
+
+// ==========================================================================
+// B02: Раздел 5 Производство и Stage 2
+// ==========================================================================
+
+final List<MiniSimDefinition> kStage2MiniSims = [
+  // 10. Урок 5.2: Мощность и узкие места (ms_bottleneck)
+  MiniSimDefinition(
+    id: 'ms_bottleneck',
+    lessonId: '5.2',
+    title: 'Узкие места печи и пекарей',
+    subtitle: 'Определите узкий ресурс пекарни и оптимизируйте ассортимент',
+    inputs: const [
+      MiniSimInput(
+        key: 'oven_limit',
+        label: 'Мощность печи в день',
+        unit: 'печ. ед.',
+        min: 200,
+        max: 900,
+        step: 10,
+        defaultValue: 660,
+        fromEnterpriseField: 'oven_capacity',
+      ),
+      MiniSimInput(
+        key: 'baker_minutes',
+        label: 'Фонд времени пекарей',
+        unit: 'мин/день',
+        min: 600,
+        max: 2000,
+        step: 10,
+        defaultValue: 1320,
+        fromEnterpriseField: 'baker_minutes',
+      ),
+      MiniSimInput(
+        key: 'q_baton',
+        label: 'План: Батон нарезной',
+        unit: 'шт.',
+        min: 0,
+        max: 500,
+        step: 5,
+        defaultValue: 295,
+      ),
+      MiniSimInput(
+        key: 'q_bun',
+        label: 'План: Булочка с маком',
+        unit: 'шт.',
+        min: 0,
+        max: 500,
+        step: 5,
+        defaultValue: 250,
+      ),
+      MiniSimInput(
+        key: 'q_croissant',
+        label: 'План: Круассан',
+        unit: 'шт.',
+        min: 0,
+        max: 300,
+        step: 5,
+        defaultValue: 105,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'oven_util',
+        label: 'Загрузка печи',
+        unit: '%',
+        formulaId: 'F018',
+      ),
+      MiniSimOutput(
+        key: 'baker_util',
+        label: 'Загрузка пекарей',
+        unit: '%',
+        formulaId: 'F018',
+      ),
+      MiniSimOutput(
+        key: 'daily_margin',
+        label: 'Маржинальный доход',
+        unit: 'Br',
+        formulaId: 'F156',
+      ),
+      MiniSimOutput(
+        key: 'used_oven',
+        label: 'Потребность печи',
+        unit: 'печ. ед.',
+        formulaId: 'F018',
+      ),
+      MiniSimOutput(
+        key: 'used_baker',
+        label: 'Потребность пекарей',
+        unit: 'мин',
+        formulaId: 'F192',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final ovenLimit = inputs['oven_limit'] ?? 660.0;
+      final bakerLimit = inputs['baker_minutes'] ?? 1320.0;
+      final qBaton = inputs['q_baton'] ?? 295.0;
+      final qBun = inputs['q_bun'] ?? 250.0;
+      final qCroissant = inputs['q_croissant'] ?? 105.0;
+
+      final usedOven = qBaton * 1.0 + qBun * 0.4 + qCroissant * 0.5;
+      final usedBaker = qBaton * 1.2 + qBun * 1.5 + qCroissant * 3.0;
+
+      final ovenUtilRes = capacityUtilizationRate(
+        actualOutput: usedOven,
+        averageCapacity: ovenLimit,
+      );
+      final bakerUtilRes = capacityUtilizationRate(
+        actualOutput: usedBaker,
+        averageCapacity: bakerLimit,
+      );
+
+      final totalMarginByn = qBaton * 1.319 + qBun * 1.038 + qCroissant * 2.516;
+      final dailyMargin = Money.fromByn(totalMarginByn);
+
+      return {
+        'used_oven': FormulaResult.value(usedOven),
+        'used_baker': FormulaResult.value(usedBaker),
+        'oven_util': ovenUtilRes.map((r) => r * 100.0),
+        'baker_util': bakerUtilRes.map((r) => r * 100.0),
+        'daily_margin': FormulaResult.value(dailyMargin),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final bUtil = outputs['baker_util']?.valueOrNull as double?;
+          final oUtil = outputs['oven_util']?.valueOrNull as double?;
+          return bUtil != null && oUtil != null && bUtil > oUtil;
+        },
+        textBuilder: (inputs, outputs) =>
+            'Пекари загружены сильнее печи: узким местом пекарни является труд. При дефиците времени батоны дают максимальную отдачу маржи на минуту труда (1,10 Br/мин против 0,84 Br/мин у круассана).',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final bUtil = outputs['baker_util']?.valueOrNull as double?;
+          final oUtil = outputs['oven_util']?.valueOrNull as double?;
+          return bUtil != null && oUtil != null && oUtil > bUtil;
+        },
+        textBuilder: (inputs, outputs) =>
+            'Печь загружена сильнее труда: узким местом является печь. В первую очередь выгоднее печь круассаны (5,03 Br на печную единицу) и булочки (2,60 Br/ед.).',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Сопоставляйте загрузку оборудования и труда, чтобы не допускать перегрузки узкого звена.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['oven_limit'] ?? 660) <= 0 ||
+            (inputs['baker_minutes'] ?? 1320) <= 0,
+        message:
+            'Мощность печи и фонд времени пекарей должны быть строго больше 0.',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) {
+          final ovenLimit = inputs['oven_limit'] ?? 660.0;
+          final usedOven =
+              (inputs['q_baton'] ?? 295.0) * 1.0 +
+              (inputs['q_bun'] ?? 250.0) * 0.4 +
+              (inputs['q_croissant'] ?? 105.0) * 0.5;
+          return usedOven > ovenLimit;
+        },
+        message:
+            'Превышена мощность печи! Фактический выпуск будет ограничен оборудованием.',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) {
+          final bakerLimit = inputs['baker_minutes'] ?? 1320.0;
+          final usedBaker =
+              (inputs['q_baton'] ?? 295.0) * 1.2 +
+              (inputs['q_bun'] ?? 250.0) * 1.5 +
+              (inputs['q_croissant'] ?? 105.0) * 3.0;
+          return usedBaker > bakerLimit;
+        },
+        message:
+            'Превышен фонд времени пекарей! Фактический выпуск будет ограничен трудом.',
+      ),
+    ],
+  ),
+
+  // 11. Урок 5.3: Материальные ресурсы и материалоотдача (ms_materials)
+  MiniSimDefinition(
+    id: 'ms_materials',
+    lessonId: '5.3',
+    title: 'Нормы расхода и материалоотдача',
+    subtitle:
+        'Влияние норм расхода и цен сырья на материалоотдачу и прибыль пекарни',
+    inputs: const [
+      MiniSimInput(
+        key: 'revenue',
+        label: 'Выручка без НДС в месяц',
+        unit: 'Br',
+        min: 20000,
+        max: 60000,
+        step: 500,
+        defaultValue: 36535,
+        fromEnterpriseField: 'monthly_revenue_net',
+      ),
+      MiniSimInput(
+        key: 'mat_costs',
+        label: 'Материальные затраты в месяц',
+        unit: 'Br',
+        min: 5000,
+        max: 25000,
+        step: 100,
+        defaultValue: 10455,
+        fromEnterpriseField: 'monthly_material_costs',
+      ),
+      MiniSimInput(
+        key: 'profit',
+        label: 'Прибыль от реализации в месяц',
+        unit: 'Br',
+        min: 0,
+        max: 15000,
+        step: 100,
+        defaultValue: 3687,
+        fromEnterpriseField: 'monthly_operating_profit',
+      ),
+      MiniSimInput(
+        key: 'norm_change_pct',
+        label: 'Изменение норм расхода сырья',
+        unit: '%',
+        min: -15,
+        max: 15,
+        step: 1,
+        defaultValue: 0,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'mo',
+        label: 'Материалоотдача (МО)',
+        unit: 'Br/Br',
+        formulaId: 'F_material_productivity',
+      ),
+      MiniSimOutput(
+        key: 'me',
+        label: 'Материалоёмкость (МЕ)',
+        unit: 'Br/Br',
+        formulaId: 'F_material_intensity',
+      ),
+      MiniSimOutput(
+        key: 'romc',
+        label: 'Рентабельность МЗ',
+        unit: '%',
+        formulaId: 'F_return_on_material_costs',
+      ),
+      MiniSimOutput(
+        key: 'adjusted_profit',
+        label: 'Прибыль от реализации',
+        unit: 'Br',
+        formulaId: 'F160',
+      ),
+      MiniSimOutput(
+        key: 'adjusted_mat_costs',
+        label: 'Материальные затраты',
+        unit: 'Br',
+        formulaId: 'F143',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final revByn = inputs['revenue'] ?? 36535.0;
+      final baseMatByn = inputs['mat_costs'] ?? 10455.0;
+      final baseProfitByn = inputs['profit'] ?? 3687.0;
+      final normChange = inputs['norm_change_pct'] ?? 0.0;
+
+      final adjustedMatByn = baseMatByn * (1.0 + normChange / 100.0);
+      final deltaCosts = adjustedMatByn - baseMatByn;
+      final adjustedProfitByn = baseProfitByn - deltaCosts;
+
+      final revMoney = Money.fromByn(revByn);
+      final matMoney = Money.fromByn(adjustedMatByn);
+      final profitMoney = Money.fromByn(adjustedProfitByn);
+
+      final moRes = materialProductivity(
+        revenue: revMoney,
+        materialCosts: matMoney,
+      );
+      final meRes = materialIntensity(
+        materialCosts: matMoney,
+        revenue: revMoney,
+      );
+      final romcRes = returnOnMaterialCosts(
+        profit: profitMoney,
+        materialCosts: matMoney,
+      );
+
+      return {
+        'adjusted_mat_costs': FormulaResult.value(matMoney),
+        'adjusted_profit': FormulaResult.value(profitMoney),
+        'mo': moRes,
+        'me': meRes,
+        'romc': romcRes,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) =>
+            (inputs['norm_change_pct'] ?? 0.0) < -0.01,
+        textBuilder: (inputs, outputs) {
+          final normChange = (inputs['norm_change_pct'] ?? 0.0).abs();
+          return 'Экономия сырья: снижение норм расхода на ${normChange.toStringAsFixed(0)}% повышает материалоотдачу и увеличивает прибыль предприятия.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) =>
+            (inputs['norm_change_pct'] ?? 0.0) > 0.01,
+        textBuilder: (inputs, outputs) {
+          final normChange = inputs['norm_change_pct'] ?? 0.0;
+          return 'Перерасход сырья: рост норм расхода на ${normChange.toStringAsFixed(0)}% снижает материалоотдачу и напрямую уменьшает прибыль от реализации.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Материалоотдача и материалоёмкость отражают эффективность превращения сырья в готовую продукцию.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['revenue'] ?? 36535) <= 0 ||
+            (inputs['mat_costs'] ?? 10455) <= 0,
+        message: 'Выручка и материальные затраты должны быть строго больше 0.',
+      ),
+    ],
+  ),
+];
+
+/// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).
+final List<MiniSimDefinition> kMiniSimsCatalog = [
+  ...kAllMvpMiniSims,
+  ...kStage2MiniSims,
 ];

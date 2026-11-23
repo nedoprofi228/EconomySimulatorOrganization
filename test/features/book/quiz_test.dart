@@ -12,7 +12,8 @@ import 'package:economic_lab/features/book/view/quiz_numeric_page.dart';
 void main() {
   group('T48: Каталог тестов и проверка структуры (kQuizzesCatalog)', () {
     test('Каталог содержит все 9 канонических тестов MVP (qz_L01..qz_L09)', () {
-      expect(kQuizzesCatalog.length, 9);
+      expect(kAllMvpQuizzes.length, 9);
+      expect(kQuizzesCatalog.length, greaterThanOrEqualTo(9));
       final expectedIds = [
         'qz_L01',
         'qz_L02',
@@ -24,7 +25,7 @@ void main() {
         'qz_L08',
         'qz_L09',
       ];
-      expect(kQuizzesCatalog.map((q) => q.id).toList(), expectedIds);
+      expect(kAllMvpQuizzes.map((q) => q.id).toList(), expectedIds);
     });
 
     test('Каждый тест содержит корректные вопросы с выбором ответа', () {

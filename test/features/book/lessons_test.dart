@@ -23,7 +23,8 @@ void main() {
   group('T49: Каталог и структура всех 9 уроков MVP (L01..L09)', () {
     test('В каталоге ровно 9 канонических уроков MVP', () {
       expect(kAllMvpLessons.length, equals(9));
-      expect(kLessonsCatalog.length, equals(9));
+      expect(kLessonsCatalog.values.where((l) => l.isMvp).length, equals(9));
+      expect(kLessonsCatalog.length, equals(kAllLessons.length));
 
       final expectedIds = [
         'L01_cost_price',

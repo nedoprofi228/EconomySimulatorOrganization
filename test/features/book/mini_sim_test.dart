@@ -10,7 +10,8 @@ import 'package:economic_lab/features/book/view/lesson_simulation_page.dart';
 void main() {
   group('T47: Mini-Simulations Engine & UI Tests', () {
     test('1) Все 9 мини-симуляций определены в каталоге', () {
-      expect(kMiniSimsCatalog.length, 9);
+      expect(kAllMvpMiniSims.length, 9);
+      expect(kMiniSimsCatalog.length, greaterThanOrEqualTo(9));
       final ids = kMiniSimsCatalog.map((s) => s.id).toSet();
       expect(
         ids,

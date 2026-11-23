@@ -6,6 +6,7 @@ import '../../engine/formulas/labor.dart';
 import '../../engine/formulas/liquidity.dart';
 import '../../engine/formulas/payroll.dart';
 import '../../engine/formulas/pricing.dart';
+import '../../engine/formulas/production.dart';
 import '../../engine/formulas/working_capital.dart';
 import '../../engine/money.dart';
 import '../../engine/rng.dart';
@@ -1677,10 +1678,304 @@ class _L09PaybackTask extends NumericTaskDefinition {
 }
 
 // ============================================================================
-// Полный канонический каталог тестов L01..L09
+// B02: Числовые задачи Раздела 5 Производство
 // ============================================================================
 
-final List<QuizDefinition> kQuizzesCatalog = [
+class _Nt51SpoilageTask extends NumericTaskDefinition {
+  const _Nt51SpoilageTask()
+    : super(
+        id: 'nt_5_1_spoilage',
+        lessonId: '5.1',
+        title: 'Потери от порчи нереализованной продукции',
+        template:
+            'Пекарня испекла {Q_plan} батонов, а спрос за день составил {Q_demand} шт. Прямые затраты на один батон — {V} Br. Найдите сумму потерь от списания порчи (в Br).',
+        params: const [
+          NumericTaskParam(
+            name: 'Q_plan',
+            label: 'План выпуска',
+            unit: 'шт.',
+            min: 260,
+            max: 340,
+            step: 5,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'Q_demand',
+            label: 'Фактический спрос',
+            unit: 'шт.',
+            min: 200,
+            max: 240,
+            step: 5,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'V',
+            label: 'Прямые переменные затраты',
+            unit: 'Br',
+            min: 0.50,
+            max: 0.70,
+            step: 0.01,
+            decimals: 2,
+          ),
+        ],
+        answerFormulaId: 'F_spoilage',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final qPlan = params[0].generateValue(rng);
+    final qDemand = params[1].generateValue(rng);
+    final v = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'Q_plan': qPlan,
+      'Q_demand': qDemand,
+      'V': v,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final qPlan = (values['Q_plan'] ?? 295.0).round();
+    final qDemand = (values['Q_demand'] ?? 240.0).round();
+    final v = values['V'] ?? 0.59;
+
+    final spoilageUnits = (qPlan - qDemand) > 0 ? (qPlan - qDemand) : 0;
+    final spoilageLoss = (spoilageUnits * v * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{Q_plan}', qPlan.toString())
+        .replaceAll('{Q_demand}', qDemand.toString())
+        .replaceAll('{V}', v.toStringAsFixed(2));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {
+        'Q_plan': qPlan.toDouble(),
+        'Q_demand': qDemand.toDouble(),
+        'V': v,
+      },
+      targets: [
+        NumericTaskTarget(
+          key: 'spoilage_loss',
+          label: 'Потери от порчи',
+          unit: 'Br',
+          expectedValue: spoilageLoss,
+          tolerance: 0.01,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Количество непроданных изделий',
+          formulaTex: r'Q_{порча} = Q_{план} - Q_{спрос}',
+          explanation:
+              'Вычитаем спрос из плана выпуска: '
+              '$qPlan - $qDemand = $spoilageUnits шт.',
+        ),
+        NumericSolutionStep(
+          title: 'Потери от списания по себестоимости v',
+          formulaTex: r'L_{порчи} = Q_{порча} \cdot v',
+          explanation:
+              'Умножаем списанные изделия на прямые переменные затраты v: '
+              '$spoilageUnits * ${v.toStringAsFixed(2)} = ${spoilageLoss.toStringAsFixed(2)} Br.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt52BottleneckTask extends NumericTaskDefinition {
+  const _Nt52BottleneckTask()
+    : super(
+        id: 'nt_5_2_bottleneck',
+        lessonId: '5.2',
+        title: 'Вклад на единицу узкого ресурса',
+        template:
+            'Розничная цена изделия без НДС — {P} Br, переменные затраты — {V} Br. На выпечку 1 шт. расходуется {T} мин времени пекаря. Найдите маржинальный доход на 1 минуту труда пекаря (в Br/мин).',
+        params: const [
+          NumericTaskParam(
+            name: 'P',
+            label: 'Цена без НДС',
+            unit: 'Br',
+            min: 1.80,
+            max: 3.20,
+            step: 0.10,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'V',
+            label: 'Переменные затраты',
+            unit: 'Br',
+            min: 0.50,
+            max: 0.80,
+            step: 0.01,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'T',
+            label: 'Норма времени пекаря',
+            unit: 'мин',
+            min: 1.0,
+            max: 3.0,
+            step: 0.1,
+            decimals: 1,
+          ),
+        ],
+        answerFormulaId: 'F_margin_bottleneck',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final p = params[0].generateValue(rng);
+    final v = params[1].generateValue(rng);
+    final t = params[2].generateValue(rng);
+    return instantiateWithParams({'P': p, 'V': v, 'T': t});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final p = values['P'] ?? 1.91;
+    final v = values['V'] ?? 0.59;
+    final t = values['T'] ?? 1.2;
+
+    final marginByn = p - v;
+    final marginPerMin = marginPerBottleneckUnit(
+      unitPriceNet: Money.fromByn(p),
+      unitVariableCost: Money.fromByn(v),
+      resourcePerUnit: t,
+    ).valueOrThrow.toByn();
+
+    final question = template
+        .replaceAll('{P}', p.toStringAsFixed(2))
+        .replaceAll('{V}', v.toStringAsFixed(2))
+        .replaceAll('{T}', t.toStringAsFixed(1));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'P': p, 'V': v, 'T': t},
+      targets: [
+        NumericTaskTarget(
+          key: 'margin_per_min',
+          label: 'Маржа на минуту труда',
+          unit: 'Br/мин',
+          expectedValue: marginPerMin,
+          tolerance: 0.01,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Маржинальный доход на штуку',
+          formulaTex: r'МД_{ед} = P - v',
+          explanation:
+              'Вычитаем переменные затраты из цены без НДС: '
+              '${p.toStringAsFixed(2)} - ${v.toStringAsFixed(2)} = ${marginByn.toStringAsFixed(2)} Br.',
+        ),
+        NumericSolutionStep(
+          title: 'Маржинальный доход на единицу узкого ресурса',
+          formulaTex: r'МД_{узк} = \frac{P - v}{t_{узк}}',
+          explanation:
+              'Делим маржу на штуку на время пекаря: '
+              '${marginByn.toStringAsFixed(2)} / ${t.toStringAsFixed(1)} = ${marginPerMin.toStringAsFixed(2)} Br/мин.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt53MaterialIntensityTask extends NumericTaskDefinition {
+  const _Nt53MaterialIntensityTask()
+    : super(
+        id: 'nt_5_3_material_intensity',
+        lessonId: '5.3',
+        title: 'Материалоотдача продукции',
+        template:
+            'Месячная выручка пекарни без НДС составила {REV} Br, а материальные затраты — {MAT} Br. Найдите материалоотдачу (выручку на 1 Br сырья).',
+        params: const [
+          NumericTaskParam(
+            name: 'REV',
+            label: 'Выручка без НДС',
+            unit: 'Br',
+            min: 30000,
+            max: 50000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'MAT',
+            label: 'Материальные затраты',
+            unit: 'Br',
+            min: 8000,
+            max: 15000,
+            step: 100,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F_material_productivity',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final rev = params[0].generateValue(rng);
+    final mat = params[1].generateValue(rng);
+    return instantiateWithParams({'REV': rev, 'MAT': mat});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final rev = values['REV'] ?? 36535.0;
+    final mat = values['MAT'] ?? 10455.0;
+
+    final mo = materialProductivity(
+      revenue: Money.fromByn(rev),
+      materialCosts: Money.fromByn(mat),
+    ).valueOrThrow;
+    final roundedMo = (mo * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{REV}', rev.toStringAsFixed(0))
+        .replaceAll('{MAT}', mat.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'REV': rev, 'MAT': mat},
+      targets: [
+        NumericTaskTarget(
+          key: 'material_productivity',
+          label: 'Материалоотдача',
+          unit: 'Br/Br',
+          expectedValue: roundedMo,
+          tolerance: 0.01,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Материалоотдача (МО)',
+          formulaTex: r'МО = \frac{В}{МЗ}',
+          explanation:
+              'Делим выручку без НДС на сумму материальных затрат: '
+              '${rev.toStringAsFixed(0)} / ${mat.toStringAsFixed(0)} = ${roundedMo.toStringAsFixed(2)} Br выручки на 1 Br сырья.',
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// Канонические тесты MVP (L01..L09)
+// ============================================================================
+
+final List<QuizDefinition> kAllMvpQuizzes = [
   // --------------------------------------------------------------------------
   // L01
   // --------------------------------------------------------------------------
@@ -2115,4 +2410,209 @@ final List<QuizDefinition> kQuizzesCatalog = [
     ],
     numericTasks: [_L09NpvTask(), _L09PaybackTask()],
   ),
+];
+
+// ============================================================================
+// Тесты Stage 2 (уроки разделов 5, 6, 7, 8, 9, 10, 11)
+// ============================================================================
+
+final List<QuizDefinition> kStage2Quizzes = [
+  // --------------------------------------------------------------------------
+  // B02: Раздел 5 Производство
+  // --------------------------------------------------------------------------
+
+  // 10. Урок 5.1: Производственная программа и порча (quiz_5_1)
+  const QuizDefinition(
+    id: 'quiz_5_1',
+    lessonId: '5.1',
+    title: 'Тест 5.1: Производственная программа и порча',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_5_1_1',
+        question:
+            'По какой стоимости в бухгалтерском учёте списывается непроданная выпечка?',
+        options: [
+          'по прямым переменным затратам (себестоимости v)',
+          'по розничной цене продажи с НДС',
+          'по цене продажи без НДС',
+          'по нулевой стоимости',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Непроданная выпечка списывается в конце дня в расходы по прямой себестоимости (Дт 90.Порча Кт 43).',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_1_2',
+        question:
+            'Для батона с маржой 1,32 Br и прямыми затратами 0,59 Br что дороже для прибыли?',
+        options: [
+          '10 шт. дефицита (упущенная маржа 13,20 Br)',
+          '10 шт. списания в порчу (потери 5,90 Br)',
+          'они обходятся одинаково',
+          'дефицит не влияет на прибыль',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Упущенная маржа 10 * 1,32 = 13,20 Br, а потери от списания 10 * 0,59 = 5,90 Br — дефицит дороже более чем в 2 раза!',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_1_3',
+        question:
+            'Какой проводкой оформляется списание непроданной выпечки в конце дня?',
+        options: [
+          'Дт 90.Порча (списания) Кт 43',
+          'Дт 43 Кт 10',
+          'Дт 99 Кт 51',
+          'Дт 60 Кт 51',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Списание порчи готовой продукции отражается по дебету счёта 90 и кредиту счёта 43.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_1_4',
+        question:
+            'Почему при дневном спросе 620 шт. план 650 шт. даёт списание порчи около 4,6%?',
+        options: [
+          'непроданные 30 шт. списываются: 30 / 650 ≈ 4,6%',
+          'из-за ставки НДС 10%',
+          'из-за эквайринга',
+          'это погрешность модели',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Спрос меньше плана на 30 шт., поэтому все 30 шт. списываются: 30 / 650 ≈ 4,62% от выпуска.',
+      ),
+    ],
+    numericTasks: [_Nt51SpoilageTask()],
+  ),
+
+  // 11. Урок 5.2: Мощность и узкие места (quiz_5_2)
+  const QuizDefinition(
+    id: 'quiz_5_2',
+    lessonId: '5.2',
+    title: 'Тест 5.2: Мощность и узкие места',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_5_2_1',
+        question: 'Что такое узкое место (bottleneck) в производстве?',
+        options: [
+          'ресурс с наименьшей пропускной способностью относительно спроса',
+          'самое дорогое оборудование',
+          'рабочее место с самой высокой зарплатой',
+          'склад готовой продукции',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Узкое место — это элемент системы, ограничивающий совокупный выпуск предприятия.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_2_2',
+        question:
+            'Какой критерий максимизирует прибыль при выборе ассортимента в условиях нехватки ресурса?',
+        options: [
+          'максимальный маржинальный доход на 1 единицу узкого ресурса',
+          'максимальная розничная цена изделия',
+          'минимальные переменные затраты',
+          'максимальный объём в штуках',
+        ],
+        correctIndex: 0,
+        explanation:
+            'При дефиците ресурса прибыль максимальна, когда в первую очередь производятся изделия с наибольшим МД на единицу узкого ресурса.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_2_3',
+        question:
+            'Пекари загружены на 79%, а печь на 68%. Какое звено является узким местом?',
+        options: [
+          'пекари (труд)',
+          'печь (оборудование)',
+          'склад сырья',
+          'магазин',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Труд пекарей загружен на 79% и первым достигнет предела 100% при расширении выпуска.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_2_4',
+        question:
+            'Круассан имеет маржу 2,52 Br и требует 3 мин пекаря, а батон имеет маржу 1,32 Br и требует 1,2 мин. Что выгоднее печь при дефиците пекарей?',
+        options: [
+          'батон (1,10 Br/мин против 0,84 Br/мин)',
+          'круассан (маржа на штуку выше)',
+          'одинаково',
+          'ничего не печь',
+        ],
+        correctIndex: 0,
+        explanation:
+            '1 минута труда пекаря на батоне приносит 1,32 / 1,2 = 1,10 Br, а на круассане 2,52 / 3,0 = 0,84 Br — батон выгоднее на 31%!',
+      ),
+    ],
+    numericTasks: [_Nt52BottleneckTask()],
+  ),
+
+  // 12. Урок 5.3: Материальные ресурсы и нормы расхода (quiz_5_3)
+  const QuizDefinition(
+    id: 'quiz_5_3',
+    lessonId: '5.3',
+    title: 'Тест 5.3: Материальные ресурсы и нормы расхода',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_5_3_1',
+        question: 'Что показывает материалоотдача (МО)?',
+        options: [
+          'сколько рублей выручки получено на 1 рубль материальных затрат',
+          'долю сырья в выручке',
+          'процент отходов',
+          'срок оборачиваемости сырья',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Материалоотдача МО = Выручка / Материальные затраты: отдача на 1 рубль затраченного сырья.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_3_2',
+        question: 'Как связаны материалоотдача (МО) и материалоёмкость (МЕ)?',
+        options: [
+          'МЕ = 1 / МО (обратно пропорциональны)',
+          'МЕ = МО * 100',
+          'МЕ = МО - 1',
+          'они никак не связаны',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Материалоёмкость МЕ = МЗ / В является величиной, обратной материалоотдаче МО = В / МЗ.',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_3_3',
+        question:
+            'Коэффициент использования материала K_им равен 0,92. Чему равна доля технологических отходов?',
+        options: ['8% (0,08)', '92%', '10%', '0%'],
+        correctIndex: 0,
+        explanation: 'Доля отходов равна 1 - K_им = 1 - 0,92 = 0,08 (8%).',
+      ),
+      ChoiceQuestion(
+        id: 'q_5_3_4',
+        question:
+            'Почему при скачке цены масла сильнее всего страдает маржа круассана?',
+        options: [
+          'в круассане доля масла составляет 68% всех прямых затрат',
+          'круассан выпекается дольше',
+          'на масло выше ставка НДС',
+          'круассан дешевле',
+        ],
+        correctIndex: 0,
+        explanation:
+            'В круассане 25 г масла (0,45 Br из 0,66 Br себестоимости), поэтому скачок цены масла бьёт по нему сильнее всего.',
+      ),
+    ],
+    numericTasks: [_Nt53MaterialIntensityTask()],
+  ),
+];
+
+/// Полный канонический каталог тестов (MVP + Stage 2).
+final List<QuizDefinition> kQuizzesCatalog = [
+  ...kAllMvpQuizzes,
+  ...kStage2Quizzes,
 ];

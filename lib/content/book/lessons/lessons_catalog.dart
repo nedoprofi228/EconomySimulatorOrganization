@@ -4,6 +4,9 @@ import 'l02_break_even.dart';
 import 'l03_price_elasticity.dart';
 import 'l04_fixed_assets.dart';
 import 'l05_working_capital.dart';
+import 'l05_1_spoilage.dart';
+import 'l05_2_bottleneck.dart';
+import 'l05_3_materials.dart';
 import 'l06_labor_payroll.dart';
 import 'l07_profit.dart';
 import 'l08_liquidity.dart';
@@ -14,6 +17,9 @@ export 'l02_break_even.dart';
 export 'l03_price_elasticity.dart';
 export 'l04_fixed_assets.dart';
 export 'l05_working_capital.dart';
+export 'l05_1_spoilage.dart';
+export 'l05_2_bottleneck.dart';
+export 'l05_3_materials.dart';
 export 'l06_labor_payroll.dart';
 export 'l07_profit.dart';
 export 'l08_liquidity.dart';
@@ -33,7 +39,12 @@ const List<Lesson> kAllMvpLessons = [
 ];
 
 /// Уроки расширения Stage 2 (B02–B07).
-const List<Lesson> kStage2Lessons = [];
+const List<Lesson> kStage2Lessons = [
+  // B02: Раздел 5 Производство
+  kLesson51,
+  kLesson52,
+  kLesson53,
+];
 
 /// Все доступные уроки книги (объединение MVP и уроков Stage 2).
 final List<Lesson> kAllLessons = [...kAllMvpLessons, ...kStage2Lessons];
