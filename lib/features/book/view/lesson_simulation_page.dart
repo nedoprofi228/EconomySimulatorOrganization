@@ -5,6 +5,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../content/book/lessons/lessons_catalog.dart';
 import '../../../content/book/mini_sims_catalog.dart';
+import '../models/book_models.dart';
 import '../models/mini_sim_models.dart';
 import '../widgets/mini_sim_widget.dart';
 
@@ -39,9 +40,7 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
   @override
   Widget build(BuildContext context) {
     final lesson = getLessonById(_definition.lessonId);
-    final shortLessonId = _definition.lessonId
-        .replaceAll('L0', '')
-        .replaceAll('L', '');
+    final quizBlock = lesson?.blocks.whereType<QuizBlock>().firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -86,10 +85,10 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
                         context.go('/book/lesson?id=${_definition.lessonId}'),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  const FilterChip(
-                    label: Text('Мини-симуляция'),
+                  FilterChip(
+                    label: const Text('Мини-симуляция'),
                     selected: true,
-                    onSelected: null,
+                    onSelected: (_) {},
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   ActionChip(
@@ -106,8 +105,13 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
                   ActionChip(
                     avatar: const Icon(Icons.quiz_outlined, size: 16),
                     label: const Text('Тест'),
-                    onPressed: () =>
-                        context.go('/book/quiz?id=qz_$shortLessonId'),
+                    onPressed: () {
+                      if (quizBlock != null) {
+                        context.go('/book/quiz?id=${quizBlock.quizId}');
+                      } else {
+                        context.go('/book/quiz');
+                      }
+                    },
                   ),
                 ],
               ),

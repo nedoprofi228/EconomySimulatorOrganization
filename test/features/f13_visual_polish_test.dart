@@ -24,47 +24,95 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('F13: 1. Chip Theme Contrast', () {
-    test('ChipTheme checkmarkColor and selected labelStyle are white', () {
-      final chipTheme = AppTheme.lightTheme.chipTheme;
-      expect(chipTheme.checkmarkColor, equals(AppColors.textOnPrimary));
-      expect(
-        chipTheme.secondaryLabelStyle?.color,
-        equals(AppColors.textOnPrimary),
-      );
+    test(
+      'ChipTheme checkmarkColor, labelStyle and iconTheme have high contrast',
+      () {
+        final chipTheme = AppTheme.lightTheme.chipTheme;
+        expect(chipTheme.checkmarkColor, equals(AppColors.textOnPrimary));
+        expect(
+          chipTheme.secondaryLabelStyle?.color,
+          equals(AppColors.textOnPrimary),
+        );
+        expect(chipTheme.iconTheme?.color, equals(AppColors.primaryDark));
 
-      final labelStyle = chipTheme.labelStyle;
-      if (labelStyle is WidgetStateTextStyle) {
-        final selectedStyle = labelStyle.resolve({WidgetState.selected});
-        expect(selectedStyle.color, equals(AppColors.textOnPrimary));
+        final labelColor = chipTheme.labelStyle?.color;
+        expect(labelColor, isA<WidgetStateColor>());
+        final resolvedSelected = WidgetStateProperty.resolveAs<Color?>(
+          labelColor,
+          {WidgetState.selected},
+        );
+        final resolvedUnselected = WidgetStateProperty.resolveAs<Color?>(
+          labelColor,
+          {},
+        );
+        expect(resolvedSelected, equals(AppColors.textOnPrimary));
+        expect(resolvedUnselected, equals(AppColors.textPrimary));
+      },
+    );
 
-        final unselectedStyle = labelStyle.resolve({});
-        expect(unselectedStyle.color, equals(AppColors.primaryDark));
-      } else {
-        fail('chipTheme.labelStyle must be WidgetStateTextStyle');
-      }
-    });
-
-    testWidgets('FilterChip selected state renders white text and checkmark', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: Scaffold(
-            body: FilterChip(
-              label: const Text('Все темы'),
-              selected: true,
-              onSelected: (_) {},
+    testWidgets(
+      'ChoiceChip, FilterChip and ActionChip render readable colors in both selected and unselected states',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Wrap(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Теория'),
+                    selected: true,
+                    onSelected: (_) {},
+                  ),
+                  ChoiceChip(
+                    label: const Text('Формула'),
+                    selected: false,
+                    onSelected: (_) {},
+                  ),
+                  FilterChip(
+                    label: const Text('Все темы'),
+                    selected: true,
+                    onSelected: (_) {},
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.tune_rounded, size: 16),
+                    label: const Text('Симуляция'),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
-      expect(filterChip.selected, isTrue);
-      expect(filterChip.checkmarkColor, isNull); // inherits from theme
-    });
+        // Проверяем реальный отрендеренный цвет DefaultTextStyle для выбранного и невыбранного ChoiceChip
+        final selectedTextCtx = tester.element(find.text('Теория'));
+        expect(
+          DefaultTextStyle.of(selectedTextCtx).style.color,
+          equals(AppColors.textOnPrimary),
+        );
+
+        final unselectedTextCtx = tester.element(find.text('Формула'));
+        expect(
+          DefaultTextStyle.of(unselectedTextCtx).style.color,
+          equals(AppColors.textPrimary),
+        );
+
+        final actionTextCtx = tester.element(find.text('Симуляция'));
+        expect(
+          DefaultTextStyle.of(actionTextCtx).style.color,
+          equals(AppColors.textPrimary),
+        );
+
+        // Проверяем, что иконка ActionChip тёмная, а не белая на светлом фоне
+        final actionIconCtx = tester.element(find.byIcon(Icons.tune_rounded));
+        expect(
+          IconTheme.of(actionIconCtx).color,
+          equals(AppColors.primaryDark),
+        );
+      },
+    );
   });
 
   group('F13: 2. SimpleMarkdownText & Formulas', () {

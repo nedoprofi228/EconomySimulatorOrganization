@@ -78,34 +78,46 @@ abstract final class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.primaryLight,
+        backgroundColor: AppColors.surface,
         selectedColor: AppColors.primary,
+        secondarySelectedColor: AppColors.primary,
         disabledColor: AppColors.surfaceSubtle,
         checkmarkColor: AppColors.textOnPrimary,
-        secondaryLabelStyle: AppTextStyles.labelMedium.copyWith(
-          color: AppColors.textOnPrimary,
-        ),
-        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+        color: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppTextStyles.labelMedium.copyWith(
-              color: AppColors.textOnPrimary,
-            );
+            return AppColors.primary;
           }
           if (states.contains(WidgetState.disabled)) {
-            return AppTextStyles.labelMedium.copyWith(
-              color: AppColors.textMuted,
-            );
+            return AppColors.surfaceSubtle;
           }
-          return AppTextStyles.labelMedium.copyWith(
-            color: AppColors.primaryDark,
-          );
+          return AppColors.surface;
         }),
-        iconTheme: const IconThemeData(color: AppColors.textOnPrimary),
+        secondaryLabelStyle: AppTextStyles.labelMedium.copyWith(
+          color: AppColors.textOnPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        labelStyle: AppTextStyles.labelMedium.copyWith(
+          color: WidgetStateColor.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.textOnPrimary;
+            }
+            if (states.contains(WidgetState.disabled)) {
+              return AppColors.textMuted;
+            }
+            return AppColors.textPrimary;
+          }),
+        ),
+        iconTheme: const IconThemeData(color: AppColors.primaryDark, size: 18),
         padding: AppSpacing.chipPadding,
         shape: const RoundedRectangleBorder(
           borderRadius: AppSpacing.borderRadiusSm,
         ),
-        side: BorderSide.none,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: AppColors.primary, width: 1);
+          }
+          return const BorderSide(color: AppColors.cardBorder, width: 1);
+        }),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: AppColors.primary,

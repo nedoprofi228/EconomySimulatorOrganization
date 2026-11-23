@@ -18,7 +18,8 @@ class LessonBreakdownPage extends StatelessWidget {
     final lesson = getLessonById(lessonId) ?? kLessonL01;
     final formulas = lesson.blocks.whereType<FormulaBlock>().toList();
     final examples = lesson.blocks.whereType<ExampleBlock>().toList();
-    final shortLessonId = lesson.id.replaceAll('L0', '').replaceAll('L', '');
+    final simBlock = lesson.blocks.whereType<MiniSimBlock>().firstOrNull;
+    final quizBlock = lesson.blocks.whereType<QuizBlock>().firstOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,8 +56,9 @@ class LessonBreakdownPage extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.arrow_back_rounded, size: 16),
                     label: const Text('К мини-симуляции'),
-                    onPressed: () =>
-                        context.go('/book/lesson/simulation?id=${lesson.id}'),
+                    onPressed: () => context.go(
+                      '/book/lesson/simulation?id=${simBlock?.miniSimId ?? lesson.id}',
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   ActionChip(
@@ -68,8 +70,13 @@ class LessonBreakdownPage extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.quiz_outlined, size: 16),
                     label: const Text('Тест'),
-                    onPressed: () =>
-                        context.go('/book/quiz?id=qz_$shortLessonId'),
+                    onPressed: () {
+                      if (quizBlock != null) {
+                        context.go('/book/quiz?id=${quizBlock.quizId}');
+                      } else {
+                        context.go('/book/quiz');
+                      }
+                    },
                   ),
                 ],
               ),
