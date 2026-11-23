@@ -38,7 +38,16 @@ class _OrderSheetState extends State<OrderSheet> {
   void initState() {
     super.initState();
     final materials = widget.simulation.enterprise.preset.materials;
-    _selectedMaterialId = widget.initialMaterialId ?? materials.first.id;
+    var initId = widget.initialMaterialId;
+    if (initId == 'egg' && materials.any((m) => m.id == 'eggs')) {
+      initId = 'eggs';
+    } else if (initId == 'eggs' && materials.any((m) => m.id == 'egg')) {
+      initId = 'egg';
+    }
+    _selectedMaterialId =
+        (initId != null && materials.any((m) => m.id == initId))
+        ? initId
+        : materials.first.id;
     final mat = materials.firstWhere(
       (m) => m.id == _selectedMaterialId,
       orElse: () => materials.first,
@@ -60,6 +69,7 @@ class _OrderSheetState extends State<OrderSheet> {
         return 'Маслозавод';
       case 'sugar':
         return 'Сахарный комбинат';
+      case 'egg':
       case 'eggs':
         return 'Птицефабрика';
       case 'packaging':
@@ -74,9 +84,17 @@ class _OrderSheetState extends State<OrderSheet> {
     final enterprise = widget.simulation.enterprise;
     final mat = _currentMaterial;
 
-    // Расчёт стоимости заказа
-    final costNet = Money((_quantity * mat.priceNet.kopecks).round());
-    final vat = costNet.vatOnNet(mat.vatRateBp);
+    // Расчёт стоимости заказа с учётом инфляции
+    final mult =
+        (enterprise.materialPriceMultipliers['all'] ?? 1.0) *
+        (enterprise.materialPriceMultipliers[mat.id] ?? 1.0);
+    final effectivePrice = mult == 1.0
+        ? mat.priceNet
+        : mat.priceNet.multiplyRate(mult);
+    final costNet = Money((_quantity * effectivePrice.kopecks).round());
+    final vat = enterprise.settings.tax.isVatEnabled
+        ? costNet.percentBp(mat.vatRateBp)
+        : Money.zero;
     final totalPayable = costNet + vat;
 
     // Расчёт дат поставки и оплаты
@@ -254,7 +272,7 @@ class _OrderSheetState extends State<OrderSheet> {
                         border: Border.all(color: AppColors.cardBorder),
                       ),
                       child: Text(
-                        formatMoney(mat.priceNet),
+                        formatMoney(effectivePrice),
                         style: AppTextStyles.titleMedium,
                       ),
                     ),
@@ -332,6 +350,84 @@ class _OrderSheetState extends State<OrderSheet> {
               ],
             ),
           ),
+
+          // Блок проверки денег для предоплаты (U02)
+          if (mat.isPrepayment) ...[
+            Builder(
+              builder: (context) {
+                final remainingCash = enterprise.totalCash - totalPayable;
+                final isNegative = remainingCash < Money.zero;
+                final isLow = remainingCash < const Money(500000); // < 5 000 Br
+
+                Color bgColor;
+                Color textColor;
+                Border border;
+                IconData icon;
+                String note;
+
+                if (isNegative) {
+                  bgColor = AppColors.dangerLight;
+                  textColor = AppColors.danger;
+                  border = Border.all(color: AppColors.danger);
+                  icon = Icons.error_outline;
+                  note = 'Внимание: предоплата уведёт счёт в овердрафт!';
+                } else if (isLow) {
+                  bgColor = AppColors.warningLight;
+                  textColor = AppColors.warning;
+                  border = Border.all(color: AppColors.warning);
+                  icon = Icons.warning_amber_rounded;
+                  note =
+                      'Внимание: остаток денег ниже 5 000 Br (риск кассового разрыва)';
+                } else {
+                  bgColor = AppColors.surfaceSubtle;
+                  textColor = AppColors.textSecondary;
+                  border = Border.all(color: AppColors.cardBorder);
+                  icon = Icons.account_balance_wallet_outlined;
+                  note = '';
+                }
+
+                return Container(
+                  margin: const EdgeInsets.only(top: AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(10),
+                    border: border,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, color: textColor, size: 20),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Остаток на счёте после предоплаты: ${formatMoney(remainingCash)}',
+                              style: AppTextStyles.labelMedium.copyWith(
+                                color: textColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if (note.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                note,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: textColor,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
 
           // Карточки сроков поставки и оплаты

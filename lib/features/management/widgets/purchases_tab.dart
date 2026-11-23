@@ -6,16 +6,20 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/format/money_format.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
 import 'decision_preview_card.dart';
 import 'order_sheet.dart';
+import 'supply_calendar_card.dart';
+import 'supply_rule_sheet.dart';
 
-/// Вкладка «Закупки и склад» (макет N05_inventory_purchases, SCREENS.md §22).
+/// Вкладка «Закупки и склад» (макет N05_inventory_purchases, SCREENS.md §22, U02).
 class PurchasesTab extends StatelessWidget {
   final Simulation simulation;
   final ManagementState state;
@@ -28,10 +32,49 @@ class PurchasesTab extends StatelessWidget {
     required this.cubit,
   });
 
+  void _openSupplyRuleSheet(BuildContext context, String materialId) {
+    final simBloc = context.read<SimulationBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+        value: simBloc,
+        child: SupplyRuleSheet(simulation: simulation, materialId: materialId),
+      ),
+    );
+  }
+
+  void _openOrderSheet(BuildContext context, [String? initialMaterialId]) {
+    final simBloc = context.read<SimulationBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+        value: simBloc,
+        child: OrderSheet(
+          simulation: simulation,
+          initialMaterialId: initialMaterialId,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final enterprise = simulation.enterprise;
     final isAutoOrder = state.draftAutoOrder ?? enterprise.isAutoOrderEnabled;
+
+    final forecasts = buildSupplyForecast(
+      enterprise: enterprise,
+      overridePlans: state.draftPlans,
+      overrideAutoOrder: state.draftAutoOrder,
+    );
+
+    final pendingOrders = enterprise.orders
+        .where((o) => !o.isDelivered)
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -135,9 +178,183 @@ class PurchasesTab extends StatelessWidget {
             ),
           ),
 
+          if (!isAutoOrder || state.draftAutoOrder != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Text(
+                'Автозаказ выключен — настройте правила по материалам ниже или оформляйте заказы вручную',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: AppSpacing.md),
+
+          // 2. 14-дневный календарь просадки сырья (U02)
+          SupplyCalendarCard(
+            forecasts: forecasts,
+            onMaterialTap: (matId) => _openSupplyRuleSheet(context, matId),
+            onQuickOrderTap: (matId) => _openOrderSheet(context, matId),
+          ),
+
           const SizedBox(height: AppSpacing.lg),
 
-          // 2. Секция «Материалы»
+          // 3. Секция «Заказы в пути» (U02)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Заказы в пути',
+                    style: AppTextStyles.headlineMedium,
+                  ),
+                  if (pendingOrders.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${pendingOrders.length}',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+
+          if (pendingOrders.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_shipping_outlined,
+                    color: AppColors.textSecondary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Сейчас активных доставок нет',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...pendingOrders.map((order) {
+              final mat = enterprise.preset.materials.firstWhere(
+                (m) => m.id == order.materialId,
+                orElse: () => enterprise.preset.materials.first,
+              );
+              final paymentStatus = order.isPaid
+                  ? 'Оплачено (предоплата)'
+                  : 'Оплата до ${formatSimDate(order.paymentDueDate)}';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.local_shipping,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(mat.name, style: AppTextStyles.titleMedium),
+                              Text(
+                                '${_formatQuantity(order.quantity)} ${mat.unit}',
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Поставка: ${formatSimDate(order.deliveryDate)}',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                formatMoney(order.totalCostGross),
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            paymentStatus,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: order.isPaid
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // 4. Секция «Материалы»
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -239,9 +456,10 @@ class PurchasesTab extends StatelessWidget {
                   ),
                 ),
 
-                // Строки материалов
+                // Строки материалов (кликабельные)
                 ...enterprise.preset.materials.map((m) {
                   final stock = enterprise.materialStock[m.id] ?? 0.0;
+                  final onOrder = enterprise.materialOnOrder(m.id);
                   final dailyConsumption = _calcDailyConsumption(
                     enterprise,
                     m.id,
@@ -252,56 +470,78 @@ class PurchasesTab extends StatelessWidget {
                   final rop = (m.deliveryDays + 2) * dailyConsumption;
                   final isWarning = stock <= rop;
 
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: AppColors.divider, width: 0.5),
+                  return InkWell(
+                    onTap: () => _openSupplyRuleSheet(context, m.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Text(m.name, style: AppTextStyles.bodyMedium),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: AppColors.divider, width: 0.5),
                         ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            '${_formatQuantity(stock)} ${m.unit}',
-                            textAlign: TextAlign.right,
-                            style: AppTextStyles.bodyMedium,
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            daysOfStock > 100
-                                ? '>99'
-                                : daysOfStock.toStringAsFixed(1),
-                            textAlign: TextAlign.right,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: isWarning
-                                  ? AppColors.warning
-                                  : AppColors.textPrimary,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              m.name,
+                              style: AppTextStyles.bodyMedium,
                             ),
                           ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            '${_formatQuantity(rop)} ${m.unit}',
-                            textAlign: TextAlign.right,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textSecondary,
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${_formatQuantity(stock)} ${m.unit}',
+                                  textAlign: TextAlign.right,
+                                  style: AppTextStyles.bodyMedium,
+                                ),
+                                if (onOrder > 0)
+                                  Text(
+                                    '(+${_formatQuantity(onOrder)} в пути)',
+                                    textAlign: TextAlign.right,
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: AppColors.primary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              daysOfStock > 100
+                                  ? '>99'
+                                  : daysOfStock.toStringAsFixed(1),
+                              textAlign: TextAlign.right,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: isWarning
+                                    ? AppColors.warning
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              '${_formatQuantity(rop)} ${m.unit}',
+                              textAlign: TextAlign.right,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }),
@@ -313,7 +553,7 @@ class PurchasesTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: Text(
-              'Расчёт точки заказа учитывает доставку и страховой запас на 2 дня. Прочие остатки взяты из пресета.',
+              'Расчёт точки заказа учитывает доставку и страховой запас на 2 дня. Нажмите на строку для настройки правил.',
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
                 fontSize: 11,
@@ -323,7 +563,7 @@ class PurchasesTab extends StatelessWidget {
 
           const SizedBox(height: AppSpacing.lg),
 
-          // 3. Секция «Поставщики»
+          // 5. Секция «Поставщики» (кликабельные)
           const Text('Поставщики', style: AppTextStyles.headlineMedium),
           const SizedBox(height: AppSpacing.sm),
 
@@ -335,88 +575,81 @@ class PurchasesTab extends StatelessWidget {
                 ? 'Предоплата'
                 : 'Отсрочка ${m.deferredPaymentDays} дней';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.local_shipping_outlined,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _getSupplierDisplayName(m),
-                          style: AppTextStyles.titleMedium,
-                        ),
-                        Text(
-                          paymentLabel,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      deliveryLabel,
-                      style: AppTextStyles.labelSmall.copyWith(
+            return InkWell(
+              onTap: () => _openSupplyRuleSheet(context, m.id),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.local_shipping_outlined,
                         color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
+                        size: 20,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _getSupplierDisplayName(m),
+                            style: AppTextStyles.titleMedium,
+                          ),
+                          Text(
+                            paymentLabel,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        deliveryLabel,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           }),
 
           const SizedBox(height: AppSpacing.md),
 
-          // 4. Кнопка «+ Оформить заказ»
+          // 6. Кнопка «+ Оформить заказ»
           OutlinedButton.icon(
             key: const Key('order_material_button'),
-            onPressed: () {
-              final simBloc = context.read<SimulationBloc>();
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (ctx) => BlocProvider<SimulationBloc>.value(
-                  value: simBloc,
-                  child: OrderSheet(simulation: simulation),
-                ),
-              );
-            },
+            onPressed: () => _openOrderSheet(context),
             icon: const Icon(Icons.add, color: AppColors.primary),
             label: Text(
               'Оформить заказ',
