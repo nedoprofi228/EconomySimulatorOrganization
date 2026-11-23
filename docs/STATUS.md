@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: F09
-- Следующая задача: F10 (интеграционный аудит месяца и релизная сборка)
+- Последняя готовая задача: F10
+- Следующая задача: Все задачи F01–F10 полностью завершены
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 552 теста прошло, 0 упало (All tests passed!)
-- Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 56.8 MB)
+- `flutter test`: 556 тестов прошло, 0 упало (All tests passed!)
+- Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 57.4 MB)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| F10 | готово | 2026-11-23 | format ok, analyze 0, test 556/556 pass, apk release ok | — | Интеграционный эталонный тест test/engine/month_audit_test.dart: 120-дневный прогон пресета пекарни без шума и инфляции с полной сверкой с ECONOMIC_MODEL.md §11.8 (ФОТ 11 400 Br, остаток к выплате 5 244 Br, ФСЗН 34%+1% 3 990 Br, Белгосстрах 68.40 Br, подоходный 1 482 Br, амортизация 950 Br, постоянные затраты 21 911 Br, Кмд ~ 70%, тождество маржинальной и операционной прибыли до копейки, проценты 350 Br, налог на прибыль янв/фев 0, закрытие Q1 31.03 с зачётом сч. 18 и начислением налога 20% после закрытия сч. 20, уплата НДС и налога на прибыль 22.04, остаток кредита 27 251.04 Br на 15.04); замена tear-off sim.stateHash на вызовы в test/scenario_e_test.dart; ориентиры 30-дневных прогнозов E01, E03, E04, E07 по EVENTS.md §4 п.7 (в пределах ±15%); сквозной триггер E04_oven_breakdown из EquipmentWearSystem; сквозной триггер E08_payment_delay по завершении 60 дней контракта E07 до автооплаты; релизная сборка APK (57.4 MB) |
 | F09 | готово | 2026-11-23 | format ok, analyze 0, test 552/552 pass | — | Редактирование ключевых параметров в SettingsPage (время, шум спроса, инфляция, налоги, аванс/расчёт, МЗП, амортизация, рефинансирование, овердрафт, кризис), загрузка сохранённых настроек при новой игре в GameSetupPage, динамический символ валюты defaultCurrencySymbol (Br/BYN/руб.) в MoneyFormat/MoneyText и синхронизация в SimulationBloc, контекстные переходы '?' в уроки из отчётов (PnlReportTab -> L07, MarginReportTab -> L02, BalanceReportTab/PaymentCalendarPage -> L08, PayrollTaxesPage -> L06, EquipmentTab -> L04, PurchasesTab -> L05), предупреждение о МЗП (858 Br) в StaffTab и HireSheet, 6 новых widget-тестов |
 | F08 | готово | 2026-11-23 | format ok, analyze 0, test 546/546 pass | — | Удаление видимых debug-бейджей макетов (замена на невидимые маркеры), скрытие инструментов разработчика в MorePage вне debug-режима, вынос захардкоженных цветов в AppColors (0 вызовов Color(0x в lib/features/), DecisionHistoryPage с нормальным русским описанием всех 10 подтипов Decision и историей событий, динамический заголовок в ReportsPage, замена 4 StubScreen в AppRouter на AboutPage, DecisionDetailPage, LessonSummaryPage и SimulationPage (StubScreen остался только для 404_not_found), 7 новых widget-тестов |
 | F07 | готово | 2026-11-23 | format ok, analyze 0, test 539/539 pass | — | Маршрутизация книги с передачей параметров (?id, fromEnterprise), открытие всех уроков MVP включая L02 из Раздела 8, динамический разбор формул в LessonBreakdownPage по урокам с сохранением эталона L01, рабочие вкладки/чипы и динамический прогресс в LessonTheoryPage, подстановка данных предприятия в мини-симуляции (useEnterpriseData), персистентность BookProgressCubit через SaveStorage с сохранением ошибочных тем (mistakeTopics) |

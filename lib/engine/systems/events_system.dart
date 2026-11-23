@@ -402,8 +402,11 @@ class EventsSystem implements SimulationSubsystem {
           final unitCostKopecks = curBookValue.kopecks / curStock;
           final deductUnits = min(contract.qtyPerDay, curStock);
           costToDeduct = Money((deductUnits * unitCostKopecks).round());
+          if (costToDeduct > curBookValue) {
+            costToDeduct = curBookValue;
+          }
         } else {
-          costToDeduct = Money(contract.qtyPerDay * 50);
+          costToDeduct = Money.zero;
         }
 
         if (costToDeduct > Money.zero) {

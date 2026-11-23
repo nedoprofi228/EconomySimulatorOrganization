@@ -132,7 +132,7 @@ void main() {
         // ---------------------------------------------------------------------
         // 4. Сравнить два сценария («Что будет, если?»)
         // ---------------------------------------------------------------------
-        final stateHashBeforeScenarios = sim.stateHash;
+        final stateHashBeforeScenarios = sim.stateHash();
 
         final baseForecast = runForecast(
           simulation: sim,
@@ -178,7 +178,7 @@ void main() {
         );
 
         // Гарантия чистоты: прогноз не меняет основное состояние симуляции
-        expect(sim.stateHash, stateHashBeforeScenarios);
+        expect(sim.stateHash(), stateHashBeforeScenarios);
 
         // ---------------------------------------------------------------------
         // 5. Открыть финансовые отчёты и историю причин

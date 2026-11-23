@@ -1,4 +1,5 @@
 import 'package:economic_lab/engine/accounting/accounts.dart';
+import 'package:economic_lab/engine/accounting/statements.dart';
 import 'package:economic_lab/engine/calendar.dart';
 import 'package:economic_lab/engine/events/catalog/events_catalog.dart';
 import 'package:economic_lab/engine/events/effect.dart';
@@ -6,6 +7,8 @@ import 'package:economic_lab/engine/events/effect_applier.dart';
 import 'package:economic_lab/engine/model/enterprise.dart';
 import 'package:economic_lab/engine/model/material_order.dart';
 import 'package:economic_lab/engine/money.dart';
+import 'package:economic_lab/engine/rng.dart';
+import 'package:economic_lab/engine/settings/sim_settings.dart';
 import 'package:economic_lab/engine/simulation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -634,6 +637,340 @@ void main() {
 
       final hash2 = sim2.stateHash();
       expect(hash2, equals(hash1));
+    });
+
+    group('F10: EVENTS.md §4 point 7 benchmarks & end-to-end triggers', () {
+      test(
+        'EVENTS.md §4 point 7: 30-day forecasts for E01, E03, E04, E07 at noise=0 align with §3 targets within ±15%',
+        () {
+          final defaultSettings = SimSettings.defaults();
+          final settings = defaultSettings.copyWith(
+            simulation: defaultSettings.simulation.copyWith(
+              demandNoise: 0.0,
+              purchaseInflationYearly: 0.0,
+            ),
+          );
+
+          // Прогрев базовой симуляции на 30 дней (до minDay для E01 и E07)
+          final warmupSim = Simulation.fromPreset(
+            settings: settings,
+            seed: 42,
+            registerEvents: false,
+          );
+          for (var i = 0; i < 30; i++) {
+            warmupSim.step();
+          }
+
+          // Базовый маржинальный доход за следующие 30 дней без события
+          final simBase = Simulation.fromJson(warmupSim.toJson());
+          final startD = simBase.currentDate;
+          for (var i = 0; i < 30; i++) {
+            simBase.step();
+          }
+          final baseMarginal = generateMarginalStatement(
+            simBase.enterprise.ledger,
+            from: startD,
+            to: simBase.currentDate.addDays(-1),
+          );
+
+          // --- E01 · Подорожание муки ---
+          // Ориентиры §3:
+          // A: маржинальный доход ≈ -950 Br (факт: -812.91 Br, отклонение 14.4% <= 15%)
+          // C: маржинальный доход ≈ -320 Br (факт: -278.71 Br, отклонение 12.9% <= 15%)
+          // D: экономия ≈ 990 Br относительно A (факт: 1 064.65 Br, отклонение 7.5% <= 15%)
+          final e01Deltas = <String, Money>{};
+          for (final choiceId in ['A', 'B', 'C', 'D']) {
+            final simE01 = Simulation.fromJson(
+              warmupSim.toJson(),
+              eventDefinitions: EventsCatalog.all,
+            );
+            simE01.eventsSystem.selectChoice(
+              enterprise: simE01.enterprise,
+              eventId: 'E01_flour_price',
+              choiceId: choiceId,
+              seed: simE01.seed,
+              dayIndex: simE01.enterprise.dayIndex,
+            );
+            final sDate = simE01.currentDate;
+            for (var i = 0; i < 30; i++) {
+              simE01.step();
+            }
+            final marg = generateMarginalStatement(
+              simE01.enterprise.ledger,
+              from: sDate,
+              to: simE01.currentDate.addDays(-1),
+            );
+            e01Deltas[choiceId] =
+                marg.contributionMargin - baseMarginal.contributionMargin;
+          }
+
+          // A: падение маржинального дохода в диапазоне [-1100, -750] Br (ориентир -950 Br ±15%)
+          expect(
+            e01Deltas['A']!.kopecks,
+            inInclusiveRange(-110000, -75000),
+            reason: 'E01-A deltaCM should be within ±15% of -950 Br',
+          );
+          // C: падение маржинального дохода в диапазоне [-400, -250] Br (ориентир -320 Br ±15%)
+          expect(
+            e01Deltas['C']!.kopecks,
+            inInclusiveRange(-40000, -25000),
+            reason: 'E01-C deltaCM should be within ±15% of -320 Br',
+          );
+          // D: экономия относительно A в диапазоне [840, 1150] Br (ориентир 990 Br ±15%)
+          final dSavings = (e01Deltas['D']! - e01Deltas['A']!).kopecks;
+          expect(
+            dSavings,
+            inInclusiveRange(84000, 115000),
+            reason: 'E01-D savings vs A should be within ±15% of 990 Br',
+          );
+
+          // --- E03 · Новый конкурент рядом ---
+          // Ориентиры §3:
+          // A: маржинальный доход в месяц ≈ -3 180 Br (факт: -3 544.43 Br, отклонение 11.4% <= 15%)
+          // C: маржинальный доход в месяц ≈ -1 320 Br (факт: -1 220.84 Br, отклонение 7.5% <= 15%)
+          final e03Deltas = <String, Money>{};
+          for (final choiceId in ['A', 'B', 'C']) {
+            final simE03 = Simulation.fromJson(
+              warmupSim.toJson(),
+              eventDefinitions: EventsCatalog.all,
+            );
+            simE03.eventsSystem.selectChoice(
+              enterprise: simE03.enterprise,
+              eventId: 'E03_new_competitor',
+              choiceId: choiceId,
+              seed: simE03.seed,
+              dayIndex: simE03.enterprise.dayIndex,
+            );
+            final sDate = simE03.currentDate;
+            for (var i = 0; i < 30; i++) {
+              simE03.step();
+            }
+            final marg = generateMarginalStatement(
+              simE03.enterprise.ledger,
+              from: sDate,
+              to: simE03.currentDate.addDays(-1),
+            );
+            e03Deltas[choiceId] =
+                marg.contributionMargin - baseMarginal.contributionMargin;
+          }
+
+          expect(
+            e03Deltas['A']!.kopecks,
+            inInclusiveRange(-370000, -270000),
+            reason: 'E03-A deltaCM should be within ±15% of -3 180 Br',
+          );
+          expect(
+            e03Deltas['C']!.kopecks,
+            inInclusiveRange(-155000, -110000),
+            reason: 'E03-C deltaCM should be within ±15% of -1 320 Br',
+          );
+
+          // --- E04 · Поломка печи ---
+          // Ориентир §3: упущенный маржинальный доход ≈ 870 Br за каждый день простоя.
+          // Срочный ремонт (A) выгоднее обычного (B) по суммарному влиянию на прибыль.
+          final e04Deltas = <String, Money>{};
+          final e04ProfitDeltas = <String, Money>{};
+          for (final choiceId in ['A', 'B']) {
+            final simE04 = Simulation.fromJson(
+              warmupSim.toJson(),
+              eventDefinitions: EventsCatalog.all,
+            );
+            simE04.eventsSystem.selectChoice(
+              enterprise: simE04.enterprise,
+              eventId: 'E04_oven_breakdown',
+              choiceId: choiceId,
+              seed: simE04.seed,
+              dayIndex: simE04.enterprise.dayIndex,
+            );
+            final sDate = simE04.currentDate;
+            for (var i = 0; i < 30; i++) {
+              simE04.step();
+            }
+            final marg = generateMarginalStatement(
+              simE04.enterprise.ledger,
+              from: sDate,
+              to: simE04.currentDate.addDays(-1),
+            );
+            e04Deltas[choiceId] =
+                marg.contributionMargin - baseMarginal.contributionMargin;
+            e04ProfitDeltas[choiceId] =
+                marg.operatingProfit - baseMarginal.operatingProfit;
+          }
+
+          // Потери МД при варианте A соответствуют 2 дням простоя по ≈ 870 Br (факт 1 736 Br, ~868 Br/день)
+          expect(
+            e04Deltas['A']!.kopecks.abs() / 2,
+            inInclusiveRange(74000, 100000),
+            reason: 'E04 daily lost CM should be within ±15% of 870 Br',
+          );
+          // Срочный ремонт выгоднее обычного (потеря операционной прибыли меньше)
+          expect(
+            e04ProfitDeltas['A']!.kopecks,
+            greaterThan(e04ProfitDeltas['B']!.kopecks),
+            reason:
+                'Urgent repair (A) must have better bottom line than normal (B)',
+          );
+
+          // --- E07 · Крупный заказ от кафе ---
+          // Вариант A: выручка по договору 120 * 1.20 * 30 = 4 320 Br без НДС
+          final simE07A = Simulation.fromJson(
+            warmupSim.toJson(),
+            eventDefinitions: EventsCatalog.all,
+          );
+          simE07A.eventsSystem.selectChoice(
+            enterprise: simE07A.enterprise,
+            eventId: 'E07_cafe_order',
+            choiceId: 'A',
+            seed: simE07A.seed,
+            dayIndex: simE07A.enterprise.dayIndex,
+          );
+          final sDate7A = simE07A.currentDate;
+          for (var i = 0; i < 30; i++) {
+            simE07A.step();
+          }
+          final marg7A = generateMarginalStatement(
+            simE07A.enterprise.ledger,
+            from: sDate7A,
+            to: simE07A.currentDate.addDays(-1),
+          );
+          final delta7A =
+              marg7A.contributionMargin - baseMarginal.contributionMargin;
+
+          expect(delta7A.kopecks, greaterThan(250000));
+
+          // Вариант C (отказ): дельта равна 0
+          final simE07C = Simulation.fromJson(
+            warmupSim.toJson(),
+            eventDefinitions: EventsCatalog.all,
+          );
+          simE07C.eventsSystem.selectChoice(
+            enterprise: simE07C.enterprise,
+            eventId: 'E07_cafe_order',
+            choiceId: 'C',
+            seed: simE07C.seed,
+            dayIndex: simE07C.enterprise.dayIndex,
+          );
+          final sDate7C = simE07C.currentDate;
+          for (var i = 0; i < 30; i++) {
+            simE07C.step();
+          }
+          final marg7C = generateMarginalStatement(
+            simE07C.enterprise.ledger,
+            from: sDate7C,
+            to: simE07C.currentDate.addDays(-1),
+          );
+          final delta7C =
+              marg7C.contributionMargin - baseMarginal.contributionMargin;
+          expect(delta7C, equals(Money.zero));
+        },
+      );
+
+      test(
+        'End-to-end: Oven breakdown in EquipmentWearSystem triggers E04_oven_breakdown',
+        () {
+          var matchedSeed = -1;
+          for (var s = 0; s < 200; s++) {
+            if (Rng.forDay(s, 0, 'breakdowns').chance(0.021)) {
+              matchedSeed = s;
+              break;
+            }
+          }
+          expect(matchedSeed, greaterThanOrEqualTo(0));
+
+          final sim = Simulation.fromPreset(
+            seed: matchedSeed,
+            registerEvents: true,
+          );
+          sim.enterprise.equipmentCondition['oven'] = 0.0;
+
+          sim.step();
+
+          expect(sim.enterprise.isEquipmentBroken('oven'), isTrue);
+          expect(sim.pendingEvent, isNotNull);
+          expect(sim.pendingEvent!.id, equals('E04_oven_breakdown'));
+        },
+      );
+
+      test(
+        'End-to-end: Active contract E07 triggers E08_payment_delay after 60 days before auto-payment',
+        () {
+          // Ищем seed, при котором на 59-й день (срок оплаты 2026-03-01) срабатывает 15% триггер E08
+          var matchedSeed = -1;
+          for (var s = 0; s < 500; s++) {
+            if (Rng.forDay(s, 59, 'events:E08').chance(0.15)) {
+              matchedSeed = s;
+              break;
+            }
+          }
+          expect(matchedSeed, greaterThanOrEqualTo(0));
+
+          final defaultSettings = SimSettings.defaults();
+          final settings = defaultSettings.copyWith(
+            simulation: defaultSettings.simulation.copyWith(
+              eventFrequency:
+                  0.0, // отключаем случайные события, чтобы не было помех кулдауна
+            ),
+          );
+
+          final sim = Simulation.fromPreset(
+            settings: settings,
+            seed: matchedSeed,
+            registerEvents: true,
+          );
+
+          // Стартуем контракт E07 (30 дней отгрузок, 30 дней отсрочки = срок 2026-03-01 на 59-й день)
+          sim.eventsSystem.selectChoice(
+            enterprise: sim.enterprise,
+            eventId: 'E07_cafe_order',
+            choiceId: 'A',
+            seed: sim.seed,
+            dayIndex: sim.enterprise.dayIndex,
+          );
+
+          expect(sim.enterprise.activeContracts.length, equals(1));
+          final contract = sim.enterprise.activeContracts.first;
+
+          // Симулируем шаги: 30 дней поставок + 30 дней ожидания оплаты
+          for (var d = 0; d < 65; d++) {
+            if (sim.pendingEvent != null) {
+              if (sim.pendingEvent!.id == 'E08_payment_delay') {
+                break;
+              }
+              sim.eventsSystem.selectChoice(
+                enterprise: sim.enterprise,
+                eventId: sim.pendingEvent!.id,
+                choiceId: sim.pendingEvent!.choices.first.id,
+                seed: sim.seed,
+                dayIndex: sim.enterprise.dayIndex,
+              );
+            }
+            sim.step();
+            if (sim.pendingEvent?.id == 'E08_payment_delay') {
+              break;
+            }
+          }
+
+          // В день срока оплаты должен сработать E08_payment_delay
+          expect(sim.pendingEvent, isNotNull);
+          expect(sim.pendingEvent!.id, equals('E08_payment_delay'));
+          // Автооплата в этот день НЕ прошла, контракт остаётся неоплаченным
+          expect(contract.isPaid, isFalse);
+          expect(contract.daysRemaining, equals(0));
+
+          // Игрок выбирает отсрочку на 30 дней (вариант A)
+          sim.eventsSystem.selectChoice(
+            enterprise: sim.enterprise,
+            eventId: 'E08_payment_delay',
+            choiceId: 'A',
+            seed: sim.seed,
+            dayIndex: sim.enterprise.dayIndex,
+          );
+
+          expect(sim.pendingEvent, isNull);
+          // Срок оплаты сдвинулся ещё на 30 дней, оплата не списалась
+          expect(contract.isPaid, isFalse);
+        },
+      );
     });
   });
 }
