@@ -1972,6 +1972,293 @@ class _Nt53MaterialIntensityTask extends NumericTaskDefinition {
 }
 
 // ============================================================================
+// B03: Раздел 3 Оборотные средства и закупки
+// ============================================================================
+
+class _Nt31CccTask extends NumericTaskDefinition {
+  const _Nt31CccTask()
+    : super(
+        id: 'nt_3_1_ccc',
+        lessonId: '3.1',
+        title: 'Финансовый цикл (CCC)',
+        template:
+            'Оборот запасов DIO составляет {DIO} дн., период дебиторки DSO — {DSO} дн., отсрочка кредиторки DPO — {DPO} дн. Найдите продолжительность финансового цикла (CCC) в днях.',
+        params: const [
+          NumericTaskParam(
+            name: 'DIO',
+            label: 'Оборот запасов',
+            unit: 'дн.',
+            min: 3,
+            max: 20,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'DSO',
+            label: 'Сбор дебиторки',
+            unit: 'дн.',
+            min: 1,
+            max: 10,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'DPO',
+            label: 'Отсрочка поставщиков',
+            unit: 'дн.',
+            min: 5,
+            max: 30,
+            step: 1,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F_cash_conversion_cycle',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final dio = params[0].generateValue(rng);
+    final dso = params[1].generateValue(rng);
+    final dpo = params[2].generateValue(rng);
+    return instantiateWithParams({'DIO': dio, 'DSO': dso, 'DPO': dpo});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final dio = (values['DIO'] ?? 5.0).roundToDouble();
+    final dso = (values['DSO'] ?? 1.0).roundToDouble();
+    final dpo = (values['DPO'] ?? 10.0).roundToDouble();
+
+    final ccc = cashConversionCycleDays(
+      dioDays: dio,
+      dsoDays: dso,
+      dpoDays: dpo,
+    ).valueOrThrow;
+
+    final question = template
+        .replaceAll('{DIO}', dio.toStringAsFixed(0))
+        .replaceAll('{DSO}', dso.toStringAsFixed(0))
+        .replaceAll('{DPO}', dpo.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'DIO': dio, 'DSO': dso, 'DPO': dpo},
+      targets: [
+        NumericTaskTarget(
+          key: 'ccc',
+          label: 'Финансовый цикл (CCC)',
+          unit: 'дней',
+          expectedValue: ccc,
+          tolerance: 0.1,
+          decimals: 0,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула финансового цикла',
+          formulaTex: r'CCC = DIO + DSO - DPO',
+          explanation:
+              'Складываем срок оборота запасов и дебиторки и вычитаем отсрочку поставщиков: '
+              '${dio.toStringAsFixed(0)} + ${dso.toStringAsFixed(0)} - ${dpo.toStringAsFixed(0)} = ${ccc.toStringAsFixed(0)} дн.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt33RopTask extends NumericTaskDefinition {
+  const _Nt33RopTask()
+    : super(
+        id: 'nt_3_3_rop',
+        lessonId: '3.3',
+        title: 'Точка заказа (ROP)',
+        template:
+            'Среднедневной расход муки составляет {D} кг/день. Срок поставки L — {L} дн., норма страхового запаса — {S} дн. Рассчитайте точку заказа (ROP) в кг.',
+        params: const [
+          NumericTaskParam(
+            name: 'D',
+            label: 'Дневной расход',
+            unit: 'кг/день',
+            min: 50,
+            max: 150,
+            step: 5,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'L',
+            label: 'Срок поставки',
+            unit: 'дней',
+            min: 1,
+            max: 5,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'S',
+            label: 'Страховой запас',
+            unit: 'дней',
+            min: 1,
+            max: 3,
+            step: 1,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F_reorder_point',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final d = params[0].generateValue(rng);
+    final l = params[1].generateValue(rng);
+    final s = params[2].generateValue(rng);
+    return instantiateWithParams({'D': d, 'L': l, 'S': s});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final d = values['D'] ?? 95.0;
+    final l = values['L'] ?? 2.0;
+    final s = values['S'] ?? 2.0;
+
+    final rop = reorderPoint(
+      dailyConsumption: d,
+      leadTimeDays: l,
+      safetyStockDays: s,
+    ).valueOrThrow;
+
+    final question = template
+        .replaceAll('{D}', d.toStringAsFixed(0))
+        .replaceAll('{L}', l.toStringAsFixed(0))
+        .replaceAll('{S}', s.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'D': d, 'L': l, 'S': s},
+      targets: [
+        NumericTaskTarget(
+          key: 'rop',
+          label: 'Точка заказа (ROP)',
+          unit: 'кг',
+          expectedValue: rop,
+          tolerance: 0.1,
+          decimals: 0,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Точка заказа (ROP)',
+          formulaTex: r'ROP = (L + S_{страх}) \cdot d',
+          explanation:
+              'Складываем срок доставки и страховой запас, затем умножаем на дневной расход: '
+              '(${l.toStringAsFixed(0)} + ${s.toStringAsFixed(0)}) * ${d.toStringAsFixed(0)} = ${rop.toStringAsFixed(0)} кг.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt33EoqTask extends NumericTaskDefinition {
+  const _Nt33EoqTask()
+    : super(
+        id: 'nt_3_3_eoq',
+        lessonId: '3.3',
+        title: 'Оптимальная партия заказа (EOQ)',
+        template:
+            'Потребность за период D составляет {D} ед., затраты на заказ S — {S} Br, затраты на хранение единицы H — {H} Br. Рассчитайте оптимальный размер заказа (EOQ) по формуле Уилсона.',
+        params: const [
+          NumericTaskParam(
+            name: 'D',
+            label: 'Потребность за период',
+            unit: 'ед.',
+            min: 1000,
+            max: 5000,
+            step: 200,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'S',
+            label: 'Затраты на заказ',
+            unit: 'Br',
+            min: 20,
+            max: 80,
+            step: 5,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'H',
+            label: 'Затраты на хранение',
+            unit: 'Br/ед.',
+            min: 0.20,
+            max: 2.0,
+            step: 0.10,
+            decimals: 2,
+          ),
+        ],
+        answerFormulaId: 'F_economic_order_quantity',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final d = params[0].generateValue(rng);
+    final s = params[1].generateValue(rng);
+    final h = params[2].generateValue(rng);
+    return instantiateWithParams({'D': d, 'S': s, 'H': h});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final d = values['D'] ?? 2860.0;
+    final s = values['S'] ?? 40.0;
+    final h = values['H'] ?? 0.40;
+
+    final eoq = economicOrderQuantity(
+      periodDemand: d,
+      orderCost: Money.fromByn(s),
+      holdingCostPerUnit: Money.fromByn(h),
+    ).valueOrThrow;
+    final roundedEoq = eoq.roundToDouble();
+
+    final question = template
+        .replaceAll('{D}', d.toStringAsFixed(0))
+        .replaceAll('{S}', s.toStringAsFixed(0))
+        .replaceAll('{H}', h.toStringAsFixed(2));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'D': d, 'S': s, 'H': h},
+      targets: [
+        NumericTaskTarget(
+          key: 'eoq',
+          label: 'Оптимальная партия (EOQ)',
+          unit: 'ед.',
+          expectedValue: roundedEoq,
+          tolerance: 1.0,
+          decimals: 0,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула Уилсона (EOQ)',
+          formulaTex: r'EOQ = \sqrt{\frac{2 \cdot D \cdot S}{H}}',
+          explanation:
+              'Считаем: sqrt(2 * ${d.toStringAsFixed(0)} * ${s.toStringAsFixed(0)} / ${h.toStringAsFixed(2)}) = '
+              '${eoq.toStringAsFixed(1)} ≈ ${roundedEoq.toStringAsFixed(0)} ед.',
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
 // Канонические тесты MVP (L01..L09)
 // ============================================================================
 
@@ -2608,6 +2895,151 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt53MaterialIntensityTask()],
+  ),
+
+  // --------------------------------------------------------------------------
+  // B03: Раздел 3 Оборотные средства и закупки
+  // --------------------------------------------------------------------------
+
+  // 13. Урок 3.1: Состав и кругооборот оборотных средств (quiz_3_1)
+  const QuizDefinition(
+    id: 'quiz_3_1',
+    lessonId: '3.1',
+    title: 'Тест 3.1: Состав и кругооборот оборотных средств',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_3_1_1',
+        question:
+            'Что из перечисленного относится к оборотным производственным фондам (сфере производства)?',
+        options: [
+          'мука и сахар на складе (счёт 10)',
+          'печь и тестомес (счёт 01)',
+          'деньги на расчётном счёте (счёт 51)',
+          'выпеченные круассаны на витрине (счёт 43)',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Мука и сахар на счёте 10 — это производственные запасы сырья в сфере производства.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_1_2',
+        question:
+            'К какой группе оборотных средств относятся денежные средства на расчётном счёте?',
+        options: [
+          'ненормируемые фонды обращения',
+          'нормируемые оборотные производственные фонды',
+          'основные средства предприятия',
+          'нематериальные активы',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Денежные средства и дебиторская задолженность относятся к ненормируемым фондам обращения.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_1_3',
+        question:
+            'Что означает отрицательный финансовый цикл (CCC = -4 дня) для розничной пекарни?',
+        options: [
+          'пекарня получает деньги от покупателей раньше, чем наступает срок оплаты поставщикам',
+          'пекарня работает в убыток',
+          'у пекарни неизбежен кассовый разрыв',
+          'поставщики требуют 100% предоплату за всё сырьё',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Отрицательный CCC означает, что выручка от покупателей поступает раньше, чем заканчивается отсрочка поставщиков.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_1_4',
+        question:
+            'Какова правильная последовательность стадий кругооборота оборотных средств?',
+        options: [
+          'Д → Т → П → Т′ → Д′',
+          'П → Д → Т → Т′ → Д',
+          'Т → Д → П → Д′ → Т′',
+          'Д → П → Т → Т′ → Д′',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Кругооборот ОбС: Деньги (51) → Товар/сырьё (10) → Производство (20/43) → Реализация (57/62) → Деньги с прибылью (51).',
+      ),
+    ],
+    numericTasks: [_Nt31CccTask()],
+  ),
+
+  // 14. Урок 3.3: Управление закупками: ROP, EOQ и отсрочки (quiz_3_3)
+  const QuizDefinition(
+    id: 'quiz_3_3',
+    lessonId: '3.3',
+    title: 'Тест 3.3: Управление закупками: ROP, EOQ и отсрочки',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_3_3_1',
+        question:
+            'Что произойдёт, если заказывать сырьё только тогда, когда остаток на складе упадёт до нуля?',
+        options: [
+          'пекарня остановится на время доставки (1–3 дня), терпя убытки по постоянным затратам',
+          'поставщик доставит сырьё мгновенно без задержки',
+          'себестоимость продукции автоматически снизится',
+          'это оптимальная стратегия без недостатков',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Срок доставки сырья составляет 1–3 дня; если не заказывать заранее, производство встанет.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_3_2',
+        question:
+            'Почему при проверке точки заказа (ROP) необходимо учитывать товар в пути?',
+        options: [
+          'чтобы не заказать двойную партию, пока предыдущая машина ещё едет',
+          'чтобы списать входной НДС на счёт 18',
+          'товар в пути учитывать не требуется',
+          'для начисления амортизации',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Если не учитывать заказ в пути, система сформирует лишний заказ, заморозив свободные деньги.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_3_3',
+        question:
+            'Какой ингредиент в симуляторе пекарни поставляется строго на условиях 100% предоплаты?',
+        options: [
+          'масло сливочное',
+          'мука пшеничная',
+          'сахар',
+          'упаковка для выпечки',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Поставщик масла требует 100% предоплату (деньги списываются с р/с в день заказа).',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_3_4',
+        question:
+            'Какую отсрочку платежа предоставляют поставщики муки, сахара и упаковки?',
+        options: ['14 дней', '30 дней', '1 день', 'предоплата'],
+        correctIndex: 0,
+        explanation:
+            'Поставщики муки, сахара и упаковки дают коммерческий кредит на 14 дней.',
+      ),
+      ChoiceQuestion(
+        id: 'q_3_3_5',
+        question:
+            'Какой метод списания сырья в производство используется в симуляторе пекарни?',
+        options: [
+          'средневзвешенная себестоимость (Weighted Average)',
+          'LIFO (последний пришёл — первый ушёл)',
+          'FIFO (первый пришёл — первый ушёл)',
+          'списание по максимальной цене',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Списание сырья в производство ведётся по средневзвешенной стоимости остатка.',
+      ),
+    ],
+    numericTasks: [_Nt33RopTask(), _Nt33EoqTask()],
   ),
 ];
 

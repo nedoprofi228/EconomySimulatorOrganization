@@ -2,6 +2,8 @@ import '../../../features/book/models/book_models.dart';
 import 'l01_cost_price.dart';
 import 'l02_break_even.dart';
 import 'l03_price_elasticity.dart';
+import 'l03_1_working_capital_composition.dart';
+import 'l03_3_purchasing_rop_eoq.dart';
 import 'l04_fixed_assets.dart';
 import 'l05_working_capital.dart';
 import 'l05_1_spoilage.dart';
@@ -15,6 +17,8 @@ import 'l09_investments.dart';
 export 'l01_cost_price.dart';
 export 'l02_break_even.dart';
 export 'l03_price_elasticity.dart';
+export 'l03_1_working_capital_composition.dart';
+export 'l03_3_purchasing_rop_eoq.dart';
 export 'l04_fixed_assets.dart';
 export 'l05_working_capital.dart';
 export 'l05_1_spoilage.dart';
@@ -44,6 +48,10 @@ const List<Lesson> kStage2Lessons = [
   kLesson51,
   kLesson52,
   kLesson53,
+
+  // B03: Раздел 3 Оборотные средства и закупки
+  kLesson31,
+  kLesson33,
 ];
 
 /// Все доступные уроки книги (объединение MVP и уроков Stage 2).

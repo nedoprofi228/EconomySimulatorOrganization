@@ -6,6 +6,7 @@ import '../../engine/formulas/liquidity.dart';
 import '../../engine/formulas/pricing.dart';
 import '../../engine/formulas/production.dart';
 import '../../engine/formulas/result.dart';
+import '../../engine/formulas/working_capital.dart';
 import '../../engine/money.dart';
 import '../../features/book/models/mini_sim_models.dart';
 
@@ -1704,6 +1705,174 @@ final List<MiniSimDefinition> kStage2MiniSims = [
             (inputs['revenue'] ?? 36535) <= 0 ||
             (inputs['mat_costs'] ?? 10455) <= 0,
         message: 'Выручка и материальные затраты должны быть строго больше 0.',
+      ),
+    ],
+  ),
+
+  // ==========================================================================
+  // B03: Раздел 3 Оборотные средства и закупки
+  // ==========================================================================
+
+  // 12. Урок 3.3: Калькулятор ROP и EOQ (ms_purchasing_rop_eoq)
+  MiniSimDefinition(
+    id: 'ms_purchasing_rop_eoq',
+    lessonId: '3.3',
+    title: 'Калькулятор точки заказа (ROP) и партии (EOQ)',
+    subtitle:
+        'Расчёт точки возобновления заказа, дней запаса и оптимальной партии сырья',
+    inputs: const [
+      MiniSimInput(
+        key: 'daily_usage',
+        label: 'Дневной расход сырья',
+        unit: 'ед/день',
+        min: 1,
+        max: 1000,
+        step: 1,
+        defaultValue: 95.4,
+        fromEnterpriseField: 'daily_consumption',
+      ),
+      MiniSimInput(
+        key: 'lead_time',
+        label: 'Срок поставки (Lead Time)',
+        unit: 'дней',
+        min: 1,
+        max: 7,
+        step: 1,
+        defaultValue: 2,
+      ),
+      MiniSimInput(
+        key: 'safety_days',
+        label: 'Страховой запас',
+        unit: 'дней',
+        min: 0,
+        max: 5,
+        step: 1,
+        defaultValue: 2,
+      ),
+      MiniSimInput(
+        key: 'order_cost',
+        label: 'Затраты на размещение заказа (S)',
+        unit: 'Br',
+        min: 5,
+        max: 200,
+        step: 5,
+        defaultValue: 40,
+      ),
+      MiniSimInput(
+        key: 'holding_cost',
+        label: 'Затраты на хранение 1 ед. за мес. (H)',
+        unit: 'Br/ед.',
+        min: 0.10,
+        max: 5.0,
+        step: 0.05,
+        defaultValue: 0.40,
+      ),
+      MiniSimInput(
+        key: 'current_stock',
+        label: 'Текущий фактический остаток',
+        unit: 'ед.',
+        min: 0,
+        max: 3000,
+        step: 10,
+        defaultValue: 400,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'rop',
+        label: 'Точка заказа (ROP)',
+        unit: 'ед.',
+        formulaId: 'F_reorder_point',
+      ),
+      MiniSimOutput(
+        key: 'days_left',
+        label: 'Дней запаса на складе',
+        unit: 'дней',
+        formulaId: 'F_days_left',
+      ),
+      MiniSimOutput(
+        key: 'eoq',
+        label: 'Оптимальная партия (EOQ)',
+        unit: 'ед.',
+        formulaId: 'F_economic_order_quantity',
+      ),
+      MiniSimOutput(
+        key: 'order_interval_days',
+        label: 'Периодичность заказов',
+        unit: 'дней',
+        formulaId: 'F_order_interval',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final d = inputs['daily_usage'] ?? 95.4;
+      final l = inputs['lead_time'] ?? 2.0;
+      final sDays = inputs['safety_days'] ?? 2.0;
+      final orderCostByn = inputs['order_cost'] ?? 40.0;
+      final holdingCostByn = inputs['holding_cost'] ?? 0.40;
+      final currentStock = inputs['current_stock'] ?? 400.0;
+
+      final periodDemand = d * 30.0;
+
+      final ropRes = reorderPoint(
+        dailyConsumption: d,
+        leadTimeDays: l,
+        safetyStockDays: sDays,
+      );
+      final eoqRes = economicOrderQuantity(
+        periodDemand: periodDemand,
+        orderCost: Money.fromByn(orderCostByn),
+        holdingCostPerUnit: Money.fromByn(holdingCostByn),
+      );
+
+      final daysLeft = d > 0 ? (currentStock / d) : 0.0;
+      final eoqVal = eoqRes.valueOrNull ?? 0.0;
+      final orderInterval = (d > 0 && eoqVal > 0) ? (eoqVal / d) : 0.0;
+
+      return {
+        'rop': ropRes,
+        'days_left': FormulaResult.value(daysLeft),
+        'eoq': eoqRes,
+        'order_interval_days': FormulaResult.value(orderInterval),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final stock = inputs['current_stock'] ?? 400.0;
+          final rop = outputs['rop']?.valueOrNull as double?;
+          return rop != null && stock <= rop;
+        },
+        textBuilder: (inputs, outputs) {
+          final stock = inputs['current_stock'] ?? 400.0;
+          final rop = (outputs['rop']?.valueOrNull as double?) ?? 0.0;
+          return 'Внимание: остаток на складе (${stock.toStringAsFixed(0)} ед.) ниже или равен точке заказа ROP (${rop.toStringAsFixed(0)} ед.)! Срочно оформите заказ поставщику, пока не наступил простой.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final stock = inputs['current_stock'] ?? 400.0;
+          final rop = outputs['rop']?.valueOrNull as double?;
+          return rop != null && stock > rop;
+        },
+        textBuilder: (inputs, outputs) {
+          final days = (outputs['days_left']?.valueOrNull as double?) ?? 0.0;
+          return 'Запас на складе в норме: текущего остатка хватит примерно на ${days.toStringAsFixed(1)} дн. Заказ пока оформлять не требуется.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Точка заказа (ROP) гарантирует непрерывность производства, а формула Уилсона (EOQ) минимизирует совокупные расходы на заказ и хранение.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['daily_usage'] ?? 95.4) <= 0 ||
+            (inputs['order_cost'] ?? 40) <= 0 ||
+            (inputs['holding_cost'] ?? 0.4) <= 0,
+        message:
+            'Дневной расход и затраты на заказ и хранение должны быть строго больше 0.',
       ),
     ],
   ),
