@@ -1,10 +1,16 @@
 import '../../../features/book/models/book_models.dart';
 import 'l01_cost_price.dart';
+import 'l01_1_organization_goals.dart';
+import 'l01_2_legal_forms.dart';
+import 'l01_3_resources_structure.dart';
 import 'l02_break_even.dart';
+import 'l02_1_fixed_assets_movement.dart';
+import 'l02_3_equipment_efficiency_to.dart';
 import 'l03_price_elasticity.dart';
 import 'l03_1_working_capital_composition.dart';
 import 'l03_3_purchasing_rop_eoq.dart';
 import 'l04_fixed_assets.dart';
+import 'l04_1_staff_turnover.dart';
 import 'l05_working_capital.dart';
 import 'l05_1_spoilage.dart';
 import 'l05_2_bottleneck.dart';
@@ -21,11 +27,17 @@ import 'l09_2_financial_stability.dart';
 import 'l10_2_loans_annuity.dart';
 
 export 'l01_cost_price.dart';
+export 'l01_1_organization_goals.dart';
+export 'l01_2_legal_forms.dart';
+export 'l01_3_resources_structure.dart';
 export 'l02_break_even.dart';
+export 'l02_1_fixed_assets_movement.dart';
+export 'l02_3_equipment_efficiency_to.dart';
 export 'l03_price_elasticity.dart';
 export 'l03_1_working_capital_composition.dart';
 export 'l03_3_purchasing_rop_eoq.dart';
 export 'l04_fixed_assets.dart';
+export 'l04_1_staff_turnover.dart';
 export 'l05_working_capital.dart';
 export 'l05_1_spoilage.dart';
 export 'l05_2_bottleneck.dart';
@@ -56,6 +68,18 @@ const List<Lesson> kAllMvpLessons = [
 
 /// Уроки расширения Stage 2 (B02–B07).
 const List<Lesson> kStage2Lessons = [
+  // B06: Раздел 1 Основы организации
+  kLesson11,
+  kLesson12,
+  kLesson13,
+
+  // B06: Раздел 2 Основные средства
+  kLesson21,
+  kLesson23,
+
+  // B06: Раздел 4 Персонал
+  kLesson41,
+
   // B02: Раздел 5 Производство
   kLesson51,
   kLesson52,

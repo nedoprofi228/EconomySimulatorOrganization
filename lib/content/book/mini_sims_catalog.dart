@@ -2263,6 +2263,147 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       ),
     ],
   ),
+
+  // 6. Урок 2.3: Экономика планового ТО оборудования (ms_equipment_to)
+  MiniSimDefinition(
+    id: 'ms_equipment_to',
+    lessonId: '2.3',
+    title: 'Экономика планового ТО оборудования',
+    subtitle:
+        'Сравните регулярные затраты на ТО с риском поломки, ремонта и простоя',
+    inputs: const [
+      MiniSimInput(
+        key: 'to_monthly',
+        label: 'Затраты на ТО в месяц',
+        unit: 'Br',
+        min: 0,
+        max: 600,
+        step: 50,
+        defaultValue: 200,
+      ),
+      MiniSimInput(
+        key: 'breakdown_prob_pct',
+        label: 'Вероятность поломки в год без ТО',
+        unit: '%',
+        min: 5,
+        max: 95,
+        step: 5,
+        defaultValue: 60,
+      ),
+      MiniSimInput(
+        key: 'repair_cost',
+        label: 'Стоимость срочного ремонта',
+        unit: 'Br',
+        min: 500,
+        max: 5000,
+        step: 100,
+        defaultValue: 1800,
+      ),
+      MiniSimInput(
+        key: 'downtime_days',
+        label: 'Дней простоя при поломке',
+        unit: 'дней',
+        min: 1,
+        max: 7,
+        step: 1,
+        defaultValue: 2,
+      ),
+      MiniSimInput(
+        key: 'daily_margin',
+        label: 'Дневной маржинальный доход',
+        unit: 'Br',
+        min: 300,
+        max: 1500,
+        step: 50,
+        defaultValue: 842,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'annual_to_cost',
+        label: 'Годовые затраты на ТО',
+        unit: 'Br',
+        formulaId: 'F_to_annual',
+      ),
+      MiniSimOutput(
+        key: 'single_breakdown_loss',
+        label: 'Ущерб от 1 поломки',
+        unit: 'Br',
+        formulaId: 'F_breakdown_loss',
+      ),
+      MiniSimOutput(
+        key: 'expected_loss_no_to',
+        label: 'Мат. ожидание потерь без ТО',
+        unit: 'Br',
+        formulaId: 'F_expected_loss',
+      ),
+      MiniSimOutput(
+        key: 'to_net_benefit',
+        label: 'Чистая выгода от ТО',
+        unit: 'Br',
+        formulaId: 'F_to_benefit',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final toMonthly = inputs['to_monthly'] ?? 200.0;
+      final breakdownProbPct = inputs['breakdown_prob_pct'] ?? 60.0;
+      final repairCost = inputs['repair_cost'] ?? 1800.0;
+      final downtimeDays = (inputs['downtime_days'] ?? 2.0).round();
+      final dailyMargin = inputs['daily_margin'] ?? 842.0;
+
+      final annualToCost = Money.fromByn(toMonthly * 12.0);
+      final downtimeMarginLoss = Money.fromByn(downtimeDays * dailyMargin);
+      final singleBreakdownLoss =
+          Money.fromByn(repairCost) + downtimeMarginLoss;
+      final expectedLossNoTo = Money.fromByn(
+        (breakdownProbPct / 100.0) * singleBreakdownLoss.toByn(),
+      );
+      final toNetBenefit = expectedLossNoTo - annualToCost;
+
+      return {
+        'annual_to_cost': FormulaResult.value(annualToCost),
+        'single_breakdown_loss': FormulaResult.value(singleBreakdownLoss),
+        'expected_loss_no_to': FormulaResult.value(expectedLossNoTo),
+        'to_net_benefit': FormulaResult.value(toNetBenefit),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final toAnnual =
+              (outputs['annual_to_cost']?.valueOrNull as Money?)?.toByn() ??
+              0.0;
+          final singleLoss =
+              (outputs['single_breakdown_loss']?.valueOrNull as Money?)
+                  ?.toByn() ??
+              0.0;
+          final expectedLoss =
+              (outputs['expected_loss_no_to']?.valueOrNull as Money?)
+                  ?.toByn() ??
+              0.0;
+          final benefit =
+              (outputs['to_net_benefit']?.valueOrNull as Money?)?.toByn() ??
+              0.0;
+          final benefitText = benefit >= 0
+              ? 'чистую выгоду ${benefit.toStringAsFixed(2)} Br в год'
+              : 'переплату ${(-benefit).toStringAsFixed(2)} Br в год';
+          return 'При годовом ТО ${toAnnual.toStringAsFixed(0)} Br ущерб от одной аварии составляет ${singleLoss.toStringAsFixed(2)} Br. Математическое ожидание потерь без ТО — ${expectedLoss.toStringAsFixed(2)} Br/год, поэтому регулярное обслуживание даёт $benefitText.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['breakdown_prob_pct'] ?? 60) <= 0 ||
+            (inputs['repair_cost'] ?? 1800) <= 0 ||
+            (inputs['downtime_days'] ?? 2) <= 0 ||
+            (inputs['daily_margin'] ?? 842) <= 0,
+        message:
+            'Параметры ремонта, простоя и маржинального дохода должны быть строго больше нуля.',
+      ),
+    ],
+  ),
 ];
 
 /// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).

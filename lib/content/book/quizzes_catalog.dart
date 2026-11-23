@@ -2797,6 +2797,598 @@ class _Nt102AnnuityTask extends NumericTaskDefinition {
   }
 }
 
+// ----------------------------------------------------------------------------
+// B06: Урок 1.1 — nt_1_1_swot_capacity
+// ----------------------------------------------------------------------------
+
+class _Nt11SwotTask extends NumericTaskDefinition {
+  const _Nt11SwotTask()
+    : super(
+        id: 'nt_1_1_swot_capacity',
+        lessonId: '1.1',
+        title: 'Резерв мощности оборудования (SWOT)',
+        template:
+            'Суточная мощность печи составляет {CAP} шт., а текущий план выпуска — {PLAN} шт. Рассчитайте коэффициент резерва мощности печи в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'CAP',
+            label: 'Суточная мощность',
+            unit: 'шт.',
+            min: 600,
+            max: 800,
+            step: 20,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'PLAN',
+            label: 'План выпуска',
+            unit: 'шт.',
+            min: 400,
+            max: 560,
+            step: 20,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F018',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final cap = params[0].generateValue(rng);
+    final plan = params[1].generateValue(rng);
+    return instantiateWithParams({'CAP': cap, 'PLAN': plan});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final cap = (values['CAP'] ?? 660.0).round();
+    final plan = (values['PLAN'] ?? 448.0).round();
+
+    final reserveRatio = (cap - plan) / cap;
+    final reservePct = (reserveRatio * 1000).round() / 10.0;
+
+    final question = template
+        .replaceAll('{CAP}', cap.toString())
+        .replaceAll('{PLAN}', plan.toString());
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'CAP': cap.toDouble(), 'PLAN': plan.toDouble()},
+      targets: [
+        NumericTaskTarget(
+          key: 'reserve',
+          label: 'Резерв мощности',
+          unit: '%',
+          expectedValue: reservePct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициент резерва мощности',
+          formulaTex: r'K_{рез} = \frac{M - Q_{пл}}{M} \cdot 100\%',
+          explanation:
+              'K_рез = ($cap - $plan) / $cap * 100% = ${reservePct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B06: Урок 1.2 — nt_1_2_equity
+// ----------------------------------------------------------------------------
+
+class _Nt12EquityTask extends NumericTaskDefinition {
+  const _Nt12EquityTask()
+    : super(
+        id: 'nt_1_2_equity',
+        lessonId: '1.2',
+        title: 'Доля уставного фонда в собственном капитале',
+        template:
+            'Уставный капитал ООО составляет {CHARTER} Br, а нераспределённая прибыль — {RETAINED} Br. Рассчитайте долю уставного фонда в собственном капитале организации в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'CHARTER',
+            label: 'Уставный капитал',
+            unit: 'Br',
+            min: 30000,
+            max: 70000,
+            step: 5000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'RETAINED',
+            label: 'Нераспределённая прибыль',
+            unit: 'Br',
+            min: 5000,
+            max: 35000,
+            step: 5000,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F201',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final charter = params[0].generateValue(rng);
+    final retained = params[1].generateValue(rng);
+    return instantiateWithParams({'CHARTER': charter, 'RETAINED': retained});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final charter = values['CHARTER'] ?? 55000.0;
+    final retained = values['RETAINED'] ?? 15000.0;
+
+    final totalEquity = charter + retained;
+    final sharePct = ((charter / totalEquity) * 1000).round() / 10.0;
+
+    final question = template
+        .replaceAll('{CHARTER}', charter.toStringAsFixed(0))
+        .replaceAll('{RETAINED}', retained.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'CHARTER': charter, 'RETAINED': retained},
+      targets: [
+        NumericTaskTarget(
+          key: 'charter_share',
+          label: 'Доля уставного капитала',
+          unit: '%',
+          expectedValue: sharePct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Доля уставного фонда в собственном капитале',
+          formulaTex:
+              r'd_{УФ} = \frac{УФ}{СК} \cdot 100\% = \frac{УФ}{УФ + НП} \cdot 100\%',
+          explanation:
+              'd_УФ = ${charter.toStringAsFixed(0)} / (${charter.toStringAsFixed(0)} + ${retained.toStringAsFixed(0)}) * 100% = ${sharePct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B06: Урок 1.3 — nt_1_3_department_cost
+// ----------------------------------------------------------------------------
+
+class _Nt13DepartmentCostTask extends NumericTaskDefinition {
+  const _Nt13DepartmentCostTask()
+    : super(
+        id: 'nt_1_3_department_cost',
+        lessonId: '1.3',
+        title: 'Структура производственных затрат',
+        template:
+            'Прямые затраты цеха выпечки (счёт 20) составили {C_MAIN} Br, расходы торгового зала (счёт 44) — {C_SELL} Br, общехозяйственные затраты (счёт 26) — {C_ADM} Br. Найдите долю цеха выпечки в совокупных текущих расходах в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'C_MAIN',
+            label: 'Затраты цеха',
+            unit: 'Br',
+            min: 15000,
+            max: 30000,
+            step: 1000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'C_SELL',
+            label: 'Расходы на реализацию',
+            unit: 'Br',
+            min: 4000,
+            max: 10000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'C_ADM',
+            label: 'Общехозяйственные затраты',
+            unit: 'Br',
+            min: 5000,
+            max: 12000,
+            step: 500,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F147',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final cMain = params[0].generateValue(rng);
+    final cSell = params[1].generateValue(rng);
+    final cAdm = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'C_MAIN': cMain,
+      'C_SELL': cSell,
+      'C_ADM': cAdm,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final cMain = values['C_MAIN'] ?? 20000.0;
+    final cSell = values['C_SELL'] ?? 6000.0;
+    final cAdm = values['C_ADM'] ?? 8000.0;
+
+    final totalCost = cMain + cSell + cAdm;
+    final sharePct = ((cMain / totalCost) * 1000).round() / 10.0;
+
+    final question = template
+        .replaceAll('{C_MAIN}', cMain.toStringAsFixed(0))
+        .replaceAll('{C_SELL}', cSell.toStringAsFixed(0))
+        .replaceAll('{C_ADM}', cAdm.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'C_MAIN': cMain, 'C_SELL': cSell, 'C_ADM': cAdm},
+      targets: [
+        NumericTaskTarget(
+          key: 'main_share',
+          label: 'Доля цеха выпечки',
+          unit: '%',
+          expectedValue: sharePct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Доля расходов основного цеха',
+          formulaTex:
+              r'd_{осн} = \frac{C_{цех}}{C_{цех} + C_{сбыт} + C_{упр}} \cdot 100\%',
+          explanation:
+              'd_осн = ${cMain.toStringAsFixed(0)} / (${cMain.toStringAsFixed(0)} + ${cSell.toStringAsFixed(0)} + ${cAdm.toStringAsFixed(0)}) * 100% = ${sharePct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B06: Урок 2.1 — nt_2_1_renewal
+// ----------------------------------------------------------------------------
+
+class _Nt21RenewalTask extends NumericTaskDefinition {
+  const _Nt21RenewalTask()
+    : super(
+        id: 'nt_2_1_renewal',
+        lessonId: '2.1',
+        title: 'Коэффициент обновления основных средств',
+        template:
+            'Стоимость основных средств организации на конец года составила {F_END} Br. В течение года введено новое оборудование на сумму {F_NEW} Br. Рассчитайте коэффициент обновления основных средств K_обн в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'F_END',
+            label: 'Стоимость ОС на конец года',
+            unit: 'Br',
+            min: 60000,
+            max: 120000,
+            step: 5000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'F_NEW',
+            label: 'Введено новых ОС',
+            unit: 'Br',
+            min: 15000,
+            max: 45000,
+            step: 5000,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F060',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    var fEnd = params[0].generateValue(rng);
+    var fNew = params[1].generateValue(rng);
+    if (fNew > fEnd) {
+      final tmp = fNew;
+      fNew = fEnd;
+      fEnd = tmp;
+    }
+    return instantiateWithParams({'F_END': fEnd, 'F_NEW': fNew});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final fEnd = values['F_END'] ?? 93000.0;
+    final fNew = values['F_NEW'] ?? 28000.0;
+
+    final renewalRes = renewalRatio(
+      newAssetsCost: Money.fromByn(fNew),
+      closingAssetsCost: Money.fromByn(fEnd),
+    ).valueOrThrow;
+    final renewalPct = (renewalRes * 1000).round() / 10.0;
+
+    final question = template
+        .replaceAll('{F_END}', fEnd.toStringAsFixed(0))
+        .replaceAll('{F_NEW}', fNew.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'F_END': fEnd, 'F_NEW': fNew},
+      targets: [
+        NumericTaskTarget(
+          key: 'k_obn',
+          label: 'Коэффициент обновления K_обн',
+          unit: '%',
+          expectedValue: renewalPct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициент обновления основных средств',
+          formulaTex: r'K_{обн} = \frac{\Phi_{введ}}{\Phi_{кон}} \cdot 100\%',
+          explanation:
+              'K_обн = ${fNew.toStringAsFixed(0)} / ${fEnd.toStringAsFixed(0)} * 100% = ${renewalPct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B06: Урок 2.3 — nt_2_3_utilization
+// ----------------------------------------------------------------------------
+
+class _Nt23UtilizationTask extends NumericTaskDefinition {
+  const _Nt23UtilizationTask()
+    : super(
+        id: 'nt_2_3_utilization',
+        lessonId: '2.3',
+        title: 'Интегральное использование оборудования',
+        template:
+            'Печь отработала {TF} ч из {TREG} ч по режиму, фактическая производительность — {PF} шт./ч при норме {PPL} шт./ч. Рассчитайте интегральный коэффициент использования оборудования K_инт в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'TF',
+            label: 'Фактическое время',
+            unit: 'ч',
+            min: 160,
+            max: 260,
+            step: 10,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'TREG',
+            label: 'Режимный фонд времени',
+            unit: 'ч',
+            min: 240,
+            max: 320,
+            step: 10,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'PF',
+            label: 'Фактическая производительность',
+            unit: 'шт./ч',
+            min: 30,
+            max: 55,
+            step: 5,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'PPL',
+            label: 'Плановая производительность',
+            unit: 'шт./ч',
+            min: 50,
+            max: 70,
+            step: 5,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F025',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    var tf = params[0].generateValue(rng);
+    var treg = params[1].generateValue(rng);
+    if (tf > treg) {
+      final tmp = tf;
+      tf = treg;
+      treg = tmp;
+    }
+    var pf = params[2].generateValue(rng);
+    var ppl = params[3].generateValue(rng);
+    if (pf > ppl) {
+      final tmp = pf;
+      pf = ppl;
+      ppl = tmp;
+    }
+    return instantiateWithParams({
+      'TF': tf,
+      'TREG': treg,
+      'PF': pf,
+      'PPL': ppl,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final tf = values['TF'] ?? 180.0;
+    final treg = values['TREG'] ?? 240.0;
+    final pf = values['PF'] ?? 40.0;
+    final ppl = values['PPL'] ?? 60.0;
+
+    final ke = extensiveEquipmentUtilization(
+      actualOperatingHours: tf,
+      regimeFundHours: treg,
+    ).valueOrThrow;
+    final ki = intensiveEquipmentUtilization(
+      actualProductivity: pf,
+      plannedProductivity: ppl,
+    ).valueOrThrow;
+    final kint = integralEquipmentUtilization(
+      extensiveCoeff: ke,
+      intensiveCoeff: ki,
+    ).valueOrThrow;
+    final kintPct = (kint * 1000).round() / 10.0;
+
+    final question = template
+        .replaceAll('{TF}', tf.toStringAsFixed(0))
+        .replaceAll('{TREG}', treg.toStringAsFixed(0))
+        .replaceAll('{PF}', pf.toStringAsFixed(0))
+        .replaceAll('{PPL}', ppl.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'TF': tf, 'TREG': treg, 'PF': pf, 'PPL': ppl},
+      targets: [
+        NumericTaskTarget(
+          key: 'k_int',
+          label: 'Интегральный коэффициент K_инт',
+          unit: '%',
+          expectedValue: kintPct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициенты экстенсивности, интенсивности и интегральный',
+          formulaTex:
+              r'K_э = \frac{T_ф}{T_{реж}},\quad K_и = \frac{\Pi_ф}{\Pi_{пл}},\quad K_{инт} = K_э \cdot K_и \cdot 100\%',
+          explanation:
+              'K_э = ${tf.toStringAsFixed(0)} / ${treg.toStringAsFixed(0)} = ${ke.toStringAsFixed(3)}; '
+              'K_и = ${pf.toStringAsFixed(0)} / ${ppl.toStringAsFixed(0)} = ${ki.toStringAsFixed(3)}. '
+              'K_инт = ${ke.toStringAsFixed(3)} * ${ki.toStringAsFixed(3)} * 100% = ${kintPct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B06: Урок 4.1 — nt_4_1_turnover
+// ----------------------------------------------------------------------------
+
+class _Nt41TurnoverTask extends NumericTaskDefinition {
+  const _Nt41TurnoverTask()
+    : super(
+        id: 'nt_4_1_turnover',
+        lessonId: '4.1',
+        title: 'Коэффициент текучести кадров',
+        template:
+            'Среднесписочная численность персонала составляет {NAVG} чел. За год уволилось по собственному желанию {NVOL} чел., за нарушения трудовой дисциплины уволено {NDISC} чел. Рассчитайте коэффициент текучести кадров K_тек в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'NAVG',
+            label: 'Среднесписочная численность',
+            unit: 'чел.',
+            min: 8,
+            max: 20,
+            step: 2,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'NVOL',
+            label: 'Уволено по собственному желанию',
+            unit: 'чел.',
+            min: 1,
+            max: 4,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'NDISC',
+            label: 'Уволено за нарушения',
+            unit: 'чел.',
+            min: 0,
+            max: 2,
+            step: 1,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F104',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final navg = params[0].generateValue(rng);
+    final nvol = params[1].generateValue(rng);
+    final ndisc = params[2].generateValue(rng);
+    return instantiateWithParams({'NAVG': navg, 'NVOL': nvol, 'NDISC': ndisc});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final navg = (values['NAVG'] ?? 10.0).round();
+    final nvol = (values['NVOL'] ?? 2.0).round();
+    final ndisc = (values['NDISC'] ?? 0.0).round();
+
+    final churnRes = churnRate(
+      voluntaryDismissed: nvol,
+      disciplinaryDismissed: ndisc,
+      averageHeadcount: navg,
+    ).valueOrThrow;
+    final churnPct = (churnRes * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{NAVG}', navg.toString())
+        .replaceAll('{NVOL}', nvol.toString())
+        .replaceAll('{NDISC}', ndisc.toString());
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {
+        'NAVG': navg.toDouble(),
+        'NVOL': nvol.toDouble(),
+        'NDISC': ndisc.toDouble(),
+      },
+      targets: [
+        NumericTaskTarget(
+          key: 'churn',
+          label: 'Текучесть кадров',
+          unit: '%',
+          expectedValue: churnPct,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициент текучести кадров',
+          formulaTex:
+              r'K_{тек} = \frac{Ч_{собств} + Ч_{наруш}}{\overline{Ч}} \cdot 100\%',
+          explanation:
+              'K_тек = ($nvol + $ndisc) / $navg * 100% = ${churnPct.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
 // ============================================================================
 // Канонические тесты MVP (L01..L09)
 // ============================================================================
@@ -3979,6 +4571,364 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt102AnnuityTask()],
+  ),
+
+  // --------------------------------------------------------------------------
+  // B06: Разделы 1, 2, 4 Основы организации, ОС/ТО и персонал
+  // --------------------------------------------------------------------------
+
+  // 21. Урок 1.1: Организация, цели, внешняя среда и SWOT/PEST (quiz_1_1)
+  const QuizDefinition(
+    id: 'quiz_1_1',
+    lessonId: '1.1',
+    title: 'Тест 1.1: Организация, цели, внешняя среда и SWOT/PEST',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_1_1_1',
+        question:
+            'Какова главная цель создания коммерческой организации по законодательству Республики Беларусь?',
+        options: [
+          'извлечение прибыли (ст. 46 ГК РБ)',
+          'производство продукции ради самого процесса',
+          'обеспечение максимальной занятости учредителей',
+          'уплата налогов в бюджет',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Основная цель любой коммерческой организации — систематическое извлечение прибыли.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_1_2',
+        question:
+            'К какому элементу SWOT-анализа относится ужесточение регулирования цен или приход конкурента?',
+        options: [
+          'Threats (внешние угрозы)',
+          'Weaknesses (внутренние слабости)',
+          'Strengths (сильные стороны)',
+          'Opportunities (внутренние возможности)',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Внешние неблагоприятные факторы рынка относятся к угрозам (Threats). S и W — только внутренняя среда.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_1_3',
+        question:
+            'Что из перечисленного относится к внутренней среде предприятия?',
+        options: [
+          'квалификация пекарей и техническое состояние оборудования',
+          'ставка рефинансирования Национального банка РБ',
+          'уровень инфляции в стране',
+          'ставки налогов и сборов',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Внутренняя среда — это факторы, находящиеся под прямым контролем руководства предприятия.',
+      ),
+    ],
+    numericTasks: [_Nt11SwotTask()],
+  ),
+
+  // 22. Урок 1.2: ОПФ и регистрация в РБ 2026 (quiz_1_2)
+  const QuizDefinition(
+    id: 'quiz_1_2',
+    lessonId: '1.2',
+    title: 'Тест 1.2: Организационно-правовые формы в РБ',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_1_2_1',
+        question:
+            'Чем принципиально отличается ответственность участника ООО от индивидуального предпринимателя?',
+        options: [
+          'участник ООО отвечает в пределах своего вклада в уставный фонд, а ИП — всем личным имуществом',
+          'участник ООО отвечает личной квартирой и автомобилем',
+          'индивидуальный предприниматель не несёт никакой имущественной ответственности',
+          'между ООО и ИП нет никаких различий по ответственности',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Участники ООО не отвечают личным имуществом по долгам общества, тогда как ИП отвечает всем личным имуществом.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_2_2',
+        question:
+            'Каков минимальный размер уставного фонда для ООО в Республике Беларусь в 2026 году?',
+        options: [
+          'минимальный размер законом не ограничен и определяется учредителями',
+          'не менее 400 базовых величин (18 000 Br)',
+          'не менее 10 000 Br',
+          'не менее 100 базовых величин (4 500 Br)',
+        ],
+        correctIndex: 0,
+        explanation:
+            'В Республике Беларусь минимальный размер уставного фонда для ООО законодательно не ограничен.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_2_3',
+        question:
+            'На каком бухгалтерском счёте учитывается уставный капитал организации?',
+        options: [
+          'счёт 80 «Уставный капитал»',
+          'счёт 51 «Расчётные счета»',
+          'счёт 01 «Основные средства»',
+          'счёт 99 «Прибыли и убытки»',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Уставный капитал фиксируется в пассиве баланса на счёте 80 «Уставный капитал».',
+      ),
+    ],
+    numericTasks: [_Nt12EquityTask()],
+  ),
+
+  // 23. Урок 1.3: Ресурсы и производственная структура (quiz_1_3)
+  const QuizDefinition(
+    id: 'quiz_1_3',
+    lessonId: '1.3',
+    title: 'Тест 1.3: Ресурсы и производственная структура',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_1_3_1',
+        question:
+            'Какое подразделение пекарни относится к основному производству?',
+        options: [
+          'цех выпечки (участки замеса теста, расстойки и выпечки)',
+          'торговый зал с кассой и витринами',
+          'склад упаковочных материалов',
+          'кабинет управляющего',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Основное производство (счёт 20) непосредственно осуществляет выпуск готовой продукции.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_3_2',
+        question:
+            'Почему в пекарне остаток незавершённого производства (НЗП на счёте 20) на конец дня равен нулю?',
+        options: [
+          'производственный цикл длится менее 4 часов, и к концу смены вся выпечка готова',
+          'готовая продукция списывается в убыток',
+          'наличие остатков НЗП запрещено законодательством РБ',
+          'пекарня работает круглосуточно без закрытия смен',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Технологический цикл выпечки укладывается в рамки одной смены, поэтому переходящего НЗП нет.',
+      ),
+      ChoiceQuestion(
+        id: 'q_1_3_3',
+        question:
+            'На какой бухгалтерский счёт списываются затраты торгового зала (зарплата продавцов, эквайринг, пакеты)?',
+        options: [
+          'счёт 44 «Расходы на реализацию»',
+          'счёт 20 «Основное производство»',
+          'счёт 26 «Общехозяйственные затраты»',
+          'счёт 01 «Основные средства»',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Все расходы, связанные со сбытом и продажей в торговом зале, учитываются на счёте 44.',
+      ),
+    ],
+    numericTasks: [_Nt13DepartmentCostTask()],
+  ),
+
+  // 24. Урок 2.1: Состав, оценка и движение основных средств (quiz_2_1)
+  const QuizDefinition(
+    id: 'quiz_2_1',
+    lessonId: '2.1',
+    title: 'Тест 2.1: Состав, оценка и движение основных средств',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_2_1_1',
+        question:
+            'Какое оборудование пекарни составляет её активную часть основных средств?',
+        options: [
+          'печь, тестомес, расстоечный шкаф и холодильная витрина',
+          'хлебные стеллажи и упаковочные столы',
+          'стулья и стол в кабинете управляющего',
+          'вывеска на фасаде здания',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Активная часть ОС непосредственно участвует в превращении сырья в готовую продукцию.',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_1_2',
+        question:
+            'К какой форме воспроизводства основных средств относится реконструкция?',
+        options: [
+          'к полному воспроизводству (обновлению)',
+          'к частичному текущему ремонту',
+          'к моральному износу второй формы',
+          'к ликвидации объекта',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Реконструкция предприятия относится к полному воспроизводству (обновлению) основных средств.',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_1_3',
+        question:
+            'Как рассчитывается остаточная стоимость основных средств, отражаемая в балансе?',
+        options: [
+          'Первоначальная стоимость минус Накопленная амортизация',
+          'Первоначальная стоимость плюс Затраты на ремонт',
+          'Рыночная цена срочной ликвидации',
+          'Ежемесячная амортизация, умноженная на 12',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Остаточная стоимость равна первоначальной за вычетом накопленного износа (Ф_ост = Ф_перв - Σ АО).',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_1_4',
+        question:
+            'Что показывает коэффициент обновления основных средств K_обн?',
+        options: [
+          'долю вновь введённых ОС в общей стоимости ОС на конец периода',
+          'долю выбывшего оборудования за период',
+          'процент физического износа парка оборудования',
+          'долю активной части в структуре основных средств',
+        ],
+        correctIndex: 0,
+        explanation:
+            'K_обн = Ф_введ / Ф_кон: отношение стоимости введённых ОС к стоимости ОС на конец периода.',
+      ),
+    ],
+    numericTasks: [_Nt21RenewalTask()],
+  ),
+
+  // 25. Урок 2.3: Эффективность ОС и экономика планового ТО (quiz_2_3)
+  const QuizDefinition(
+    id: 'quiz_2_3',
+    lessonId: '2.3',
+    title: 'Тест 2.3: Эффективность ОС и экономика планового ТО',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_2_3_1',
+        question:
+            'Что отражает коэффициент экстенсивного использования оборудования K_э?',
+        options: [
+          'использование оборудования по времени (T_факт / T_режим)',
+          'степень загрузки оборудования по мощности',
+          'долю бракованной продукции',
+          'соотношение стоимости ремонта и покупки',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Экстенсивное использование показывает долю полезного рабочего времени от режимного фонда.',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_3_2',
+        question:
+            'Как рассчитывается коэффициент интегрального использования оборудования K_инт?',
+        options: [
+          'K_инт = K_э × K_и (произведение коэффициентов экстенсивности и интенсивности)',
+          'K_инт = (K_э + K_и) / 2',
+          'K_инт = K_э - K_и',
+          'K_инт = K_и / K_э',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Интегральный коэффициент K_инт = K_э × K_и учитывает загрузку как по времени, так и по мощности.',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_3_3',
+        question:
+            'Почему отключение регулярного ТО за 200 Br/мес является убыточным решением?',
+        options: [
+          'риск аварии печи влечёт ремонт на 1 800 Br и потерю маржи 842 Br за каждый день простоя',
+          'отключение ТО мгновенно блокирует расчётный счёт предприятия',
+          'поставщики муки прекращают отгрузки при отсутствии договора ТО',
+          'законодательство запрещает выпекать хлеб без ежедневного техосмотра',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Одна авария печи наносит ущерб 3 484 Br, что превышает затраты на плановое ТО за 17 месяцев.',
+      ),
+      ChoiceQuestion(
+        id: 'q_2_3_4',
+        question:
+            'Какое технологическое звено является узким местом мощности в пекарне «Успех»?',
+        options: [
+          'печь (максимум 660 ед./день)',
+          'тестомес (2 000 кг/день)',
+          'торговая витрина',
+          'склад муки',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Печь ограничена 660 изделиями в день и определяет максимальный суточный выпуск.',
+      ),
+    ],
+    numericTasks: [_Nt23UtilizationTask()],
+  ),
+
+  // 26. Урок 4.1: Персонал, структура, движение кадров и текучесть (quiz_4_1)
+  const QuizDefinition(
+    id: 'quiz_4_1',
+    lessonId: '4.1',
+    title: 'Тест 4.1: Персонал, движение кадров и текучесть',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_4_1_1',
+        question:
+            'Сколько пекарей фактически выходит на работу в смену (дневная явочная численность) при штате 4 пекаря и графике 2/2?',
+        options: [
+          '2 пекаря (по 11 часов = 1 320 минут)',
+          '4 пекаря',
+          '1 пекарь',
+          '3 пекаря',
+        ],
+        correctIndex: 0,
+        explanation:
+            'При графике 2/2 в смене работают 2 пекаря из 4 списочных (дневной фонд 1 320 минут).',
+      ),
+      ChoiceQuestion(
+        id: 'q_4_1_2',
+        question:
+            'Какие увольнения учитываются при расчёте коэффициента текучести кадров K_тек?',
+        options: [
+          'увольнения по собственному желанию и за нарушения трудовой дисциплины',
+          'увольнения в связи с выходом на пенсию и призывом в армию',
+          'сокращение штата по инициативе нанимателя',
+          'все увольнения без исключения',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Текучесть учитывает излишний неорганизованный оборот: увольнения по собственному желанию и за прогулы/нарушения.',
+      ),
+      ChoiceQuestion(
+        id: 'q_4_1_3',
+        question:
+            'Какой коэффициент начислений нанимателя (ФСЗН 34% + Белгосстрах 0,6%) необходимо применять к окладу при оценке затрат на работника в РБ?',
+        options: [
+          '1,346 (полные затраты = Оклад × 1,346)',
+          '1,130 (только подоходный налог)',
+          '1,000 (только оклад)',
+          '1,500',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Наниматель платит 34% взносов в ФСЗН и 0,6% в Белгосстрах: 1 + 0,34 + 0,006 = 1,346.',
+      ),
+      ChoiceQuestion(
+        id: 'q_4_1_4',
+        question:
+            'В каком случае наём 5-го пекаря с окладом 1 500 Br экономически оправдан?',
+        options: [
+          'когда прирост выпуска даёт более 2 019 Br/мес маржи и есть резерв мощности печи',
+          'когда текущие пекари загружены лишь на 70%',
+          'при любом росте выручки',
+          'для снижения нагрузки без роста выпуска',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Полная стоимость работника — 2 019 Br/мес; наём окупается, только если прирост маржи выше этих затрат.',
+      ),
+    ],
+    numericTasks: [_Nt41TurnoverTask()],
   ),
 ];
 

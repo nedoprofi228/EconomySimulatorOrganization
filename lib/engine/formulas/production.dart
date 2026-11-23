@@ -249,6 +249,55 @@ FormulaResult<double> materialIntensity({
   return FormulaResult.value(materialCosts.kopecks / revenue.kopecks);
 }
 
+/// F024: Коэффициент экстенсивного использования оборудования: K_э = T_ф / T_реж.
+FormulaResult<double> extensiveEquipmentUtilization({
+  required double actualOperatingHours,
+  required double regimeFundHours,
+}) {
+  if (regimeFundHours <= 0) {
+    return const FormulaResult.undefined(
+      'Режимный фонд времени должен быть строго больше 0',
+    );
+  }
+  if (actualOperatingHours < 0) {
+    return const FormulaResult.undefined(
+      'Фактическое время работы не может быть отрицательным',
+    );
+  }
+  return FormulaResult.value(actualOperatingHours / regimeFundHours);
+}
+
+/// F024b: Коэффициент интенсивного использования оборудования: K_и = П_ф / П_пл.
+FormulaResult<double> intensiveEquipmentUtilization({
+  required double actualProductivity,
+  required double plannedProductivity,
+}) {
+  if (plannedProductivity <= 0) {
+    return const FormulaResult.undefined(
+      'Плановая производительность должна быть строго больше 0',
+    );
+  }
+  if (actualProductivity < 0) {
+    return const FormulaResult.undefined(
+      'Фактическая производительность не может быть отрицательной',
+    );
+  }
+  return FormulaResult.value(actualProductivity / plannedProductivity);
+}
+
+/// F025: Коэффициент интегрального использования оборудования: K_инт = K_э * K_и.
+FormulaResult<double> integralEquipmentUtilization({
+  required double extensiveCoeff,
+  required double intensiveCoeff,
+}) {
+  if (extensiveCoeff < 0 || intensiveCoeff < 0) {
+    return const FormulaResult.undefined(
+      'Коэффициенты использования не могут быть отрицательными',
+    );
+  }
+  return FormulaResult.value(extensiveCoeff * intensiveCoeff);
+}
+
 /// Прибыльность (рентабельность) материальных затрат, % = Прибыль / МЗ * 100
 FormulaResult<double> returnOnMaterialCosts({
   required Money profit,
