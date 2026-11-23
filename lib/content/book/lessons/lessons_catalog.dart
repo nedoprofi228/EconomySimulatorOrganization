@@ -15,7 +15,10 @@ import 'l06_3_cost_calculation.dart';
 import 'l07_profit.dart';
 import 'l07_1_pricing_methods.dart';
 import 'l08_liquidity.dart';
+import 'l08_3_taxes_rb.dart';
 import 'l09_investments.dart';
+import 'l09_2_financial_stability.dart';
+import 'l10_2_loans_annuity.dart';
 
 export 'l01_cost_price.dart';
 export 'l02_break_even.dart';
@@ -33,7 +36,10 @@ export 'l06_3_cost_calculation.dart';
 export 'l07_profit.dart';
 export 'l07_1_pricing_methods.dart';
 export 'l08_liquidity.dart';
+export 'l08_3_taxes_rb.dart';
 export 'l09_investments.dart';
+export 'l09_2_financial_stability.dart';
+export 'l10_2_loans_annuity.dart';
 
 /// Все 9 канонических уроков MVP экономической книги (docs/BOOK.md §3).
 const List<Lesson> kAllMvpLessons = [
@@ -63,6 +69,11 @@ const List<Lesson> kStage2Lessons = [
   kLesson61,
   kLesson63,
   kLesson71,
+
+  // B05: Разделы 8-10 Налоги, баланс и кредиты
+  kLesson83,
+  kLesson92,
+  kLesson102,
 ];
 
 /// Все доступные уроки книги (объединение MVP и уроков Stage 2).

@@ -2535,6 +2535,269 @@ class _Nt71VatMarkupTask extends NumericTaskDefinition {
 }
 
 // ============================================================================
+// B05: Разделы 8-10 Налоги, баланс и кредиты
+// ============================================================================
+
+class _Nt83VatPayableTask extends NumericTaskDefinition {
+  const _Nt83VatPayableTask()
+    : super(
+        id: 'nt_8_3_vat_payable',
+        lessonId: '8.3',
+        title: 'Расчёт НДС к уплате в бюджет',
+        template:
+            'Исходящий НДС за квартал составляет {OUTPUT} Br, а входящий НДС к вычету по счёту 18 — {INPUT} Br. Рассчитайте сумму НДС, подлежащую уплате в бюджет (если вычет больше начисления, введите 0).',
+        params: const [
+          NumericTaskParam(
+            name: 'OUTPUT',
+            label: 'Исходящий НДС',
+            unit: 'Br',
+            min: 2000,
+            max: 8000,
+            step: 200,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'INPUT',
+            label: 'Входящий НДС к вычету',
+            unit: 'Br',
+            min: 1000,
+            max: 7000,
+            step: 200,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F_vat_payable',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final out = params[0].generateValue(rng);
+    final inp = params[1].generateValue(rng);
+    return instantiateWithParams({'OUTPUT': out, 'INPUT': inp});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final out = values['OUTPUT'] ?? 4411.0;
+    final inp = values['INPUT'] ?? 2183.0;
+
+    final payable = out > inp ? (out - inp) : 0.0;
+    final roundedPayable = (payable * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{OUTPUT}', out.toStringAsFixed(0))
+        .replaceAll('{INPUT}', inp.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'OUTPUT': out, 'INPUT': inp},
+      targets: [
+        NumericTaskTarget(
+          key: 'vat_payable',
+          label: 'НДС к уплате',
+          unit: 'Br',
+          expectedValue: roundedPayable,
+          tolerance: 0.01,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула расчёта НДС к уплате',
+          formulaTex:
+              r'\text{НДС}_{к\,упл} = \max\left(0,\; \text{НДС}_{исх} - \text{НДС}_{вх}\right)',
+          explanation:
+              'Вычитаем сумму налогового вычета из начисленного НДС: '
+              '${out.toStringAsFixed(0)} - ${inp.toStringAsFixed(0)} = ${roundedPayable.toStringAsFixed(2)} Br.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt92AutonomyTask extends NumericTaskDefinition {
+  const _Nt92AutonomyTask()
+    : super(
+        id: 'nt_9_2_autonomy',
+        lessonId: '9.2',
+        title: 'Коэффициент автономии',
+        template:
+            'Собственный капитал организации составляет {EQ} Br, а совокупные активы (валюта баланса) — {ASSETS} Br. Рассчитайте коэффициент автономии K_авт (округлите до трёх знаков после запятой).',
+        params: const [
+          NumericTaskParam(
+            name: 'EQ',
+            label: 'Собственный капитал',
+            unit: 'Br',
+            min: 30000,
+            max: 80000,
+            step: 1000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'ASSETS',
+            label: 'Совокупные активы',
+            unit: 'Br',
+            min: 60000,
+            max: 120000,
+            step: 2000,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F212',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final eq = params[0].generateValue(rng);
+    final assets = params[1].generateValue(rng);
+    return instantiateWithParams({'EQ': eq, 'ASSETS': assets});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final eq = values['EQ'] ?? 55000.0;
+    final assets = values['ASSETS'] ?? 85000.0;
+
+    final ratioRes = autonomyRatio(
+      equity: Money.fromByn(eq),
+      totalAssets: Money.fromByn(assets),
+    );
+    final ratio = ratioRes.valueOrThrow;
+    final roundedRatio = (ratio * 1000).round() / 1000.0;
+
+    final question = template
+        .replaceAll('{EQ}', eq.toStringAsFixed(0))
+        .replaceAll('{ASSETS}', assets.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'EQ': eq, 'ASSETS': assets},
+      targets: [
+        NumericTaskTarget(
+          key: 'autonomy_ratio',
+          label: 'Коэффициент автономии',
+          unit: 'коэфф.',
+          expectedValue: roundedRatio,
+          tolerance: 0.002,
+          decimals: 3,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициент автономии (финансовой независимости)',
+          formulaTex: r'K_{авт} = \frac{\text{СК}}{\text{Активы}}',
+          explanation:
+              'Делим собственный капитал на совокупные активы: '
+              '${eq.toStringAsFixed(0)} / ${assets.toStringAsFixed(0)} = ${roundedRatio.toStringAsFixed(3)}.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt102AnnuityTask extends NumericTaskDefinition {
+  const _Nt102AnnuityTask()
+    : super(
+        id: 'nt_10_2_annuity',
+        lessonId: '10.2',
+        title: 'Аннуитетный платёж по кредиту',
+        template:
+            'Организация оформила кредит на сумму {S} Br по ставке {RATE}% годовых на срок {MONTHS} месяцев. Рассчитайте размер ежемесячного аннуитетного платежа (округлите до двух знаков после запятой).',
+        params: const [
+          NumericTaskParam(
+            name: 'S',
+            label: 'Сумма кредита',
+            unit: 'Br',
+            min: 10000,
+            max: 50000,
+            step: 2000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'RATE',
+            label: 'Годовая ставка',
+            unit: '%',
+            min: 10.0,
+            max: 18.0,
+            step: 1.0,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'MONTHS',
+            label: 'Срок в месяцах',
+            unit: 'мес.',
+            min: 12,
+            max: 48,
+            step: 12,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F186',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final s = params[0].generateValue(rng);
+    final rate = params[1].generateValue(rng);
+    final months = params[2].generateValue(rng);
+    return instantiateWithParams({'S': s, 'RATE': rate, 'MONTHS': months});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final s = values['S'] ?? 30000.0;
+    final rate = values['RATE'] ?? 14.0;
+    final months = (values['MONTHS'] ?? 36.0).round();
+
+    final annuityMoney = monthlyAnnuityPayment(
+      principal: Money.fromByn(s),
+      annualInterestRate: rate / 100.0,
+      termMonths: months,
+    ).valueOrThrow;
+    final annuityByn = annuityMoney.toByn();
+
+    final question = template
+        .replaceAll('{S}', s.toStringAsFixed(0))
+        .replaceAll('{RATE}', rate.toStringAsFixed(0))
+        .replaceAll('{MONTHS}', months.toString());
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'S': s, 'RATE': rate, 'MONTHS': months.toDouble()},
+      targets: [
+        NumericTaskTarget(
+          key: 'annuity',
+          label: 'Аннуитетный платёж',
+          unit: 'Br/мес',
+          expectedValue: annuityByn,
+          tolerance: 0.10,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула ежемесячного аннуитета',
+          formulaTex:
+              r'A = S \cdot \frac{i}{1 - (1 + i)^{-n}},\qquad i = \frac{r}{12}',
+          explanation:
+              'Считаем месячную ставку i = ${rate.toStringAsFixed(0)}% / 12 = ${(rate / 1200.0).toStringAsFixed(4)}. '
+              'Аннуитетный платёж A = ${annuityByn.toStringAsFixed(2)} Br в месяц.',
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
 // Канонические тесты MVP (L01..L09)
 // ============================================================================
 
@@ -3515,6 +3778,207 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt71VatMarkupTask()],
+  ),
+
+  // --------------------------------------------------------------------------
+  // B05: Разделы 8-10 Налоги, баланс и кредиты
+  // --------------------------------------------------------------------------
+
+  // 18. Урок 8.3: Налоги организации в РБ 2026 (quiz_8_3)
+  const QuizDefinition(
+    id: 'quiz_8_3',
+    lessonId: '8.3',
+    title: 'Тест 8.3: Налоги организации в РБ (2026)',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_8_3_1',
+        question:
+            'Какая ставка НДС действует на хлебобулочные изделия в Республике Беларусь?',
+        options: [
+          'льготная ставка 10% (Приложение 26 к НК РБ)',
+          'базовая ставка 20%',
+          'ставка 0%',
+          'ставка 25%',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Хлеб и хлебобулочные изделия облагаются по льготной ставке НДС 10%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_3_2',
+        question:
+            'На каком бухгалтерском счёте накапливается входящий НДС к налоговому вычету?',
+        options: [
+          'счёт 18 «Налог на добавленную стоимость по приобретённым товарам»',
+          'счёт 68 «Расчёты по налогам и сборам»',
+          'счёт 90 «Доходы и расходы по текущей деятельности»',
+          'счёт 10 «Материалы»',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Входящий НДС от поставщиков учитывается на счёте 18 до момента принятия к вычету.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_3_3',
+        question:
+            'Какого числа наступает единый срок уплаты НДС и налога на прибыль за истёкший квартал?',
+        options: [
+          '22-го числа месяца, следующего за кварталом',
+          '1-го числа месяца, следующего за кварталом',
+          '15-го числа каждого месяца',
+          'в последний день календарного года',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Единый налоговый срок уплаты НДС и налога на прибыль в РБ — 22-е число месяца после квартала.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_3_4',
+        question:
+            'Каков размер пени за каждый день просрочки уплаты налогов в бюджет РБ?',
+        options: [
+          '1/360 ставки рефинансирования Национального банка РБ',
+          '1% от суммы недоимки в день',
+          'фиксированные 10 Br в день',
+          'пеня начисляется только со второго месяца',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Пеня рассчитывается как 1/360 ставки рефинансирования НБ РБ за каждый календарный день просрочки.',
+      ),
+    ],
+    numericTasks: [_Nt83VatPayableTask()],
+  ),
+
+  // 19. Урок 9.2: Устойчивость, баланс, ДДС и двойная запись (quiz_9_2)
+  const QuizDefinition(
+    id: 'quiz_9_2',
+    lessonId: '9.2',
+    title: 'Тест 9.2: Устойчивость, баланс, ДДС и двойная запись',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_9_2_1',
+        question: 'Какое равенство выражает основное балансовое уравнение?',
+        options: [
+          'Активы = Собственный капитал + Обязательства',
+          'Выручка = Прибыль + Затраты',
+          'Активы = Денежные средства + Дебиторка',
+          'Обязательства = Собственный капитал - Прибыль',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Основное балансовое уравнение: Активы = Собственный капитал + Обязательства (Активы = Пассивы).',
+      ),
+      ChoiceQuestion(
+        id: 'q_9_2_2',
+        question:
+            'Почему начисленная амортизация прибавляется к чистой прибыли при расчёте денежного потока?',
+        options: [
+          'амортизация является неденежным расходом: она уменьшает прибыль в ОПиУ, но деньги не уходят из бизнеса',
+          'амортизация — это реальный приток денег от покупателей',
+          'это субсидия от банка на покупку оборудования',
+          'для целей налоговой оптимизации',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Амортизация уменьшает бухгалтерскую прибыль, но не сопровождается оттоком денег, поэтому возвращается в ДДС.',
+      ),
+      ChoiceQuestion(
+        id: 'q_9_2_3',
+        question:
+            'Является ли погашение тела банковского кредита расходом, уменьшающим прибыль в отчёте ОПиУ?',
+        options: [
+          'нет, это уменьшение заёмного обязательства (Дт 67 Кт 51), а не расход',
+          'да, вся сумма аннуитета уменьшает прибыль',
+          'да, но только при аннуитетной схеме',
+          'расходом признаётся только половина суммы',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Погашение основного долга уменьшает задолженность в балансе. Расходом являются только начисленные проценты.',
+      ),
+      ChoiceQuestion(
+        id: 'q_9_2_4',
+        question:
+            'Какое значение коэффициента автономии K_авт считается безопасным для предприятия?',
+        options: [
+          'не менее 0,50 (не менее 50% активов сформировано собственным капиталом)',
+          'строго менее 0,20',
+          'строго равно 0',
+          'не менее 1,50',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Норматив коэффициента автономии: не менее 0,50 (финансовая независимость от кредиторов).',
+      ),
+    ],
+    numericTasks: [_Nt92AutonomyTask()],
+  ),
+
+  // 20. Урок 10.2: Кредиты, аннуитет, овердрафт и лизинг (quiz_10_2)
+  const QuizDefinition(
+    id: 'quiz_10_2',
+    lessonId: '10.2',
+    title: 'Тест 10.2: Кредиты, аннуитет, овердрафт и лизинг',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_10_2_1',
+        question:
+            'Что происходит со структурой аннуитетного платежа по мере погашения кредита?',
+        options: [
+          'доля процентов уменьшается, а доля погашения основного долга растёт',
+          'доля процентов растёт каждый месяц',
+          'структура платежа строго постоянна',
+          'сумма платежа увеличивается с каждым месяцем',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Аннуитетный платёж фиксирован, но остаток долга снижается, поэтому проценты падают, а погашение тела растёт.',
+      ),
+      ChoiceQuestion(
+        id: 'q_10_2_2',
+        question:
+            'Для каких целей целесообразно использовать банковский овердрафт?',
+        options: [
+          'для закрытия краткосрочных кассовых разрывов на 2–5 дней',
+          'для долгосрочной покупки печи или тестомеса',
+          'для выплаты годовых дивидендов учредителям',
+          'как постоянный неиссякаемый источник финансирования',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Овердрафт дорог (16% годовых с ежедневным начислением) и предназначен только для коротких кассовых разрывов.',
+      ),
+      ChoiceQuestion(
+        id: 'q_10_2_3',
+        question:
+            'В каком случае привлечение заёмного капитала (кредита) экономически оправдано?',
+        options: [
+          'когда рентабельность активов ROA превышает процентную ставку по кредиту',
+          'когда процентная ставка по кредиту выше доходности бизнеса',
+          'привлечение кредитов оправдано всегда',
+          'заёмный капитал никогда не приносит выгоды',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Правило финансового рычага: если ROA > ставки кредита, разница увеличивает рентабельность собственного капитала.',
+      ),
+      ChoiceQuestion(
+        id: 'q_10_2_4',
+        question:
+            'Какова базовая ставка рефинансирования Национального банка РБ в 2026 году?',
+        options: [
+          '9,25% годовых',
+          '18,0% годовых',
+          '5,0% годовых',
+          '25,0% годовых',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Базовая ставка рефинансирования НБ РБ в симуляторе составляет 9,25% годовых.',
+      ),
+    ],
+    numericTasks: [_Nt102AnnuityTask()],
   ),
 ];
 

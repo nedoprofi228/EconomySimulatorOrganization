@@ -2141,6 +2141,128 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       ),
     ],
   ),
+
+  // ==========================================================================
+  // B05: Разделы 8-10 Налоги, баланс и кредиты
+  // ==========================================================================
+
+  // 15. Урок 10.2: Калькулятор аннуитетного кредита (ms_loan_annuity)
+  MiniSimDefinition(
+    id: 'ms_loan_annuity',
+    lessonId: '10.2',
+    title: 'Калькулятор аннуитетного кредита',
+    subtitle:
+        'Расчёт ежемесячного аннуитета, структуры платежей и итоговой переплаты',
+    inputs: const [
+      MiniSimInput(
+        key: 'principal',
+        label: 'Сумма кредита (S)',
+        unit: 'Br',
+        min: 5000,
+        max: 100000,
+        step: 1000,
+        defaultValue: 30000,
+      ),
+      MiniSimInput(
+        key: 'annual_rate',
+        label: 'Годовая ставка',
+        unit: '%',
+        min: 6,
+        max: 28,
+        step: 0.5,
+        defaultValue: 14,
+      ),
+      MiniSimInput(
+        key: 'months',
+        label: 'Срок кредита',
+        unit: 'мес.',
+        min: 6,
+        max: 60,
+        step: 6,
+        defaultValue: 36,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'monthly_payment',
+        label: 'Ежемесячный аннуитет',
+        unit: 'Br/мес',
+        formulaId: 'F186',
+      ),
+      MiniSimOutput(
+        key: 'total_paid',
+        label: 'Всего выплат по кредиту',
+        unit: 'Br',
+        formulaId: 'F_total_paid',
+      ),
+      MiniSimOutput(
+        key: 'total_interest',
+        label: 'Суммарная переплата',
+        unit: 'Br',
+        formulaId: 'F_total_interest',
+      ),
+      MiniSimOutput(
+        key: 'first_month_interest',
+        label: 'Проценты в 1-й месяц',
+        unit: 'Br',
+        formulaId: 'F207',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final pByn = inputs['principal'] ?? 30000.0;
+      final ratePct = inputs['annual_rate'] ?? 14.0;
+      final months = (inputs['months'] ?? 36.0).round();
+
+      final principal = Money.fromByn(pByn);
+      final rate = ratePct / 100.0;
+
+      final annuityRes = monthlyAnnuityPayment(
+        principal: principal,
+        annualInterestRate: rate,
+        termMonths: months,
+      );
+
+      final annuityVal = annuityRes.valueOrNull ?? Money.zero;
+      final totalPaid = annuityVal * months;
+      final totalInterest = totalPaid > principal
+          ? (totalPaid - principal)
+          : Money.zero;
+      final firstMonthInterest = Money.fromByn(pByn * (rate / 12.0));
+
+      return {
+        'monthly_payment': annuityRes,
+        'total_paid': FormulaResult.value(totalPaid),
+        'total_interest': FormulaResult.value(totalInterest),
+        'first_month_interest': FormulaResult.value(firstMonthInterest),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final pByn = inputs['principal'] ?? 30000.0;
+          final ratePct = inputs['annual_rate'] ?? 14.0;
+          final months = (inputs['months'] ?? 36.0).round();
+          final annuity =
+              (outputs['monthly_payment']?.valueOrNull as Money?)?.toByn() ??
+              0.0;
+          final interest =
+              (outputs['total_interest']?.valueOrNull as Money?)?.toByn() ??
+              0.0;
+          return 'При кредите ${pByn.toStringAsFixed(0)} Br под ${ratePct.toStringAsFixed(1)}% годовых на $months мес. ежемесячный платёж составляет ${annuity.toStringAsFixed(2)} Br, а суммарная переплата — ${interest.toStringAsFixed(2)} Br.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['principal'] ?? 30000) <= 0 ||
+            (inputs['annual_rate'] ?? 14) <= 0 ||
+            (inputs['months'] ?? 36) <= 0,
+        message: 'Сумма, ставка и срок кредита должны быть строго больше нуля.',
+      ),
+    ],
+  ),
 ];
 
 /// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).
