@@ -238,14 +238,22 @@ class ProductionTab extends StatelessWidget {
       draftLabor += plan * p.bakerTimeMinutes;
     }
 
-    const ovenMax = 660.0; // 60 ед/ч * 11 ч
-    const laborMax = 1320.0; // 2 пекаря * 11 ч * 60 мин
+    final ovenMax = enterprise.dailyOvenCapacity;
+    final laborMax = enterprise.dailyLaborLimitMinutes;
 
-    final baseOvenPct = (baseOven / ovenMax * 100).round();
-    final draftOvenPct = (draftOven / ovenMax * 100).round();
+    final baseOvenPct = ovenMax > 0
+        ? (baseOven / ovenMax * 100).round()
+        : (baseOven > 0 ? 100 : 0);
+    final draftOvenPct = ovenMax > 0
+        ? (draftOven / ovenMax * 100).round()
+        : (draftOven > 0 ? 100 : 0);
 
-    final baseLaborPct = (baseLabor / laborMax * 100).round();
-    final draftLaborPct = (draftLabor / laborMax * 100).round();
+    final baseLaborPct = laborMax > 0
+        ? (baseLabor / laborMax * 100).round()
+        : (baseLabor > 0 ? 100 : 0);
+    final draftLaborPct = laborMax > 0
+        ? (draftLabor / laborMax * 100).round()
+        : (draftLabor > 0 ? 100 : 0);
 
     final forecasts = buildSupplyForecast(
       enterprise: enterprise,

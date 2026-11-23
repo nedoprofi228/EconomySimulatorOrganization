@@ -218,7 +218,11 @@ List<MaterialSupplyForecast> buildSupplyForecast({
             getExtraB2bQty(product.id, 0);
         final priceGross =
             enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
-        final priceNet = priceGross.toByn() / 1.10;
+        final priceNet = enterprise.settings.tax.isVatEnabled
+            ? priceGross
+                  .netFromGross(enterprise.settings.tax.vatRateReducedBp)
+                  .toByn()
+            : priceGross.toByn();
         final unitVarCost = enterprise.preset.directCostPerUnit(product);
         final unitMargin = math.max(0.0, priceNet - unitVarCost);
         marginAtRiskByn += plan * unitMargin;
@@ -279,7 +283,8 @@ List<MaterialSupplyForecast> buildSupplyForecast({
         if (totalAvailable <= rop && baseDailyConsumption > 0) {
           isOrderPlaced = true;
           double orderQty;
-          if (effectiveRule.orderQuantity != null) {
+          if (effectiveRule.orderQuantity != null &&
+              effectiveRule.orderQuantity! > 0) {
             orderQty = math.max(
               material.minBatch,
               effectiveRule.orderQuantity!,
@@ -320,19 +325,19 @@ List<MaterialSupplyForecast> buildSupplyForecast({
 
       // 4..6) Определение здоровья остатка
       SupplyDayHealth health;
-      if (endStockRaw <= 0) {
+      if (dayConsumption > 0 && endStockRaw <= 0) {
         health = SupplyDayHealth.stockout;
         if (daysUntilStockout == null) {
           daysUntilStockout = d;
           stockoutDate = dayDate;
         }
         simStock = 0.0;
-      } else if (endStockRaw <= rop) {
+      } else if (dayConsumption > 0 && endStockRaw <= rop) {
         health = SupplyDayHealth.belowRop;
         simStock = (endStockRaw * 10).round() / 10.0;
       } else {
         health = SupplyDayHealth.ok;
-        simStock = (endStockRaw * 10).round() / 10.0;
+        simStock = endStockRaw <= 0 ? 0.0 : (endStockRaw * 10).round() / 10.0;
       }
 
       final projectedStockEnd = endStockRaw <= 0

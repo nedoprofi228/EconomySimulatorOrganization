@@ -287,7 +287,11 @@ FireImpactAnalysis analyzeFireImpact(
     for (final p in enterprise.preset.products) {
       final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
       final priceGross = enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
-      final priceNet = priceGross.toByn() / 1.10;
+      final priceNet = enterprise.settings.tax.isVatEnabled
+          ? priceGross
+                .netFromGross(enterprise.settings.tax.vatRateReducedBp)
+                .toByn()
+          : priceGross.toByn();
       final unitVarCost = enterprise.preset.directCostPerUnit(p);
       final unitMargin = math.max(0.0, priceNet - unitVarCost);
       dailyMarginByn += plan * unitMargin;

@@ -244,5 +244,44 @@ void main() {
       expect(sim.enterprise.isAutoOrderEnabled, isTrue);
       expect(sim.enterprise.supplyRules.containsKey('butter'), isFalse);
     });
+
+    test(
+      '7) autoRop с orderQuantity == null (или 0) использует targetDays, а нулевой план не даёт ложный stockout',
+      () {
+        final sim = Simulation.fromPreset(seed: 42);
+        sim.enterprise.supplyRules['flour'] = const SupplyRule(
+          materialId: 'flour',
+          mode: SupplyMode.autoRop,
+          safetyDays: 4,
+          targetDays: 12,
+          orderQuantity: null,
+        );
+
+        sim.step();
+
+        final flourOrder = sim.enterprise.orders.firstWhere(
+          (o) => o.materialId == 'flour',
+        );
+        // Потребление муки ~95.375 кг/день, target 12 дн. = ~1144.5 кг, остаток 400 -> заказ ~744.5 кг (> minBatch 500)
+        expect(flourOrder.quantity, greaterThan(650.0));
+
+        // Нулевой план производства + 0 остаток не должен давать ложный stockout
+        final simZero = Simulation.fromPreset(seed: 42);
+        simZero.enterprise.materialStock['flour'] = 0.0;
+        final forecastsZero = buildSupplyForecast(
+          enterprise: simZero.enterprise,
+          overridePlans: const {'baton': 0, 'bun': 0, 'croissant': 0},
+          overrideAutoOrder: false,
+        );
+        final flourZero = forecastsZero.firstWhere(
+          (f) => f.materialId == 'flour',
+        );
+        expect(flourZero.hasStockoutRisk, isFalse);
+        expect(
+          flourZero.days.every((d) => d.health == SupplyDayHealth.ok),
+          isTrue,
+        );
+      },
+    );
   });
 }

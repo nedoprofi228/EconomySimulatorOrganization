@@ -90,7 +90,7 @@ class DayStartSystem implements SimulationSubsystem {
         // Если суммарный запас (склад + в пути) опустился до или ниже точки заказа:
         if (totalAvailable <= rop) {
           double orderQty;
-          if (rule.orderQuantity != null) {
+          if (rule.orderQuantity != null && rule.orderQuantity! > 0) {
             orderQty = math.max(material.minBatch, rule.orderQuantity!);
           } else {
             // Объём заказа — до запаса на targetDays дней, но не меньше минимальной партии (§8)

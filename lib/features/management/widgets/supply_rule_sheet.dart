@@ -110,7 +110,7 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
       intervalDays: _intervalDays,
       orderQuantity: _mode == SupplyMode.scheduled
           ? _orderQuantity
-          : (_useFixedBatch ? _orderQuantity : 0.0),
+          : (_useFixedBatch ? _orderQuantity : null),
     );
   }
 
