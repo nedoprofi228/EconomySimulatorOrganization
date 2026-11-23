@@ -11,6 +11,7 @@ import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/calendar.dart';
 import '../../../engine/decisions/decision.dart';
+import '../../../engine/model/supply_rule.dart';
 import '../../../engine/events/scheduled_effect_item.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 
@@ -452,6 +453,20 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
         category: _DecisionCategory.production,
         icon: Icons.sync_alt_outlined,
         lessonId: 'L05_working_capital',
+      ),
+      SetSupplyRule() => _DecisionFormatInfo(
+        title: 'Настройка поставок',
+        variant: switch (d.rule.mode) {
+          SupplyMode.autoRop =>
+            '${_materialName(d.rule.materialId)} (по точке заказа ROP)',
+          SupplyMode.scheduled =>
+            '${_materialName(d.rule.materialId)} (по графику раз в ${d.rule.intervalDays} дн.)',
+          SupplyMode.manual => '${_materialName(d.rule.materialId)} (вручную)',
+        },
+        effectDescription: 'Изменено правило автоматической поставки сырья',
+        category: _DecisionCategory.production,
+        icon: Icons.local_shipping_outlined,
+        lessonId: '3.3',
       ),
       HireEmployee() => _DecisionFormatInfo(
         title: 'Наём сотрудника',

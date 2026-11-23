@@ -18,6 +18,7 @@ import 'loan.dart';
 import 'material_order.dart';
 import 'obligation.dart';
 import 'pending_hire.dart';
+import 'supply_rule.dart';
 
 /// Состояние предприятия (пекарни) в симуляции.
 class Enterprise {
@@ -74,6 +75,9 @@ class Enterprise {
 
   /// Включён ли автозаказ сырья по точке заказа (§8).
   bool isAutoOrderEnabled;
+
+  /// Индивидуальные правила поставок сырья по материалам (§8, U01).
+  final Map<String, SupplyRule> supplyRules;
 
   /// Список активных работников предприятия (§5, §11.5).
   final List<EmployeeState> employees;
@@ -243,6 +247,7 @@ class Enterprise {
     this.reputationCoeff = 1.0,
     List<MaterialOrder>? orders,
     this.isAutoOrderEnabled = true,
+    Map<String, SupplyRule>? supplyRules,
     List<EmployeeState>? employees,
     Money? cumulativeYearlyIncomeTaxAccrued,
     Money? accumulatedLossCarryforward,
@@ -372,7 +377,25 @@ class Enterprise {
        laborCapacityBonuses = laborCapacityBonuses ?? {},
        activeContracts = activeContracts ?? [],
        extraRecurringExpenses = extraRecurringExpenses ?? [],
-       eventProbabilityModifiers = eventProbabilityModifiers ?? {};
+       eventProbabilityModifiers = eventProbabilityModifiers ?? {},
+
+       supplyRules = supplyRules ?? {};
+
+  /// Возвращает действующее правило поставки для указанного материала (§8, U01).
+  SupplyRule effectiveSupplyRule(String materialId) {
+    if (supplyRules.containsKey(materialId)) {
+      return supplyRules[materialId]!;
+    }
+    if (isAutoOrderEnabled) {
+      return SupplyRule(
+        materialId: materialId,
+        mode: SupplyMode.autoRop,
+        safetyDays: 2,
+        targetDays: 7,
+      );
+    }
+    return SupplyRule(materialId: materialId, mode: SupplyMode.manual);
+  }
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
@@ -774,6 +797,7 @@ class Enterprise {
     'reputationCoeff': reputationCoeff,
     'orders': orders.map((o) => o.toJson()).toList(),
     'isAutoOrderEnabled': isAutoOrderEnabled,
+    'supplyRules': supplyRules.map((k, v) => MapEntry(k, v.toJson())),
     'employees': employees.map((e) => e.toJson()).toList(),
     'cumulativeYearlyIncomeTaxAccrued':
         cumulativeYearlyIncomeTaxAccrued.kopecks,
@@ -1111,6 +1135,16 @@ class Enterprise {
 
     final nextEmpId = json['nextEmployeeId'] as int? ?? 1;
 
+    final rulesMap = <String, SupplyRule>{};
+    if (json.containsKey('supplyRules')) {
+      final raw = json['supplyRules'] as Map<String, dynamic>;
+      for (final entry in raw.entries) {
+        rulesMap[entry.key] = SupplyRule.fromJson(
+          entry.value as Map<String, dynamic>,
+        );
+      }
+    }
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -1133,6 +1167,7 @@ class Enterprise {
       reputationCoeff: repCoeff,
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
+      supplyRules: rulesMap,
       employees: empList,
       loans: loansList,
       pendingHires: pendingHiresList,

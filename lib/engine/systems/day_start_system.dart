@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import '../model/employee.dart';
 import '../model/enterprise.dart';
+import '../model/supply_rule.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
 import 'tax_system.dart';
@@ -56,13 +57,14 @@ class DayStartSystem implements SimulationSubsystem {
       enterprise.pendingHires.removeWhere((h) => ready.contains(h));
     }
 
-    if (enterprise.isAutoOrderEnabled) {
-      _checkAutoOrders(enterprise);
-    }
+    _processSupplyRules(enterprise, dayIndex);
   }
 
-  void _checkAutoOrders(Enterprise enterprise) {
+  void _processSupplyRules(Enterprise enterprise, int dayIndex) {
     for (final material in enterprise.preset.materials) {
+      final rule = enterprise.effectiveSupplyRule(material.id);
+      if (rule.mode == SupplyMode.manual) continue;
+
       // Суммарный среднедневной расход материала по актуальному плану производства (§11.1, §11.2, F03)
       var dailyConsumption = 0.0;
       for (final product in enterprise.preset.products) {
@@ -76,24 +78,48 @@ class DayStartSystem implements SimulationSubsystem {
 
       if (dailyConsumption <= 0.0) continue;
 
-      // Точка заказа = (срок поставки + страховой запас 2 дня) * среднедневной расход (§8)
-      final rop = (material.deliveryDays + 2) * dailyConsumption;
+      if (rule.mode == SupplyMode.autoRop) {
+        // Точка заказа = (срок поставки + страховой запас) * среднедневной расход (§8)
+        final rop =
+            (material.deliveryDays + rule.safetyDays) * dailyConsumption;
 
-      final currentStock = enterprise.materialStock[material.id] ?? 0.0;
-      final onOrder = enterprise.materialOnOrder(material.id);
-      final totalAvailable = currentStock + onOrder;
+        final currentStock = enterprise.materialStock[material.id] ?? 0.0;
+        final onOrder = enterprise.materialOnOrder(material.id);
+        final totalAvailable = currentStock + onOrder;
 
-      // Если суммарный запас (склад + в пути) опустился до или ниже точки заказа:
-      if (totalAvailable <= rop) {
-        // Объём заказа — до запаса на 7 дней, но не меньше минимальной партии (§8)
-        final targetStock = 7.0 * dailyConsumption;
-        final deficit = targetStock - totalAvailable;
-        var orderQty = deficit > material.minBatch
-            ? deficit
-            : material.minBatch;
-        orderQty = (orderQty * 10).round() / 10.0;
+        // Если суммарный запас (склад + в пути) опустился до или ниже точки заказа:
+        if (totalAvailable <= rop) {
+          double orderQty;
+          if (rule.orderQuantity != null) {
+            orderQty = math.max(material.minBatch, rule.orderQuantity!);
+          } else {
+            // Объём заказа — до запаса на targetDays дней, но не меньше минимальной партии (§8)
+            final targetStock = rule.targetDays * dailyConsumption;
+            final deficit = targetStock - totalAvailable;
+            orderQty = deficit > material.minBatch
+                ? deficit
+                : material.minBatch;
+          }
+          orderQty = (orderQty * 10).round() / 10.0;
 
-        enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
+          enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
+        }
+      } else if (rule.mode == SupplyMode.scheduled) {
+        final lastDay = rule.lastScheduledOrderDayIndex;
+        final isDue =
+            lastDay == null || (dayIndex - lastDay) >= rule.intervalDays;
+        if (isDue) {
+          var orderQty = math.max(
+            material.minBatch,
+            rule.orderQuantity ?? material.minBatch,
+          );
+          orderQty = (orderQty * 10).round() / 10.0;
+
+          enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
+          enterprise.supplyRules[material.id] = rule.copyWith(
+            lastScheduledOrderDayIndex: dayIndex,
+          );
+        }
       }
     }
   }

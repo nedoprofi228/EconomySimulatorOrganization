@@ -1,4 +1,5 @@
 import '../calendar.dart';
+import '../model/supply_rule.dart';
 import '../money.dart';
 
 /// Базовый герметичный класс управленческих решений (ARCHITECTURE.md §3, §5).
@@ -24,6 +25,8 @@ sealed class Decision {
         return OrderMaterial.fromJson(json);
       case 'ToggleAutoOrder':
         return ToggleAutoOrder.fromJson(json);
+      case 'SetSupplyRule':
+        return SetSupplyRule.fromJson(json);
       case 'HireEmployee':
         return HireEmployee.fromJson(json);
       case 'FireEmployee':
@@ -247,6 +250,39 @@ class ToggleAutoOrder extends Decision {
 
   @override
   int get hashCode => Object.hash(date, isEnabled);
+}
+
+/// Решение о настройке правила поставки сырья (U01).
+class SetSupplyRule extends Decision {
+  final SupplyRule rule;
+
+  const SetSupplyRule({required super.date, required this.rule});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'SetSupplyRule',
+    'date': date.toJson(),
+    'rule': rule.toJson(),
+  };
+
+  factory SetSupplyRule.fromJson(Map<String, dynamic> json) => SetSupplyRule(
+    date: SimDate.fromJson(json['date']),
+    rule: SupplyRule.fromJson(json['rule'] as Map<String, dynamic>),
+  );
+
+  @override
+  String toString() => 'SetSupplyRule(date: $date, rule: $rule)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetSupplyRule &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          rule == other.rule;
+
+  @override
+  int get hashCode => Object.hash(date, rule);
 }
 
 /// Решение о найме сотрудника (§11.5, T36).

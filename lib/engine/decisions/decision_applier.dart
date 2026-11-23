@@ -5,6 +5,7 @@ import '../model/enterprise.dart';
 import '../model/loan.dart';
 import '../model/obligation.dart';
 import '../model/pending_hire.dart';
+import '../model/supply_rule.dart';
 import '../money.dart';
 import '../settings/sim_settings.dart';
 import 'decision.dart';
@@ -26,6 +27,8 @@ class DecisionApplier {
         _applyOrderMaterial(enterprise, order);
       case final ToggleAutoOrder toggle:
         _applyToggleAutoOrder(enterprise, toggle);
+      case final SetSupplyRule setRule:
+        _applySetSupplyRule(enterprise, setRule);
       case final HireEmployee hire:
         _applyHire(enterprise, hire);
       case final FireEmployee fire:
@@ -65,6 +68,15 @@ class DecisionApplier {
 
   void _applyToggleAutoOrder(Enterprise enterprise, ToggleAutoOrder decision) {
     enterprise.isAutoOrderEnabled = decision.isEnabled;
+    if (decision.isEnabled) {
+      enterprise.supplyRules.removeWhere((_, r) => r.mode == SupplyMode.manual);
+    } else {
+      enterprise.supplyRules.removeWhere((_, r) => r.mode != SupplyMode.manual);
+    }
+  }
+
+  void _applySetSupplyRule(Enterprise enterprise, SetSupplyRule decision) {
+    enterprise.supplyRules[decision.rule.materialId] = decision.rule;
   }
 
   void _applyHire(Enterprise enterprise, HireEmployee decision) {
