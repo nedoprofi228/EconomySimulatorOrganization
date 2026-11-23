@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import '../accounting/accounts.dart';
 import '../calendar.dart';
 import '../events/effect.dart';
@@ -78,13 +76,10 @@ class EventsSystem implements SimulationSubsystem {
   void step(Enterprise enterprise, int dayIndex, int seed) {
     final curDate = enterprise.currentDate;
 
-    // 1. Отгрузка по активным B2B договорам (EVENTS.md E07, F05)
-    _processContractShipments(enterprise, curDate);
-
-    // 2. Откат истекших временных эффектов
+    // 1. Откат истекших временных эффектов
     _processTemporaryEffects(enterprise, dayIndex, curDate);
 
-    // 3. Выполнение наступивших отложенных эффектов (scheduled)
+    // 2. Выполнение наступивших отложенных эффектов (scheduled)
     _processScheduledEffects(enterprise, dayIndex, seed, curDate);
 
     // 4. Если уже есть активное событие, ожидающее решения игрока — пауза, не генерируем новое
@@ -358,88 +353,6 @@ class EventsSystem implements SimulationSubsystem {
     );
 
     pendingEvent = null;
-  }
-
-  /// Обслуживание отгрузок по активным B2B контрактам (F05).
-  void _processContractShipments(Enterprise enterprise, SimDate curDate) {
-    for (final contract in enterprise.activeContracts) {
-      if (contract.daysRemaining > 0) {
-        final netAmount = contract.priceNet.multiplyRate(
-          contract.qtyPerDay.toDouble(),
-        );
-        final vatAmount = netAmount.vatOnNet(contract.vatRateBp);
-        final grossAmount = netAmount + vatAmount;
-
-        // Отгрузка в дебиторскую задолженность: Дт 62 Кт 90.Выручка
-        enterprise.ledger.post(
-          date: curDate,
-          debit: Account.a62,
-          credit: Account.a90Revenue,
-          amount: grossAmount,
-          description:
-              'Отгрузка по B2B-договору (${contract.contractId}, ${contract.qtyPerDay} шт)',
-          tags: ['b2b_sale', contract.contractId],
-        );
-
-        if (vatAmount > Money.zero) {
-          // Начисление НДС: Дт 90.НДС Кт 68.НДС
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a90Vat,
-            credit: Account.a68Vat,
-            amount: vatAmount,
-            description: 'НДС по B2B-отгрузке (${contract.contractId})',
-            tags: ['vat_out', contract.contractId],
-          );
-        }
-
-        // Себестоимость: списание со сч. 43 Дт 90.Себестоимость Кт 43 (F05)
-        final curStock = enterprise.finishedGoodsStock[contract.productId] ?? 0;
-        final curBookValue =
-            enterprise.finishedGoodsBookValue[contract.productId] ?? Money.zero;
-        Money costToDeduct;
-        if (curStock > 0 && curBookValue > Money.zero) {
-          final unitCostKopecks = curBookValue.kopecks / curStock;
-          final deductUnits = min(contract.qtyPerDay, curStock);
-          costToDeduct = Money((deductUnits * unitCostKopecks).round());
-          if (costToDeduct > curBookValue) {
-            costToDeduct = curBookValue;
-          }
-        } else {
-          costToDeduct = Money.zero;
-        }
-
-        if (costToDeduct > Money.zero) {
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a90Cost,
-            credit: Account.a43,
-            amount: costToDeduct,
-            description:
-                'Себестоимость отгрузки по B2B-договору (${contract.contractId})',
-            tags: ['cogs', contract.contractId],
-          );
-          final newStock = max(0, curStock - contract.qtyPerDay);
-          enterprise.finishedGoodsStock[contract.productId] = newStock;
-          final remainingValue = curBookValue - costToDeduct;
-          enterprise.finishedGoodsBookValue[contract.productId] =
-              remainingValue > Money.zero ? remainingValue : Money.zero;
-        } else {
-          enterprise.finishedGoodsStock[contract.productId] = max(
-            0,
-            curStock - contract.qtyPerDay,
-          );
-        }
-
-        contract.accumulatedReceivableGross =
-            contract.accumulatedReceivableGross + grossAmount;
-        contract.daysRemaining--;
-
-        if (contract.daysRemaining == 0) {
-          contract.paymentDueDate = curDate.addDays(contract.paymentDelayDays);
-        }
-      }
-    }
   }
 
   /// Обслуживание оплат по завершённым B2B контрактам (F05).

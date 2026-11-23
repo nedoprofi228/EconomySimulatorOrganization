@@ -15,6 +15,7 @@ import 'package:economic_lab/engine/systems/crisis_system.dart';
 import 'package:economic_lab/engine/systems/day_start_system.dart';
 import 'package:economic_lab/engine/systems/events_system.dart';
 import 'package:economic_lab/engine/systems/payments_system.dart';
+import 'package:economic_lab/engine/systems/sales_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -218,6 +219,7 @@ void main() {
           10000,
         ); // 50 коп/шт
 
+        const SalesSystem().step(enterprise, 1, 42);
         eventsSystem.step(enterprise, 1, 42);
 
         // Проверяем списание сч. 43 на сч. 90.Себестоимость

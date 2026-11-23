@@ -386,7 +386,6 @@ class EventsCatalog {
         explanation:
             'Новая печь надёжнее и экономичнее на 15% по энергии, но 32 000 Br — больше, чем деньги на счёте; без кредита это кассовый разрыв (L09, L08).',
         effects: [
-          CapacityLoss(equipmentId: 'oven', percent: -1.0, days: 5),
           EnergyIntensityChange(all: true, percent: -0.15),
           EquipmentDisposal(
             equipmentId: 'oven',
@@ -399,6 +398,7 @@ class EventsCatalog {
             vatRateBp: 2000,
             prepay: true,
           ),
+          CapacityLoss(equipmentId: 'oven', percent: -1.0, days: 5),
         ],
       ),
     ],

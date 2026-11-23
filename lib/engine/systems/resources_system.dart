@@ -11,8 +11,15 @@ class ResourcesSystem implements SimulationSubsystem {
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
     // 1. Суточная мощность печи (§11.2, §11.4)
+    final hasMixer = enterprise.equipment.any((e) => e.id == 'mixer');
+    final hasOven = enterprise.equipment.any((e) => e.id == 'oven');
+    final hasProofer = enterprise.equipment.any((e) => e.id == 'proofer');
+
     var ovenCapacity = 660.0;
-    if (enterprise.isEquipmentBroken('oven')) {
+    if (!hasOven ||
+        enterprise.isEquipmentBroken('oven') ||
+        !hasMixer ||
+        enterprise.isEquipmentBroken('mixer')) {
       ovenCapacity = 0.0;
     } else {
       final ovenMult =
@@ -20,8 +27,12 @@ class ResourcesSystem implements SimulationSubsystem {
           enterprise.equipmentCapacityMultipliers['all'] ??
           1.0);
       ovenCapacity *= ovenMult;
-      if (enterprise.isEquipmentBroken('proofer')) {
+
+      if (!hasProofer || enterprise.isEquipmentBroken('proofer')) {
         ovenCapacity *= 0.5;
+      } else {
+        ovenCapacity *=
+            (enterprise.equipmentCapacityMultipliers['proofer'] ?? 1.0);
       }
     }
     enterprise.dailyOvenCapacity = ovenCapacity;
@@ -33,18 +44,15 @@ class ResourcesSystem implements SimulationSubsystem {
       return pos == 'пекарь' || pos == 'baker' || id.contains('baker');
     }).toList();
 
-    double bakersOnShift;
-    if (bakers.length <= 2) {
-      bakersOnShift = bakers.length.toDouble();
-    } else {
-      bakersOnShift = bakers.length / 2.0;
-    }
+    final bakersOnShift = bakers.length / 2.0;
 
-    final productivity =
-        (enterprise.laborCapacityBonuses['baker'] ??
-            enterprise.laborCapacityBonuses['all'] ??
-            1.0) *
-        enterprise.laborProductivityMultiplier;
+    final bonus =
+        enterprise.laborCapacityBonuses['Пекарь'] ??
+        enterprise.laborCapacityBonuses['пекарь'] ??
+        enterprise.laborCapacityBonuses['baker'] ??
+        enterprise.laborCapacityBonuses['all'] ??
+        1.0;
+    final productivity = bonus * enterprise.laborProductivityMultiplier;
 
     enterprise.dailyLaborLimitMinutes = bakersOnShift * 660.0 * productivity;
   }

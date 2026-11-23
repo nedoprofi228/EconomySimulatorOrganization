@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: F10
-- Следующая задача: Все задачи F01–F10 полностью завершены
+- Последняя готовая задача: F11
+- Следующая задача: Все задачи F01–F11 полностью завершены
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 556 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 565 тестов прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 57.4 MB)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| F11 | готово | 2026-11-23 | format ok, analyze 0, test 565/565 pass, apk release ok | — | Финальные точечные исправления 5 багов аудита: 1) ResourcesSystem: единая формула графика 2/2 (bakers/2.0: 4->1320, 3->990, 2->660, 1->330 мин), бонус laborCapacityBonuses с fallback ключами ('Пекарь'/'baker' -> 1089 мин), обнуление мощности печи при отсутствии/поломке тестомеса или печи, снижение на 50% при продаже/отсутствии расстойки (330 ед); 2) B2B COGS E07: ProductionSystem прибавляет extraB2bQty к дневному плану, отгрузка и списание себестоимости Дт 90.Cost Кт 43 перенесены в SalesSystem до списания порчи, в EventsSystem оставлен только триггер оплаты E08; 3) RecurringExpense: убрано фиктивное Obligation из EffectApplier, списание 1-го числа в PaymentsSystem строго по availableCash без ухода сверх лимита овердрафта, сч. 60 сбалансирован; 4) E04-C: CapacityLoss(-100%, 5 дней) поставлен после EquipmentPurchase, обеспечивая 5 дней простоя и восстановление на 6-й день; 5) Инфляция: аренда не индексируется инфляцией (ECONOMIC_MODEL §1, 3500 Br), коммунальные и мука индексируются (+6%); 9 новых unit-тестов в test/engine/f11_audit_fixes_test.dart |
 | F10 | готово | 2026-11-23 | format ok, analyze 0, test 556/556 pass, apk release ok | — | Интеграционный эталонный тест test/engine/month_audit_test.dart: 120-дневный прогон пресета пекарни без шума и инфляции с полной сверкой с ECONOMIC_MODEL.md §11.8 (ФОТ 11 400 Br, остаток к выплате 5 244 Br, ФСЗН 34%+1% 3 990 Br, Белгосстрах 68.40 Br, подоходный 1 482 Br, амортизация 950 Br, постоянные затраты 21 911 Br, Кмд ~ 70%, тождество маржинальной и операционной прибыли до копейки, проценты 350 Br, налог на прибыль янв/фев 0, закрытие Q1 31.03 с зачётом сч. 18 и начислением налога 20% после закрытия сч. 20, уплата НДС и налога на прибыль 22.04, остаток кредита 27 251.04 Br на 15.04); замена tear-off sim.stateHash на вызовы в test/scenario_e_test.dart; ориентиры 30-дневных прогнозов E01, E03, E04, E07 по EVENTS.md §4 п.7 (в пределах ±15%); сквозной триггер E04_oven_breakdown из EquipmentWearSystem; сквозной триггер E08_payment_delay по завершении 60 дней контракта E07 до автооплаты; релизная сборка APK (57.4 MB) |
 | F09 | готово | 2026-11-23 | format ok, analyze 0, test 552/552 pass | — | Редактирование ключевых параметров в SettingsPage (время, шум спроса, инфляция, налоги, аванс/расчёт, МЗП, амортизация, рефинансирование, овердрафт, кризис), загрузка сохранённых настроек при новой игре в GameSetupPage, динамический символ валюты defaultCurrencySymbol (Br/BYN/руб.) в MoneyFormat/MoneyText и синхронизация в SimulationBloc, контекстные переходы '?' в уроки из отчётов (PnlReportTab -> L07, MarginReportTab -> L02, BalanceReportTab/PaymentCalendarPage -> L08, PayrollTaxesPage -> L06, EquipmentTab -> L04, PurchasesTab -> L05), предупреждение о МЗП (858 Br) в StaffTab и HireSheet, 6 новых widget-тестов |
 | F08 | готово | 2026-11-23 | format ok, analyze 0, test 546/546 pass | — | Удаление видимых debug-бейджей макетов (замена на невидимые маркеры), скрытие инструментов разработчика в MorePage вне debug-режима, вынос захардкоженных цветов в AppColors (0 вызовов Color(0x в lib/features/), DecisionHistoryPage с нормальным русским описанием всех 10 подтипов Decision и историей событий, динамический заголовок в ReportsPage, замена 4 StubScreen в AppRouter на AboutPage, DecisionDetailPage, LessonSummaryPage и SimulationPage (StubScreen остался только для 404_not_found), 7 новых widget-тестов |

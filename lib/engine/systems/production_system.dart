@@ -43,13 +43,24 @@ class ProductionSystem implements SimulationSubsystem {
       return;
     }
 
-    // 2. Расчёт требуемых ресурсов по плану производства
+    // 2. Расчёт требуемых ресурсов по плану производства (с учётом B2B-контрактов, F11)
+    int getExtraB2bQty(String productId) {
+      var extra = 0;
+      for (final contract in enterprise.activeContracts) {
+        if (contract.daysRemaining > 0 && contract.productId == productId) {
+          extra += contract.qtyPerDay;
+        }
+      }
+      return extra;
+    }
+
     var totalOvenNeeded = 0.0;
     var totalLaborNeeded = 0.0;
     final totalMaterialNeeded = <String, double>{};
 
     for (final p in enterprise.preset.products) {
-      final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final basePlan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final plan = basePlan + getExtraB2bQty(p.id);
       if (plan <= 0) continue;
 
       totalOvenNeeded += plan * p.ovenLoadingUnits;
@@ -85,7 +96,8 @@ class ProductionSystem implements SimulationSubsystem {
     var anyProduced = false;
 
     for (final p in enterprise.preset.products) {
-      final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final basePlan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final plan = basePlan + getExtraB2bQty(p.id);
       if (plan <= 0) {
         actualProduction[p.id] = 0;
         enterprise.lastDailyProduction[p.id] = 0;

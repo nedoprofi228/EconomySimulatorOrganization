@@ -37,9 +37,8 @@ class ObligationsCalendar {
           if (isRent) {
             final rentMult =
                 (enterprise.tariffMultipliers['rent'] ??
-                    enterprise.tariffMultipliers['all'] ??
-                    1.0) *
-                enterprise.inflationMultiplier;
+                enterprise.tariffMultipliers['all'] ??
+                1.0);
             amountGross = amountGross.multiplyRate(rentMult);
           } else if (isUtilities) {
             final utilMult =

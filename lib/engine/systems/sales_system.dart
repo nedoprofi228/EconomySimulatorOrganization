@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import '../accounting/accounts.dart';
+import '../calendar.dart';
 import '../model/enterprise.dart';
 import '../money.dart';
 import 'base_system.dart';
 
-/// Подсистема 6: Продажи (F195: реализация готовой продукции, разделение нал/безнал, T+1 эквайринг).
+/// Подсистема 6: Продажи (F195: реализация готовой продукции, разделение нал/безнал, T+1 эквайринг, B2B-отгрузки).
 class SalesSystem implements SimulationSubsystem {
   const SalesSystem();
 
@@ -14,7 +16,10 @@ class SalesSystem implements SimulationSubsystem {
   void step(Enterprise enterprise, int dayIndex, int seed) {
     enterprise.dailySales.clear();
 
-    // 1. Обработка вчерашних денежных потоков (§7):
+    // 1. Отгрузка по активным B2B договорам (EVENTS.md E07, F11) - до розницы и списания порчи!
+    _processContractShipments(enterprise, enterprise.currentDate);
+
+    // 2. Обработка вчерашних денежных потоков (§7):
     // - Касса ежедневно сдаётся на расчётный счёт (Дт 51 Кт 50, без затрат)
     final cash50Bal = enterprise.ledger.getBalance(Account.a50).debit;
     if (cash50Bal > Money.zero) {
@@ -151,6 +156,88 @@ class SalesSystem implements SimulationSubsystem {
               'Себестоимость реализованной продукции: ${product.name} ($sold шт)',
           tags: ['sales', 'cogs', product.id],
         );
+      }
+    }
+  }
+
+  /// Обслуживание отгрузок по активным B2B контрактам (EVENTS.md E07, F05, F11).
+  void _processContractShipments(Enterprise enterprise, SimDate curDate) {
+    for (final contract in enterprise.activeContracts) {
+      if (contract.daysRemaining > 0) {
+        final netAmount = contract.priceNet.multiplyRate(
+          contract.qtyPerDay.toDouble(),
+        );
+        final vatAmount = netAmount.vatOnNet(contract.vatRateBp);
+        final grossAmount = netAmount + vatAmount;
+
+        // Отгрузка в дебиторскую задолженность: Дт 62 Кт 90.Выручка
+        enterprise.ledger.post(
+          date: curDate,
+          debit: Account.a62,
+          credit: Account.a90Revenue,
+          amount: grossAmount,
+          description:
+              'Отгрузка по B2B-договору (${contract.contractId}, ${contract.qtyPerDay} шт)',
+          tags: ['b2b_sale', contract.contractId],
+        );
+
+        if (vatAmount > Money.zero) {
+          // Начисление НДС: Дт 90.НДС Кт 68.НДС
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a90Vat,
+            credit: Account.a68Vat,
+            amount: vatAmount,
+            description: 'НДС по B2B-отгрузке (${contract.contractId})',
+            tags: ['vat_out', contract.contractId],
+          );
+        }
+
+        // Себестоимость: списание со сч. 43 Дт 90.Себестоимость Кт 43 (F05, F11)
+        final curStock = enterprise.finishedGoodsStock[contract.productId] ?? 0;
+        final curBookValue =
+            enterprise.finishedGoodsBookValue[contract.productId] ?? Money.zero;
+        Money costToDeduct;
+        if (curStock > 0 && curBookValue > Money.zero) {
+          final unitCostKopecks = curBookValue.kopecks / curStock;
+          final deductUnits = math.min(contract.qtyPerDay, curStock);
+          costToDeduct = Money((deductUnits * unitCostKopecks).round());
+          if (costToDeduct > curBookValue) {
+            costToDeduct = curBookValue;
+          }
+        } else {
+          costToDeduct = Money.zero;
+        }
+
+        if (costToDeduct > Money.zero) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a90Cost,
+            credit: Account.a43,
+            amount: costToDeduct,
+            description:
+                'Себестоимость отгрузки по B2B-договору (${contract.contractId})',
+            tags: ['cogs', contract.contractId],
+          );
+          final newStock = math.max(0, curStock - contract.qtyPerDay);
+          enterprise.finishedGoodsStock[contract.productId] = newStock;
+          final remainingValue = curBookValue - costToDeduct;
+          enterprise.finishedGoodsBookValue[contract.productId] =
+              remainingValue > Money.zero ? remainingValue : Money.zero;
+        } else {
+          enterprise.finishedGoodsStock[contract.productId] = math.max(
+            0,
+            curStock - contract.qtyPerDay,
+          );
+        }
+
+        contract.accumulatedReceivableGross =
+            contract.accumulatedReceivableGross + grossAmount;
+        contract.daysRemaining--;
+
+        if (contract.daysRemaining == 0) {
+          contract.paymentDueDate = curDate.addDays(contract.paymentDelayDays);
+        }
       }
     }
   }

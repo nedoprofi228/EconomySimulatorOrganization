@@ -5,7 +5,6 @@ import '../calendar.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
 import '../model/equipment.dart';
-import '../model/obligation.dart';
 import '../model/pending_hire.dart';
 import '../money.dart';
 import 'active_contract.dart';
@@ -426,25 +425,6 @@ class EffectApplier {
 
       case RecurringExpense():
         enterprise.extraRecurringExpenses.add(effect);
-        final obId =
-            'rec_${effect.category}_${currentDate.year}_${currentDate.month}';
-        final dueDate = SimDate(
-          currentDate.year,
-          currentDate.month,
-          min(effect.dayOfMonth, currentDate.daysInMonth),
-        );
-        enterprise.obligations.add(
-          Obligation(
-            id: obId,
-            description: 'Регулярный расход: ${effect.category}',
-            type: effect.category == 'marketing'
-                ? ObligationType.marketing
-                : ObligationType.telecomAndSoftware,
-            dueDate: dueDate,
-            originalAmount: effect.amountPerMonth,
-            metadata: {'category': effect.category},
-          ),
-        );
 
       case MaintenanceToggle():
         if (effect.all) {

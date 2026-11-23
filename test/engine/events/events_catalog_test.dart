@@ -221,8 +221,8 @@ void main() {
 
         expect(enterprise.demandMultipliers['all'], equals(0.95));
         expect(
-          enterprise.obligations.any(
-            (o) => o.metadata?['category'] == 'marketing',
+          enterprise.extraRecurringExpenses.any(
+            (e) => e.category == 'marketing',
           ),
           isTrue,
         );

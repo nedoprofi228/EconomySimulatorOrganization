@@ -247,13 +247,12 @@ class PaymentsSystem implements SimulationSubsystem {
         final debitAccount = isMarketing ? Account.a44 : Account.a26;
 
         var amountGross = exp.amountGross;
-        // Применяем инфляцию и тарифные модификаторы к аренде и коммунальным (§1, §10, F03)
+        // Применяем инфляцию и тарифные модификаторы (§1, §10, F03, F11)
         if (isRent) {
           final rentMult =
               (enterprise.tariffMultipliers['rent'] ??
-                  enterprise.tariffMultipliers['all'] ??
-                  1.0) *
-              enterprise.inflationMultiplier;
+              enterprise.tariffMultipliers['all'] ??
+              1.0);
           amountGross = amountGross.multiplyRate(rentMult);
         } else if (isUtilities) {
           final utilMult =
@@ -378,8 +377,7 @@ class PaymentsSystem implements SimulationSubsystem {
           );
         }
 
-        if (enterprise.availableCash >= exp.amountPerMonth ||
-            enterprise.isOverdraftEnabled) {
+        if (enterprise.availableCash >= exp.amountPerMonth) {
           enterprise.ledger.post(
             date: enterprise.currentDate,
             debit: Account.a60,

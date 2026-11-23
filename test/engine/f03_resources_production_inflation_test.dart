@@ -41,7 +41,7 @@ void main() {
     );
 
     test(
-      'При увольнении 1 пекаря (остался 1) dailyLaborLimitMinutes == 660.0',
+      'Лимит труда пекарей по единому графику 2/2: при 1 пекаре dailyLaborLimitMinutes == 330.0',
       () {
         final sim = Simulation.fromPreset();
         // Настраиваем штат с 2 пекарями
@@ -76,8 +76,9 @@ void main() {
 
         expect(
           sim.enterprise.dailyLaborLimitMinutes,
-          equals(660.0),
-          reason: '1 пекарь на смене = 660 минут труда',
+          equals(330.0),
+          reason:
+              '1 пекарь на графике 2/2 = 0.5 на смене * 660 = 330 минут труда',
         );
       },
     );
@@ -137,7 +138,7 @@ void main() {
     });
 
     test(
-      'Инфляция: через 12 месяцев enterprise.inflationMultiplier равен 1.06 (при ставке 6% годовых), и аренда/коммунальные списываются с учётом инфляции',
+      'Инфляция: через 12 месяцев enterprise.inflationMultiplier равен 1.06, коммунальные списываются с учётом инфляции, а аренда остаётся 3 500 Br (ECONOMIC_MODEL §1)',
       () {
         final sim = Simulation.fromPreset();
         expect(sim.enterprise.inflationMultiplier, equals(1.0));
@@ -163,8 +164,7 @@ void main() {
         expect(sim.currentDate, equals(const SimDate(2027, 1, 6)));
 
         // 5 января 2027 года списывается аренда
-        // Базовая сумма аренды была 3 500 Br (350 000 коп.).
-        // С учётом инфляции 1.06 сумма должна быть 3 710 Br (371 000 коп.).
+        // По ECONOMIC_MODEL.md §1 инфляция не применяется к аренде: сумма остаётся 3 500 Br
         final rentPosting = sim.enterprise.ledger.postings.firstWhere(
           (p) =>
               p.date == const SimDate(2027, 1, 5) &&
@@ -173,8 +173,25 @@ void main() {
         );
         expect(
           rentPosting.amount,
-          const Money(371000),
-          reason: 'Аренда с учётом инфляции 6% должна быть 3 710.00 Br',
+          const Money(350000),
+          reason: 'Аренда не индексируется инфляцией и остаётся 3 500.00 Br',
+        );
+
+        // Прогоняем до 15 января 2027 года (оплата коммунальных услуг)
+        sim.runDays(10);
+        expect(sim.currentDate, equals(const SimDate(2027, 1, 16)));
+
+        final utilPosting = sim.enterprise.ledger.postings.firstWhere(
+          (p) =>
+              p.date == const SimDate(2027, 1, 15) &&
+              p.tags.contains('payment') &&
+              p.description.contains('Коммунальные'),
+        );
+        expect(
+          utilPosting.amount,
+          const Money(139920),
+          reason:
+              'Коммунальные услуги индексируются инфляцией 6%: 1320 * 1.06 = 1 399.20 Br',
         );
       },
     );
