@@ -34,7 +34,7 @@ class ProductionTab extends StatelessWidget {
                 ),
                 const Divider(color: AppColors.cardBorder),
                 _ProductRow(
-                  name: 'Булочка утренняя',
+                  name: 'Булочка с маком',
                   produced: view.dailyProduction['bun'] ?? 0,
                   sold: view.dailySales['bun'] ?? 0,
                   stock: view.finishedGoodsStock['bun'] ?? 0,
@@ -60,17 +60,17 @@ class ProductionTab extends StatelessWidget {
                 ValueRow(
                   label: 'Мука пшеничная в/с',
                   value:
-                      '${(view.materialStock['flour'] ?? 0.0).toStringAsFixed(1)} кг',
+                      '${(view.materialStock['flour'] ?? 0.0).toStringAsFixed(1).replaceAll('.', ',')} кг',
                 ),
                 ValueRow(
                   label: 'Масло сливочное',
                   value:
-                      '${(view.materialStock['butter'] ?? 0.0).toStringAsFixed(2)} кг',
+                      '${(view.materialStock['butter'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
                 ),
                 ValueRow(
                   label: 'Сахар-песок',
                   value:
-                      '${(view.materialStock['sugar'] ?? 0.0).toStringAsFixed(2)} кг',
+                      '${(view.materialStock['sugar'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
                 ),
                 ValueRow(
                   label: 'Яйца куриные',

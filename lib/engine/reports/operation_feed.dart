@@ -257,10 +257,14 @@ class OperationFeed {
         p.debit == Account.a91Interest) {
       return FeedItemType.credit;
     }
-    if (p.hasTag('penalty')) {
+    if (p.hasTag('penalty') ||
+        p.hasTag('spoilage') ||
+        p.debit == Account.a90Spoilage) {
       return FeedItemType.penalty;
     }
-    if (p.hasTag('fixed_expense')) {
+    if (p.hasTag('fixed_expense') ||
+        p.debit == Account.a26 ||
+        p.debit == Account.a44) {
       return FeedItemType.fixedExpense;
     }
     if (p.hasTag('repair') || p.hasTag('maintenance')) {
@@ -270,16 +274,56 @@ class OperationFeed {
   }
 
   static String _generateTitle(Posting p, FeedItemType type) {
+    final desc = p.description.toLowerCase();
+    if (p.debit == Account.a90Spoilage ||
+        p.hasTag('spoilage') ||
+        desc.contains('просроч') ||
+        desc.contains('списан')) {
+      return 'Списание просрочки';
+    }
+    if (desc.contains('аренд')) {
+      return 'Оплата аренды';
+    }
+    if (desc.contains('коммунал') ||
+        desc.contains('электроэн') ||
+        desc.contains('отоплен')) {
+      return 'Коммунальные платежи';
+    }
+    if (desc.contains('то ') ||
+        desc.contains('обслуживан') ||
+        desc.contains('ремонт')) {
+      return 'Техническое обслуживание';
+    }
+    if (desc.contains('маркетинг') || desc.contains('реклам')) {
+      return 'Расходы на маркетинг';
+    }
+    if (desc.contains('бухгалтер')) {
+      return 'Бухгалтерские услуги';
+    }
+    if (p.debit == Account.a20 && p.credit == Account.a10) {
+      return 'Передача сырья в производство';
+    }
+    if (p.debit == Account.a43 && p.credit == Account.a20) {
+      return 'Выпуск готовой продукции';
+    }
+    if (p.debit == Account.a90Cost && p.credit == Account.a43) {
+      return 'Себестоимость отгруженной продукции';
+    }
+    if (p.credit == Account.a02 || desc.contains('амортиз')) {
+      return 'Начисление амортизации';
+    }
+
     return switch (type) {
       FeedItemType.sales => 'Выручка от продаж',
       FeedItemType.supplies => 'Закупка сырья',
-      FeedItemType.payroll => 'Заработная плата и взносы',
-      FeedItemType.tax => 'Налоговый платёж',
-      FeedItemType.credit => 'Кредит и проценты',
-      FeedItemType.fixedExpense => 'Постоянные расходы',
+      FeedItemType.payroll => 'Выплата зарплаты',
+      FeedItemType.tax => 'Уплата налогов',
+      FeedItemType.credit => 'Платёж по кредиту',
+      FeedItemType.fixedExpense => 'Оплата расходов',
       FeedItemType.maintenance => 'Техническое обслуживание',
       FeedItemType.penalty => 'Пеня за просрочку',
-      FeedItemType.other => 'Операция: ${p.debit.code} -> ${p.credit.code}',
+      FeedItemType.other =>
+        p.description.isNotEmpty ? p.description : 'Хозяйственная операция',
     };
   }
 }

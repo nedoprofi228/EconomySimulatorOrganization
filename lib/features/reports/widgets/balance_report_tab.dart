@@ -154,7 +154,7 @@ class BalanceReportTab extends StatelessWidget {
             Expanded(
               child: KpiCard(
                 title: 'Текущая ликвидность',
-                value: liqRatio.toStringAsFixed(2),
+                value: liqRatio.toStringAsFixed(2).replaceAll('.', ','),
                 subtitle: asOfLabel,
                 icon: Icons.account_balance,
               ),
@@ -163,7 +163,7 @@ class BalanceReportTab extends StatelessWidget {
             Expanded(
               child: KpiCard(
                 title: 'Автономия',
-                value: autoRatio.toStringAsFixed(2),
+                value: autoRatio.toStringAsFixed(2).replaceAll('.', ','),
                 subtitle: asOfLabel,
                 icon: Icons.verified_user_outlined,
               ),

@@ -29,7 +29,9 @@ class CashChartCard extends StatelessWidget {
     ];
 
     final minY = isCrisis ? -5.0 : 0.0;
-    final maxY = currentCashByn > 0 ? (currentCashByn / 1000.0) * 1.2 : 20.0;
+    final rawMaxY = currentCashByn > 0 ? (currentCashByn / 1000.0) * 1.2 : 20.0;
+    // Выравниваем maxY вверх до кратного шагу сетки interval (5), чтобы метки не слипались
+    final maxY = (rawMaxY / 5.0).ceil() * 5.0;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -88,7 +90,10 @@ class CashChartCard extends StatelessWidget {
                   ),
                   titlesData: FlTitlesData(
                     rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                      sideTitles: SideTitles(
+                        showTitles: false,
+                        reservedSize: 18,
+                      ),
                     ),
                     topTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
@@ -163,6 +168,15 @@ class CashChartCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Прогноз · Оценка модели, не гарантия',
+              style: AppTextStyles.labelSmall.copyWith(
+                fontSize: 10,
+                color: AppColors.textSecondary,
+                fontStyle: FontStyle.italic,
               ),
             ),
           ],

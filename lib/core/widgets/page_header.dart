@@ -13,6 +13,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   const PageHeader({
     required this.title,
     this.subtitle,
+    this.subtitleMaxLines = 2,
     this.showBackButton = true,
     this.onBackPressed,
     this.trailing,
@@ -30,6 +31,9 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   /// Optional subtitle: enterprise name, date, or period
   /// (e.g. «Пекарня «Успех» · 15 апреля 2026»).
   final String? subtitle;
+
+  /// Maximum lines for subtitle (defaults to 2).
+  final int subtitleMaxLines;
 
   /// Whether to show the 44x44 square back button.
   final bool showBackButton;
@@ -100,7 +104,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
                       child: Text(
                         subtitle!,
                         style: AppTextStyles.titleSmall,
-                        maxLines: 1,
+                        maxLines: subtitleMaxLines,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

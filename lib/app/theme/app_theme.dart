@@ -81,9 +81,26 @@ abstract final class AppTheme {
         backgroundColor: AppColors.primaryLight,
         selectedColor: AppColors.primary,
         disabledColor: AppColors.surfaceSubtle,
-        labelStyle: AppTextStyles.labelMedium.copyWith(
-          color: AppColors.primaryDark,
+        checkmarkColor: AppColors.textOnPrimary,
+        secondaryLabelStyle: AppTextStyles.labelMedium.copyWith(
+          color: AppColors.textOnPrimary,
         ),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppTextStyles.labelMedium.copyWith(
+              color: AppColors.textOnPrimary,
+            );
+          }
+          if (states.contains(WidgetState.disabled)) {
+            return AppTextStyles.labelMedium.copyWith(
+              color: AppColors.textMuted,
+            );
+          }
+          return AppTextStyles.labelMedium.copyWith(
+            color: AppColors.primaryDark,
+          );
+        }),
+        iconTheme: const IconThemeData(color: AppColors.textOnPrimary),
         padding: AppSpacing.chipPadding,
         shape: const RoundedRectangleBorder(
           borderRadius: AppSpacing.borderRadiusSm,

@@ -40,7 +40,7 @@ class _ChooseBusinessView extends StatelessWidget {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(72),
+        preferredSize: const Size.fromHeight(84),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -51,6 +51,7 @@ class _ChooseBusinessView extends StatelessWidget {
               title: 'Выбор предприятия',
               subtitle:
                   'Выберите предприятие, которым будете управлять в симуляции.',
+              subtitleMaxLines: 2,
               onBackPressed: () {
                 if (context.canPop()) {
                   context.pop();

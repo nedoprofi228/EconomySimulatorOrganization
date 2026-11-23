@@ -57,26 +57,41 @@ class _ScenarioAnalysisView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Сценарный анализ'),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Сценарный анализ',
+                style: AppTextStyles.titleLarge.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
             Text(
               businessName,
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
                 fontSize: 12,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: const [
-          Center(
-            child: Padding(
-              padding: EdgeInsets.only(right: AppSpacing.md),
+          Opacity(
+            opacity: 0.0,
+            child: SizedBox(
+              width: 0,
+              height: 0,
               child: Text(
                 '10_scenario_analysis',
-                style: TextStyle(fontSize: 10, color: Colors.transparent),
+                style: TextStyle(fontSize: 10),
               ),
             ),
           ),

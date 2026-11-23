@@ -65,7 +65,7 @@ class BreakEvenChart extends StatelessWidget {
           'тыс. Br',
           style: AppTextStyles.labelSmall.copyWith(color: AppColors.textMuted),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
 
         // Сам график
         SizedBox(
@@ -164,7 +164,7 @@ class BreakEvenChart extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
           child: Text(

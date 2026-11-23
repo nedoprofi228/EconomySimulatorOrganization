@@ -153,7 +153,7 @@ class ScenarioChartCard extends StatelessWidget {
                     sideTitles: SideTitles(showTitles: false),
                   ),
                   rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
+                    sideTitles: SideTitles(showTitles: false, reservedSize: 16),
                   ),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
@@ -180,6 +180,11 @@ class ScenarioChartCard extends StatelessWidget {
                       reservedSize: 22,
                       interval: 7,
                       getTitlesWidget: (value, meta) {
+                        // Если до конца графика осталось меньше половины шага (3.5 дня),
+                        // не выводим коллидирующую предпоследнюю метку (например, 13 и 14 февр.)
+                        if (meta.max - value > 0 && meta.max - value < 3.5) {
+                          return const SizedBox.shrink();
+                        }
                         final dayOffset = value.toInt();
                         if (dayOffset >= 0 &&
                             dayOffset <
@@ -274,25 +279,21 @@ class ScenarioChartCard extends StatelessWidget {
   }
 
   Widget _buildLegend() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _buildLegendItem(ScenarioType.baseline.label, AppColors.scenarioBase),
-          const SizedBox(width: AppSpacing.md),
-          _buildLegendItem(
-            ScenarioType.optimistic.label,
-            AppColors.scenarioOptimistic,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          _buildLegendItem(
-            ScenarioType.pessimistic.label,
-            AppColors.scenarioPessimistic,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          _buildLegendItem(ScenarioType.custom.label, AppColors.scenarioCustom),
-        ],
-      ),
+    return Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        _buildLegendItem(ScenarioType.baseline.label, AppColors.scenarioBase),
+        _buildLegendItem(
+          ScenarioType.optimistic.label,
+          AppColors.scenarioOptimistic,
+        ),
+        _buildLegendItem(
+          ScenarioType.pessimistic.label,
+          AppColors.scenarioPessimistic,
+        ),
+        _buildLegendItem(ScenarioType.custom.label, AppColors.scenarioCustom),
+      ],
     );
   }
 

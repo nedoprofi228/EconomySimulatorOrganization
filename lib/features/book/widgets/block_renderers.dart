@@ -3,6 +3,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/widgets/simple_markdown_text.dart';
 import '../models/book_models.dart';
 
 /// Виджет для рендеринга текстового блока урока.
@@ -15,8 +16,8 @@ class TextBlockWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Text(
-        block.markdown,
+      child: SimpleMarkdownText(
+        text: block.markdown,
         style: AppTextStyles.bodyLarge.copyWith(
           color: AppColors.textPrimary,
           height: 1.5,
@@ -88,8 +89,8 @@ class DefinitionBlockWidget extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      block.text,
+                    SimpleMarkdownText(
+                      text: block.text,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -165,10 +166,15 @@ class FormulaBlockWidget extends StatelessWidget {
               alignment: Alignment.center,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Math.tex(
-                  block.tex,
-                  textStyle: AppTextStyles.headlineMedium.copyWith(
-                    color: AppColors.textPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Math.tex(
+                    block.tex,
+                    textStyle: AppTextStyles.headlineMedium.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -335,8 +341,8 @@ class ExampleBlockWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      s.text,
+                    SimpleMarkdownText(
+                      text: s.text,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.textPrimary,
                       ),
@@ -379,8 +385,8 @@ class ExampleBlockWidget extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    block.answer,
+                  SimpleMarkdownText(
+                    text: block.answer,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.primaryDark,
                       fontWeight: FontWeight.w700,
@@ -449,8 +455,8 @@ class WhyBlockWidget extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              block.markdown,
+            SimpleMarkdownText(
+              text: block.markdown,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 height: 1.45,
@@ -517,8 +523,8 @@ class MistakesBlockWidget extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Text(
-                        item,
+                      child: SimpleMarkdownText(
+                        text: item,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textPrimary,
                         ),
@@ -589,8 +595,8 @@ class AdviceBlockWidget extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Text(
-                        item,
+                      child: SimpleMarkdownText(
+                        text: item,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textPrimary,
                         ),

@@ -6,6 +6,8 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../../engine/accounting/accounts.dart';
+import '../../../engine/accounting/ledger.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/formulas/costs.dart';
 import '../../../engine/money.dart';
@@ -15,11 +17,15 @@ import 'break_even_chart.dart';
 class MarginReportTab extends StatefulWidget {
   final MarginalStatement statement;
   final String periodName;
+  final Ledger? ledger;
+  final IncomeStatement? incomeStatement;
 
   const MarginReportTab({
     super.key,
     required this.statement,
     required this.periodName,
+    this.ledger,
+    this.incomeStatement,
   });
 
   @override
@@ -70,7 +76,7 @@ class _MarginReportTabState extends State<MarginReportTab> {
               _buildRow('Выручка без НДС', stmt.revenueNet),
               _buildRow('Переменные затраты', stmt.variableCosts),
               _buildHighlightRow(
-                'Маржинальный доход · ${(cmRatio * 100).toStringAsFixed(1)}%',
+                'Маржинальный доход · ${(cmRatio * 100).toStringAsFixed(1).replaceAll('.', ',')}%',
                 stmt.contributionMargin,
               ),
               _buildFixedCostsSection(stmt.fixedCosts),
@@ -98,7 +104,7 @@ class _MarginReportTabState extends State<MarginReportTab> {
             Expanded(
               child: KpiCard(
                 title: 'Кмд · доля маржинального дохода',
-                value: cmRatio.toStringAsFixed(2),
+                value: cmRatio.toStringAsFixed(2).replaceAll('.', ','),
                 subtitle: widget.periodName,
                 icon: Icons.percent,
               ),
@@ -107,7 +113,8 @@ class _MarginReportTabState extends State<MarginReportTab> {
             Expanded(
               child: KpiCard(
                 title: 'Запас прочности',
-                value: '${safetyMarginPct.toStringAsFixed(1)}%',
+                value:
+                    '${safetyMarginPct.toStringAsFixed(1).replaceAll('.', ',')}%',
                 subtitle: widget.periodName,
                 icon: Icons.shield_outlined,
               ),
@@ -140,7 +147,7 @@ class _MarginReportTabState extends State<MarginReportTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Операционный рычаг · ${dolValue.toStringAsFixed(1)}',
+                        'Операционный рычаг · ${dolValue.toStringAsFixed(1).replaceAll('.', ',')}',
                         style: AppTextStyles.titleSmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -148,7 +155,7 @@ class _MarginReportTabState extends State<MarginReportTab> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Выручка −1% → прибыль от реализации −${dolValue.toStringAsFixed(1)}%',
+                        'Выручка −1% → прибыль от реализации −${dolValue.toStringAsFixed(1).replaceAll('.', ',')}%',
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textPrimary,
                         ),
@@ -216,22 +223,91 @@ class _MarginReportTabState extends State<MarginReportTab> {
             padding: const EdgeInsets.only(left: AppSpacing.md, bottom: 4),
             child: Column(
               children: [
-                _buildSubRow('Аренда', Money.fromByn(3500)),
-                _buildSubRow('Амортизация', Money.fromByn(950)),
-                _buildSubRow('Коммунальные услуги', Money.fromByn(1320)),
-                _buildSubRow('Услуги и маркетинг', Money.fromByn(1480)),
-                _buildSubRow('Техническое обслуживание', Money.fromByn(200)),
-                _buildSubRow(
-                  'ФОТ административный с взносами',
-                  totalFixed > Money.fromByn(7450)
-                      ? totalFixed - Money.fromByn(7450)
-                      : Money.zero,
-                ),
+                for (final item in _buildFixedCostsBreakdown(totalFixed))
+                  _buildSubRow(item.label, item.amount),
               ],
             ),
           ),
       ],
     );
+  }
+
+  List<({String label, Money amount})> _buildFixedCostsBreakdown(
+    Money totalFixed,
+  ) {
+    if (totalFixed <= Money.zero) {
+      return const [
+        (label: 'Аренда', amount: Money.zero),
+        (label: 'Амортизация', amount: Money.zero),
+        (label: 'Коммунальные услуги', amount: Money.zero),
+        (label: 'Услуги и маркетинг', amount: Money.zero),
+        (label: 'Техническое обслуживание', amount: Money.zero),
+        (label: 'ФОТ административный с взносами', amount: Money.zero),
+      ];
+    }
+
+    Money rent = Money.zero;
+    Money depr = Money.zero;
+    Money util = Money.zero;
+    Money mkt = Money.zero;
+    Money maint = Money.zero;
+
+    final ledger = widget.ledger;
+    if (ledger != null) {
+      final from = widget.statement.from;
+      final to = widget.statement.to;
+      for (final p in ledger.postings) {
+        if (p.date.compareTo(from) < 0 || p.date.compareTo(to) > 0) continue;
+        // Пропускаем переменные затраты
+        if (p.debit == Account.a90Cost && p.credit == Account.a43) continue;
+        if (p.debit == Account.a90Spoilage && p.credit == Account.a43) continue;
+        if (p.credit == Account.a57) continue;
+
+        final desc = p.description.toLowerCase();
+        if (desc.contains('аренд')) {
+          rent += p.amount;
+        } else if (p.credit == Account.a02 || desc.contains('амортиз')) {
+          depr += p.amount;
+        } else if (desc.contains('коммунал') ||
+            desc.contains('электроэн') ||
+            desc.contains('отоплен')) {
+          util += p.amount;
+        } else if (desc.contains('маркетинг') ||
+            desc.contains('реклам') ||
+            desc.contains('услуг')) {
+          mkt += p.amount;
+        } else if (desc.contains('обслуживан') ||
+            desc.contains('ремонт') ||
+            desc.contains('то ') ||
+            desc.contains(' то')) {
+          maint += p.amount;
+        }
+      }
+    }
+
+    final identified = rent + depr + util + mkt + maint;
+    if (identified <= Money.zero || identified > totalFixed) {
+      // Базовые пропорции модели при отсутствии проводок или вне активной симуляции
+      const totalWeights = 7450;
+      final k = totalFixed.kopecks;
+      rent = Money((k * 3500) ~/ totalWeights);
+      depr = Money((k * 950) ~/ totalWeights);
+      util = Money((k * 1320) ~/ totalWeights);
+      mkt = Money((k * 1480) ~/ totalWeights);
+      maint = Money((k * 200) ~/ totalWeights);
+    }
+
+    // Остаток строго гарантирует совпадение суммы строк с totalFixed до копейки
+    final fot = totalFixed - rent - depr - util - mkt - maint;
+
+    return [
+      (label: 'Аренда', amount: rent),
+      (label: 'Амортизация', amount: depr),
+      (label: 'Коммунальные услуги', amount: util),
+      (label: 'Услуги и маркетинг', amount: mkt),
+      (label: 'Техническое обслуживание', amount: maint),
+      (label: 'ФОТ административный с взносами', amount: fot),
+    ];
   }
 
   Widget _buildSubRow(String label, Money amount) {

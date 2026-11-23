@@ -43,7 +43,7 @@ const Lesson kLessonL04 = Lesson(
       formulaId: 'F069',
       title: 'F069, F072, F074. Способы начисления амортизации',
       tex:
-          r'Линейный: АО_{год} = \frac{\Phi_{перв} - \Phi_{ликв}}{T},\quad СЧЛ: АО_t = (\Phi_{перв} - \Phi_{ликв})\frac{T - t + 1}{\sum_{i=1}^T i},\quad Уменьш.\;остаток: АО_t = \Phi_{ост\_t} \times \frac{K_{уск}}{T}',
+          r'\begin{aligned} \text{Линейный: } & АО_{год} = \frac{\Phi_{перв} - \Phi_{ликв}}{T} \\[6pt] \text{СЧЛ: } & АО_t = (\Phi_{перв} - \Phi_{ликв})\frac{T - t + 1}{\sum_{i=1}^T i} \\[6pt] \text{Уменьш. остаток: } & АО_t = \Phi_{ост\_t} \times \frac{K_{уск}}{T} \end{aligned}',
       variables: [
         FormulaVariable(
           symbol: r'\Phi_{перв}',

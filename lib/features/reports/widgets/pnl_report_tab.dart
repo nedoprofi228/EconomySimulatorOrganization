@@ -97,7 +97,8 @@ class PnlReportTab extends StatelessWidget {
             Expanded(
               child: KpiCard(
                 title: 'Запас прочности',
-                value: '${safetyMarginPct.toStringAsFixed(1)}%',
+                value:
+                    '${safetyMarginPct.toStringAsFixed(1).replaceAll('.', ',')}%',
                 subtitle: periodName,
                 icon: Icons.shield_outlined,
               ),

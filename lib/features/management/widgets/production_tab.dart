@@ -131,7 +131,7 @@ class ProductionTab extends StatelessWidget {
                     Text(
                       isModified
                           ? 'Было $basePlan шт./день'
-                          : '${formatMoney(price)} Br за штуку',
+                          : '${formatMoney(price)} за штуку',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: isModified
                             ? AppColors.primary

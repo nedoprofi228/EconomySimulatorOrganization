@@ -154,18 +154,20 @@ class KpiCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                flex: 3,
-                child: Text(
-                  title,
-                  style: AppTextStyles.metricLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    style: AppTextStyles.metricLabel.copyWith(fontSize: 12),
+                    maxLines: 1,
+                  ),
                 ),
               ),
               if (badge != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                Flexible(
-                  flex: 2,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 55),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
@@ -174,8 +176,8 @@ class KpiCard extends StatelessWidget {
                 ),
               ] else if (trend != KpiTrend.none || trendLabel != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                Flexible(
-                  flex: 2,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 55),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,

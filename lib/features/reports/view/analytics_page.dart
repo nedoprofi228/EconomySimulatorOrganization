@@ -8,6 +8,8 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../../engine/accounting/statements.dart';
+import '../../../engine/calendar.dart';
 import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 
@@ -34,13 +36,30 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             ? monthlyReports.last
             : null;
 
+        IncomeStatement? currentPnl;
+        if (enterprise != null) {
+          final currentDate = enterprise.currentDate;
+          final startOfMonth = SimDate(currentDate.year, currentDate.month, 1);
+          currentPnl = generateIncomeStatement(
+            enterprise.ledger,
+            from: startOfMonth,
+            to: currentDate,
+          );
+        }
+
         final revenue =
-            lastReport?.incomeStatement.revenueNet ?? Money.fromByn(36535);
+            currentPnl?.revenueNet ??
+            lastReport?.incomeStatement.revenueNet ??
+            Money.zero;
         final netProfit =
-            lastReport?.incomeStatement.netProfit ?? Money.fromByn(2670);
+            currentPnl?.netProfit ??
+            lastReport?.incomeStatement.netProfit ??
+            Money.zero;
         final rosPct = revenue.isPositive
-            ? (netProfit.kopecks / revenue.kopecks * 100).toStringAsFixed(1)
-            : '0.0';
+            ? (netProfit.kopecks / revenue.kopecks * 100)
+                  .toStringAsFixed(1)
+                  .replaceAll('.', ',')
+            : '0,0';
 
         return Scaffold(
           appBar: AppBar(
@@ -133,7 +152,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       child: KpiCard(
                         title: 'Чистая прибыль',
                         value: formatMoney(netProfit),
-                        icon: Icons.attach_money,
+                        icon: Icons.trending_up_rounded,
                       ),
                     ),
                   ],
@@ -168,29 +187,28 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       _buildNavigationTile(
                         icon: Icons.receipt_long,
                         title: 'Прибыли и убытки (ОПиУ)',
-                        subtitle:
-                            'Выручка, себестоимость и чистая прибыль (N02)',
+                        subtitle: 'Выручка, себестоимость и чистая прибыль',
                         onTap: () => context.push(AppRoutePaths.reportPnl),
                       ),
                       const Divider(height: 1),
                       _buildNavigationTile(
                         icon: Icons.show_chart,
                         title: 'Маржинальный отчёт',
-                        subtitle: 'CVP-анализ, безубыточность и рычаг (N19)',
+                        subtitle: 'CVP-анализ, безубыточность и рычаг',
                         onTap: () => context.push(AppRoutePaths.reportMargin),
                       ),
                       const Divider(height: 1),
                       _buildNavigationTile(
                         icon: Icons.swap_horiz,
                         title: 'Движение денежных средств (ДДС)',
-                        subtitle: 'Денежные потоки и разница с прибылью (N18)',
+                        subtitle: 'Денежные потоки и разница с прибылью',
                         onTap: () => context.push(AppRoutePaths.reportCashFlow),
                       ),
                       const Divider(height: 1),
                       _buildNavigationTile(
                         icon: Icons.account_balance,
                         title: 'Бухгалтерский баланс',
-                        subtitle: 'Активы, пассивы и ликвидность (N17)',
+                        subtitle: 'Активы, пассивы и ликвидность',
                         onTap: () => context.push(AppRoutePaths.reportBalance),
                       ),
                     ],
@@ -206,7 +224,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       _buildNavigationTile(
                         icon: Icons.calendar_month,
                         title: 'Календарь платежей',
-                        subtitle: '30-дневный прогноз кассовых разрывов (N04)',
+                        subtitle: '30-дневный прогноз кассовых разрывов',
                         onTap: () =>
                             context.push(AppRoutePaths.paymentCalendar),
                       ),
@@ -214,16 +232,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       _buildNavigationTile(
                         icon: Icons.badge_outlined,
                         title: 'Зарплата и налоги',
-                        subtitle:
-                            'Расчётная ведомость, ФСЗН 34,6% и налоги (N03)',
+                        subtitle: 'Расчётная ведомость, ФСЗН 34,6% и налоги',
                         onTap: () => context.push(AppRoutePaths.payrollTaxes),
                       ),
                       const Divider(height: 1),
                       _buildNavigationTile(
                         icon: Icons.history,
                         title: 'История решений',
-                        subtitle:
-                            'Журнал решений и их экономический эффект (N09)',
+                        subtitle: 'Журнал решений и их экономический эффект',
                         onTap: () =>
                             context.push(AppRoutePaths.decisionHistory),
                       ),
@@ -231,7 +247,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       _buildNavigationTile(
                         icon: Icons.science_outlined,
                         title: 'Сценарный анализ',
-                        subtitle: 'Моделирование сценариев «Что если» (10)',
+                        subtitle: 'Моделирование сценариев «Что если»',
                         onTap: () =>
                             context.push(AppRoutePaths.scenarioAnalysis),
                       ),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -57,7 +58,7 @@ class DemandCurveMiniChart extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Эластичность ${elasticity.toStringAsFixed(2)}',
+                  'Эластичность ${elasticity.toStringAsFixed(2).replaceAll('.', ',')}',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.primaryDark,
                     fontWeight: FontWeight.bold,
@@ -68,7 +69,7 @@ class DemandCurveMiniChart extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            height: 90,
+            height: 100,
             width: double.infinity,
             child: CustomPaint(
               painter: _DemandCurvePainter(
@@ -76,13 +77,14 @@ class DemandCurveMiniChart extends StatelessWidget {
                 baseDemand: baseDemand,
                 newPrice: newPrice,
                 newDemand: newDemand,
+                elasticity: elasticity,
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Center(
             child: Text(
-              'Цена с НДС, Br',
+              'Цена с НДС',
               style: AppTextStyles.labelSmall.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -99,77 +101,89 @@ class _DemandCurvePainter extends CustomPainter {
   final int baseDemand;
   final Money newPrice;
   final int newDemand;
+  final double elasticity;
 
   _DemandCurvePainter({
     required this.basePrice,
     required this.baseDemand,
     required this.newPrice,
     required this.newDemand,
+    required this.elasticity,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    final p0 = basePrice.kopecks / 100.0;
+    final q0 = baseDemand.toDouble();
+    if (p0 <= 0 || q0 <= 0) return;
+
+    final isPriceSame = basePrice == newPrice;
+
+    // Диапазон цен [0.7 * P0 .. 1.3 * P0]
+    final pMin = 0.7 * p0;
+    final pMax = 1.3 * p0;
+    final pRange = pMax - pMin;
+
+    // Спрос на краях диапазона
+    final qAtMin = math.pow(pMin / p0, elasticity) * q0;
+    final qAtMax = math.pow(pMax / p0, elasticity) * q0;
+    final qMax = math.max(qAtMin, qAtMax);
+    final qMin = math.max(1.0, math.min(qAtMin, qAtMax));
+    final qSpan = (qMax - qMin) > 0 ? (qMax - qMin) : 1.0;
+
+    const paddingLeft = 36.0;
+    const paddingRight = 36.0;
+    final graphWidth = size.width - paddingLeft - paddingRight;
+
+    const topY = 18.0;
+    final bottomY = size.height - 24.0;
+    final graphHeight = bottomY - topY;
+
+    // 1. Горизонтальная сетка
+    final gridPaint = Paint()
+      ..color = AppColors.cardBorder
+      ..strokeWidth = 1.0;
+    for (var i = 0; i <= 2; i++) {
+      final y = topY + i * (graphHeight / 2);
+      canvas.drawLine(
+        Offset(paddingLeft, y),
+        Offset(size.width - paddingRight, y),
+        gridPaint,
+      );
+    }
+
+    // 2. Гладкая нисходящая кривая спроса
     final linePaint = Paint()
       ..color = AppColors.primary
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke;
 
-    final gridPaint = Paint()
-      ..color = AppColors.cardBorder
-      ..strokeWidth = 1.0;
+    final path = Path();
+    const steps = 30;
+    for (var i = 0; i <= steps; i++) {
+      final p = pMin + pRange * (i / steps);
+      final q = math.pow(p / p0, elasticity) * q0;
+      final px = paddingLeft + ((p - pMin) / pRange) * graphWidth;
+      final py = bottomY - ((q - qMin) / qSpan) * graphHeight;
+      if (i == 0) {
+        path.moveTo(px, py);
+      } else {
+        path.lineTo(px, py);
+      }
+    }
+    canvas.drawPath(path, linePaint);
 
     final dashPaint = Paint()
       ..color = AppColors.textSecondary.withValues(alpha: 0.4)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
-    // Сетка
-    for (var i = 0; i <= 2; i++) {
-      final y = size.height * 0.15 + i * (size.height * 0.6 / 2);
-      canvas.drawLine(Offset(20, y), Offset(size.width - 20, y), gridPaint);
-    }
+    // 3. Базовая точка (P0, Q0)
+    final x0 = paddingLeft + ((p0 - pMin) / pRange) * graphWidth;
+    final y0 = bottomY - ((q0 - qMin) / qSpan) * graphHeight;
 
-    final p0 = basePrice.kopecks.toDouble();
-    final p1 = newPrice.kopecks.toDouble();
-    final isPriceSame = p0 == p1;
+    _drawDashedLine(canvas, Offset(x0, y0), Offset(x0, bottomY), dashPaint);
 
-    final x0 = p0 <= p1 ? size.width * 0.25 : size.width * 0.75;
-    final x1 = isPriceSame
-        ? x0
-        : (p0 <= p1 ? size.width * 0.75 : size.width * 0.25);
-
-    final maxQ = (baseDemand > newDemand ? baseDemand : newDemand).toDouble();
-    final minQ = (baseDemand < newDemand ? baseDemand : newDemand).toDouble();
-    final qSpan = (maxQ - minQ) > 0 ? (maxQ - minQ) : 50.0;
-
-    final y0 =
-        size.height * 0.75 -
-        ((baseDemand - minQ) / qSpan) * (size.height * 0.5);
-    final y1 =
-        size.height * 0.75 - ((newDemand - minQ) / qSpan) * (size.height * 0.5);
-
-    // Вертикальные пунктиры
-    _drawDashedLine(
-      canvas,
-      Offset(x0, y0),
-      Offset(x0, size.height * 0.85),
-      dashPaint,
-    );
-    if (!isPriceSame) {
-      _drawDashedLine(
-        canvas,
-        Offset(x1, y1),
-        Offset(x1, size.height * 0.85),
-        dashPaint,
-      );
-    }
-
-    // Соединительная линия
-    if (!isPriceSame) {
-      canvas.drawLine(Offset(x0, y0), Offset(x1, y1), linePaint);
-    }
-
-    // Точка 0 (базовая)
     final circlePaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
@@ -181,49 +195,77 @@ class _DemandCurvePainter extends CustomPainter {
     canvas.drawCircle(Offset(x0, y0), 4.5, circlePaint);
     canvas.drawCircle(Offset(x0, y0), 4.5, circleBorder);
 
-    // Точка 1 (новая)
-    final dotPaint = Paint()
-      ..color = AppColors.primary
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(x1, y1), 4.5, dotPaint);
+    // 4. Новая точка (P1, Q1), если отличается
+    double? x1;
+    double? y1;
+    if (!isPriceSame) {
+      final p1 = newPrice.kopecks / 100.0;
+      final q1 = newDemand.toDouble();
+      x1 = (paddingLeft + ((p1 - pMin) / pRange) * graphWidth).clamp(
+        paddingLeft,
+        size.width - paddingRight,
+      );
+      y1 = bottomY - ((q1 - qMin) / qSpan) * graphHeight;
 
-    // Подписи спроса
+      _drawDashedLine(canvas, Offset(x1, y1), Offset(x1, bottomY), dashPaint);
+
+      final dotPaint = Paint()
+        ..color = AppColors.primaryDark
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(x1, y1), 4.5, dotPaint);
+
+      // Подпись нового спроса
+      _drawText(
+        canvas,
+        '$newDemand шт.',
+        Offset(x1, y1 - 14),
+        AppColors.primaryDark,
+        FontWeight.bold,
+      );
+
+      // Подпись новой цены
+      _drawText(
+        canvas,
+        formatMoney(newPrice),
+        Offset(x1, size.height - 10),
+        AppColors.primaryDark,
+        FontWeight.w700,
+      );
+    }
+
+    // Подпись базового спроса
     _drawText(
       canvas,
-      '$baseDemand шт./день',
-      Offset(x0, y0 - 16),
+      '$baseDemand шт.',
+      Offset(x0, y0 - 14),
       AppColors.primary,
       FontWeight.bold,
     );
 
-    if (!isPriceSame) {
-      _drawText(
-        canvas,
-        '$newDemand шт./день',
-        Offset(x1, y1 - 16),
-        AppColors.textPrimary,
-        FontWeight.w600,
-      );
-    }
-
-    // Подписи цен
+    // Подпись базовой цены
     _drawText(
       canvas,
-      '${formatMoney(basePrice)} Br',
-      Offset(x0, size.height * 0.90),
-      AppColors.textSecondary,
-      FontWeight.normal,
+      formatMoney(basePrice),
+      Offset(x0, size.height - 10),
+      isPriceSame ? AppColors.primaryDark : AppColors.textSecondary,
+      FontWeight.w600,
     );
 
-    if (!isPriceSame) {
-      _drawText(
-        canvas,
-        '${formatMoney(newPrice)} Br',
-        Offset(x1, size.height * 0.90),
-        AppColors.textSecondary,
-        FontWeight.normal,
-      );
-    }
+    // Подписи min и max цен по оси X
+    _drawText(
+      canvas,
+      formatMoney(Money.fromByn(pMin)),
+      Offset(paddingLeft, size.height - 10),
+      AppColors.textMuted,
+      FontWeight.normal,
+    );
+    _drawText(
+      canvas,
+      formatMoney(Money.fromByn(pMax)),
+      Offset(size.width - paddingRight, size.height - 10),
+      AppColors.textMuted,
+      FontWeight.normal,
+    );
   }
 
   void _drawDashedLine(Canvas canvas, Offset p1, Offset p2, Paint paint) {
@@ -265,6 +307,7 @@ class _DemandCurvePainter extends CustomPainter {
     return oldDelegate.basePrice != basePrice ||
         oldDelegate.baseDemand != baseDemand ||
         oldDelegate.newPrice != newPrice ||
-        oldDelegate.newDemand != newDemand;
+        oldDelegate.newDemand != newDemand ||
+        oldDelegate.elasticity != elasticity;
   }
 }

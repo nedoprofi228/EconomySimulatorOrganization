@@ -102,7 +102,7 @@ void main() {
 
         expect(find.text('Суточный выпуск и продажи'), findsOneWidget);
         expect(find.text('Батон классический'), findsOneWidget);
-        expect(find.text('Булочка утренняя'), findsOneWidget);
+        expect(find.text('Булочка с маком'), findsOneWidget);
         expect(find.text('Круассан'), findsOneWidget);
         expect(find.text('Склад сырья и материалов (сч. 10)'), findsOneWidget);
         expect(find.text('Состояние оборудования'), findsOneWidget);
