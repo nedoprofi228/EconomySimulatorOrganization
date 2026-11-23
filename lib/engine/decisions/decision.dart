@@ -34,6 +34,8 @@ sealed class Decision {
         return TakeLoan.fromJson(json);
       case 'RepayLoanEarly':
         return RepayLoanEarly.fromJson(json);
+      case 'ApplyAnticrisisDecision':
+        return ApplyAnticrisisDecision.fromJson(json);
       default:
         throw ArgumentError('Неизвестный тип решения: $type');
     }
@@ -451,4 +453,39 @@ class RepayLoanEarly extends Decision {
 
   @override
   int get hashCode => Object.hash(date, amount);
+}
+
+/// Решение о применении антикризисной меры (F06, макет N16).
+class ApplyAnticrisisDecision extends Decision {
+  final String measureId;
+
+  const ApplyAnticrisisDecision({required super.date, required this.measureId});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'ApplyAnticrisisDecision',
+    'date': date.toJson(),
+    'measureId': measureId,
+  };
+
+  factory ApplyAnticrisisDecision.fromJson(Map<String, dynamic> json) =>
+      ApplyAnticrisisDecision(
+        date: SimDate.fromJson(json['date']),
+        measureId: json['measureId'] as String,
+      );
+
+  @override
+  String toString() =>
+      'ApplyAnticrisisDecision(date: $date, measureId: $measureId)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApplyAnticrisisDecision &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          measureId == other.measureId;
+
+  @override
+  int get hashCode => Object.hash(date, measureId);
 }

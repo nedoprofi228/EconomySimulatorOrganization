@@ -5,6 +5,8 @@ import 'package:economic_lab/core/storage/save_storage.dart';
 import 'package:economic_lab/engine/calendar.dart';
 import 'package:economic_lab/engine/formulas/time_scale.dart';
 import 'package:economic_lab/engine/model/game_event.dart';
+import 'package:economic_lab/engine/model/obligation.dart';
+import 'package:economic_lab/engine/money.dart';
 import 'package:economic_lab/engine/simulation.dart';
 import 'package:economic_lab/features/simulation/bloc/simulation_bloc.dart';
 import 'package:test/test.dart';
@@ -264,5 +266,107 @@ void main() {
       await ticker.close();
       await bloc.close();
     });
+
+    test(
+      'F06: GameLoaded with pendingEvent sets status to awaitingDecision',
+      () async {
+        final storage = SaveStorage(useInMemoryOnly: true);
+        final sim = Simulation.fromPreset(seed: 42, registerEvents: false);
+        sim.eventsSystem.pendingEvent = const GameEvent(
+          id: 'ev_test_pending',
+          title: 'Тест ожидания решения',
+          description: 'Событие при загрузке',
+        );
+        final save = SimulationSave(
+          presetId: 'bakery_default',
+          seed: 42,
+          createdAt: '2026-01-01T00:00:00Z',
+          virtualDate: '2026-01-01',
+          speed: 1,
+          state: sim.toJson(),
+          pendingEvent: sim.eventsSystem.pendingEvent?.toJson(),
+        );
+        await storage.saveGame('slot_event', save);
+
+        final bloc = SimulationBloc(saveStorage: storage);
+        bloc.add(const GameLoaded('slot_event'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(bloc.state.status, equals(SimulationStatus.awaitingDecision));
+        expect(bloc.state.view!.activeEvent, isNotNull);
+        expect(bloc.state.view!.activeEvent!.id, equals('ev_test_pending'));
+        await bloc.close();
+      },
+    );
+
+    test(
+      'F06: Autopause when transitioning to CrisisLevel.critical with pauseOnOverdue: true',
+      () async {
+        final ticker = StreamController<Duration>();
+        final sim = Simulation.fromPreset(seed: 42, registerEvents: false);
+        sim.enterprise.settings = sim.enterprise.settings.copyWith(
+          time: sim.enterprise.settings.time.copyWith(pauseOnOverdue: true),
+        );
+        final bloc = SimulationBloc(
+          saveStorage: SaveStorage(useInMemoryOnly: true),
+          tickerStream: ticker.stream,
+          initialSimulation: sim,
+        );
+
+        bloc.add(const PauseToggled()); // start running
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(bloc.state.status, equals(SimulationStatus.running));
+
+        // Вносим просроченное обязательство, превышающее порог критического кризиса
+        sim.enterprise.obligations.add(
+          Obligation(
+            id: 'test_overdue',
+            description: 'Аренда помещения',
+            type: ObligationType.rent,
+            dueDate: sim.currentDate.addDays(-1),
+            originalAmount: const Money(
+              5000000,
+            ), // 50 000 Br (больше остатка денег 30 000 Br)
+            isOverdue: true,
+            daysOverdue: 1,
+          ),
+        );
+
+        // Тик на 1 день (8 сек)
+        ticker.add(const Duration(seconds: 8));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(sim.enterprise.crisisLevel, equals(CrisisLevel.critical));
+        expect(bloc.state.status, equals(SimulationStatus.paused));
+
+        await ticker.close();
+        await bloc.close();
+      },
+    );
+
+    test(
+      'F06: AutosaveToggled does not overwrite existing SimSettings in SaveStorage',
+      () async {
+        final storage = SaveStorage(useInMemoryOnly: true);
+        await storage.saveSettings({
+          'dayDurationSeconds': 12,
+          'taxSystem': 'usn',
+          'isAutosaveEnabled': true,
+        });
+
+        final bloc = SimulationBloc(saveStorage: storage);
+        bloc.add(const AutosaveToggled(false));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(bloc.state.isAutosaveEnabled, isFalse);
+        final loaded = await storage.loadSettings();
+        expect(loaded, isNotNull);
+        expect(loaded!['isAutosaveEnabled'], isFalse);
+        expect(loaded['dayDurationSeconds'], equals(12));
+        expect(loaded['taxSystem'], equals('usn'));
+
+        await bloc.close();
+      },
+    );
   });
 }

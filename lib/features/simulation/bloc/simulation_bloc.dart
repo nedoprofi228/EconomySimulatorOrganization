@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/storage/save_storage.dart';
+import '../../../engine/crisis/anticrisis_applier.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
 import '../../../engine/formulas/time_scale.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/settings/sim_settings.dart';
 import '../../../engine/simulation.dart';
-import '../../crisis/models/anticrisis_measure.dart';
 import 'simulation_event.dart';
 import 'simulation_state.dart';
 
@@ -62,6 +62,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     on<EventChoiceSelected>(_onEventChoiceSelected);
     on<ReplayFromMonthRequested>(_onReplayFromMonthRequested);
     on<ApplyAnticrisisMeasures>(_onApplyAnticrisisMeasures);
+    on<AppLifecyclePaused>(_onAppLifecyclePaused);
     on<Ticked>(_onTicked);
 
     _startTicker();
@@ -128,9 +129,13 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     _accumulatedVirtualDays = 0.0;
     _dayProgress = 0.0;
 
+    final initialStatus = _simulation!.pendingEvent != null
+        ? SimulationStatus.awaitingDecision
+        : SimulationStatus.paused;
+
     emit(
       SimulationState(
-        status: SimulationStatus.paused,
+        status: initialStatus,
         speed: save.speed,
         lastSpeed: save.speed,
         view: SimView.fromSimulation(_simulation!),
@@ -169,18 +174,21 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     emit(state.copyWith(revision: state.revision + 1));
   }
 
-  void _onAutosaveToggled(
+  Future<void> _onAutosaveToggled(
     AutosaveToggled event,
     Emitter<SimulationState> emit,
-  ) {
+  ) async {
     _isAutosaveEnabled = event.enabled;
-    _saveStorage.saveSettings({'isAutosaveEnabled': event.enabled});
     emit(
       state.copyWith(
         isAutosaveEnabled: event.enabled,
         revision: state.revision + 1,
       ),
     );
+    final currentSettings = await _saveStorage.loadSettings() ?? {};
+    final updated = Map<String, dynamic>.from(currentSettings);
+    updated['isAutosaveEnabled'] = event.enabled;
+    await _saveStorage.saveSettings(updated);
   }
 
   Future<void> _onPauseToggled(
@@ -284,9 +292,19 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       dayIndex: _simulation!.enterprise.dayIndex,
     );
 
+    final restoreSpeed =
+        _simulation!.enterprise.settings.time.restoreSpeedAfterDecision;
+    final nextStatus = restoreSpeed
+        ? SimulationStatus.running
+        : SimulationStatus.paused;
+    final nextSpeed = restoreSpeed
+        ? (state.lastSpeed > 0 ? state.lastSpeed : 1)
+        : state.speed;
+
     emit(
       state.copyWith(
-        status: SimulationStatus.paused,
+        status: nextStatus,
+        speed: nextSpeed,
         view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
         revision: state.revision + 1,
       ),
@@ -317,11 +335,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     Emitter<SimulationState> emit,
   ) {
     if (_simulation == null) return;
-    AnticrisisMeasure.applyMeasures(
-      _simulation!.enterprise,
-      event.measureIds,
-      null,
-    );
+    AnticrisisApplier.applyMeasuresToSimulation(_simulation!, event.measureIds);
     emit(
       state.copyWith(
         status: SimulationStatus.paused,
@@ -329,6 +343,13 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
         revision: state.revision + 1,
       ),
     );
+  }
+
+  Future<void> _onAppLifecyclePaused(
+    AppLifecyclePaused event,
+    Emitter<SimulationState> emit,
+  ) async {
+    await _autosave();
   }
 
   Future<void> _onTicked(Ticked event, Emitter<SimulationState> emit) async {
@@ -361,12 +382,35 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
     for (var i = 0; i < steps; i++) {
       final prevMonth = _simulation!.currentDate.month;
+      final prevCrisisLevel = _simulation!.enterprise.crisisLevel;
       _simulation!.step();
       final currMonth = _simulation!.currentDate.month;
+      final currCrisisLevel = _simulation!.enterprise.crisisLevel;
+      final settings = _simulation!.enterprise.settings;
 
       // Банкротство
-      if (_simulation!.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
+      if (currCrisisLevel == CrisisLevel.bankruptcy) {
         nextStatus = SimulationStatus.collapsed;
+        nextTarget = null;
+        await _autosave();
+        break;
+      }
+
+      // Переход в критический кризис (просрочка)
+      if (currCrisisLevel == CrisisLevel.critical &&
+          prevCrisisLevel != CrisisLevel.critical &&
+          settings.time.pauseOnOverdue) {
+        nextStatus = SimulationStatus.paused;
+        nextTarget = null;
+        await _autosave();
+        break;
+      }
+
+      // Переход в предупреждение (кассовый разрыв)
+      if (currCrisisLevel == CrisisLevel.warning &&
+          prevCrisisLevel == CrisisLevel.none &&
+          settings.time.pauseOnCashGap) {
+        nextStatus = SimulationStatus.paused;
         nextTarget = null;
         await _autosave();
         break;
@@ -374,8 +418,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
       // Событие (пауза посреди пачки шагов)
       if (_simulation!.pendingEvent != null) {
-        if (_simulation!.enterprise.settings.time.pauseOnEvents ||
-            state.targetMode == 'nextEvent') {
+        if (settings.time.pauseOnEvents || state.targetMode == 'nextEvent') {
           nextStatus = SimulationStatus.awaitingDecision;
           nextTarget = null;
           await _autosave();

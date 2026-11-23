@@ -1,8 +1,8 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../engine/accounting/accounts.dart';
+import '../../../engine/calendar.dart';
+import '../../../engine/crisis/anticrisis_applier.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/money.dart';
 
@@ -15,6 +15,7 @@ class AnticrisisMeasure {
   final String riskLabel;
   final Color riskColor;
   final Money profitImpactPerMonth;
+  final bool isAvailable;
 
   const AnticrisisMeasure({
     required this.id,
@@ -24,9 +25,10 @@ class AnticrisisMeasure {
     required this.riskLabel,
     this.riskColor = AppColors.warning,
     required this.profitImpactPerMonth,
+    this.isAvailable = true,
   });
 
-  /// Все 6 стандартных мер из макета N16_anticrisis_measures.
+  /// Все 6 стандартных мер из макета N16_anticrisis_measures (статический fallback).
   static const List<AnticrisisMeasure> all = [
     AnticrisisMeasure(
       id: 'overdraft',
@@ -84,141 +86,42 @@ class AnticrisisMeasure {
     ),
   ];
 
-  /// Применяет выбранные антикризисные меры к состоянию предприятия.
+  /// Создаёт список мер с динамическим расчётом доступности и эффектов из движка.
+  static List<AnticrisisMeasure> forEnterprise(Enterprise enterprise) {
+    final infos = AnticrisisApplier.getAvailableMeasures(enterprise);
+    return infos.map((info) {
+      Color color;
+      switch (info.riskLabel) {
+        case 'Низкий риск':
+          color = AppColors.primary;
+        case 'Мощность −50%':
+          color = AppColors.danger;
+        default:
+          color = AppColors.warning;
+      }
+      return AnticrisisMeasure(
+        id: info.id,
+        title: info.title,
+        description: info.description,
+        cashImpact30Days: info.cashImpact30Days,
+        riskLabel: info.riskLabel,
+        riskColor: color,
+        profitImpactPerMonth: info.profitImpactPerMonth,
+        isAvailable: info.isAvailable,
+      );
+    }).toList();
+  }
+
+  /// Делегирует применение мер в движковый [AnticrisisApplier] (без прямой бухгалтерии в UI!).
   static void applyMeasures(
     Enterprise enterprise,
-    List<String> measureIds,
-    DateTime? _,
-  ) {
-    final curDate = enterprise.currentDate;
-
-    for (final id in measureIds) {
-      switch (id) {
-        case 'overdraft':
-          enterprise.isOverdraftEnabled = true;
-
-        case 'supplier_deferral':
-          enterprise.extraSupplierDeferralDays['flour'] = 14;
-
-        case 'reduce_plan':
-          for (final p in enterprise.preset.products) {
-            final cur =
-                enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
-            enterprise.productionPlan[p.id] = max(0, (cur * 0.90).round());
-          }
-
-        case 'clearance_sale':
-          // Распродажа остатков со скидкой 30%
-          for (final p in enterprise.preset.products) {
-            final stock = enterprise.finishedGoodsStock[p.id] ?? 0;
-            if (stock > 0) {
-              final regularPrice =
-                  enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
-              final discountedPrice = regularPrice.multiplyRate(0.70);
-              final revenueGross = discountedPrice * stock;
-              const vatRateBp = 1000;
-              final vat = revenueGross.vatFromGross(vatRateBp);
-
-              enterprise.ledger.post(
-                date: curDate,
-                debit: Account.a51,
-                credit: Account.a90Revenue,
-                amount: revenueGross,
-                description: 'Антикризисная распродажа остатков (${p.name})',
-                tags: ['crisis', 'clearance', p.id],
-              );
-
-              if (vat > Money.zero) {
-                enterprise.ledger.post(
-                  date: curDate,
-                  debit: Account.a90Vat,
-                  credit: Account.a68Vat,
-                  amount: vat,
-                  description: 'НДС с антикризисной распродажи',
-                  tags: ['crisis', 'vat'],
-                );
-              }
-
-              final bookVal =
-                  enterprise.finishedGoodsBookValue[p.id] ?? Money.zero;
-              enterprise.finishedGoodsStock[p.id] = 0;
-              enterprise.finishedGoodsBookValue[p.id] = Money.zero;
-
-              if (bookVal > Money.zero) {
-                enterprise.ledger.post(
-                  date: curDate,
-                  debit: Account.a90Cost,
-                  credit: Account.a43,
-                  amount: bookVal,
-                  description:
-                      'Себестоимость распроданных остатков (${p.name})',
-                  tags: ['crisis', 'cogs', p.id],
-                );
-              }
-            }
-          }
-
-        case 'sell_equipment':
-          // Продажа расстоечного шкафа за 5 000 Br
-          const saleGross = Money(500000);
-          final vat = saleGross.vatFromGross(2000);
-
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a62,
-            credit: Account.a91,
-            amount: saleGross,
-            description: 'Продажа расстоечного шкафа (антикризисная мера)',
-            tags: ['crisis', 'disposal'],
-          );
-
-          if (vat > Money.zero) {
-            enterprise.ledger.post(
-              date: curDate,
-              debit: Account.a91,
-              credit: Account.a68Vat,
-              amount: vat,
-              description: 'НДС от продажи оборудования',
-              tags: ['crisis', 'vat_out'],
-            );
-          }
-
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a51,
-            credit: Account.a62,
-            amount: saleGross,
-            description: 'Поступление средств от продажи расстоечного шкафа',
-            tags: ['crisis', 'cash'],
-          );
-
-          enterprise.equipmentCapacityMultipliers['proofer'] = 0.50;
-
-        case 'cut_cleaner':
-          // Сокращение уборщика с выплатой выходного пособия 600 Br
-          const severance = Money(60000);
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a26,
-            credit: Account.a70,
-            amount: severance,
-            description: 'Выходное пособие сокращаемому сотруднику',
-            tags: ['crisis', 'severance'],
-          );
-
-          enterprise.ledger.post(
-            date: curDate,
-            debit: Account.a70,
-            credit: Account.a51,
-            amount: severance,
-            description: 'Выплата выходного пособия',
-            tags: ['crisis', 'payroll'],
-          );
-
-          enterprise.employees.removeWhere(
-            (emp) => emp.position.toLowerCase().contains('убор'),
-          );
-      }
-    }
+    List<String> measureIds, [
+    DateTime? date,
+  ]) {
+    AnticrisisApplier.applyMeasures(
+      enterprise: enterprise,
+      measureIds: measureIds,
+      date: date != null ? SimDate(date.year, date.month, date.day) : null,
+    );
   }
 }

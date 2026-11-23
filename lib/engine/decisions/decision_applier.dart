@@ -1,4 +1,5 @@
 import '../accounting/accounts.dart';
+import '../crisis/anticrisis_applier.dart';
 import '../formulas/investments.dart';
 import '../model/enterprise.dart';
 import '../model/loan.dart';
@@ -35,6 +36,12 @@ class DecisionApplier {
         _applyTakeLoan(enterprise, loan);
       case final RepayLoanEarly repay:
         _applyRepayLoan(enterprise, repay);
+      case final ApplyAnticrisisDecision anticrisis:
+        AnticrisisApplier.applyMeasure(
+          enterprise: enterprise,
+          measureId: anticrisis.measureId,
+          date: anticrisis.date,
+        );
     }
   }
 

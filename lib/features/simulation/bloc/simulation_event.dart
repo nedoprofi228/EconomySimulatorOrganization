@@ -145,3 +145,8 @@ class ApplyAnticrisisMeasures extends SimulationEvent {
   @override
   List<Object?> get props => [measureIds];
 }
+
+/// Пауза жизненного цикла приложения (сворачивание) — триггер автосохранения.
+class AppLifecyclePaused extends SimulationEvent {
+  const AppLifecyclePaused();
+}

@@ -30,12 +30,47 @@ class EconomicLabApp extends StatelessWidget {
           create: (context) => bookProgressCubit ?? BookProgressCubit(),
         ),
       ],
-      child: MaterialApp.router(
-        title: 'Экономическая лаборатория',
-        theme: AppTheme.lightTheme,
-        routerConfig: router ?? appRouter,
-        debugShowCheckedModeBanner: false,
+      child: _AppLifecycleWatcher(
+        child: MaterialApp.router(
+          title: 'Экономическая лаборатория',
+          theme: AppTheme.lightTheme,
+          routerConfig: router ?? appRouter,
+          debugShowCheckedModeBanner: false,
+        ),
       ),
     );
   }
+}
+
+class _AppLifecycleWatcher extends StatefulWidget {
+  final Widget child;
+  const _AppLifecycleWatcher({required this.child});
+
+  @override
+  State<_AppLifecycleWatcher> createState() => _AppLifecycleWatcherState();
+}
+
+class _AppLifecycleWatcherState extends State<_AppLifecycleWatcher>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      context.read<SimulationBloc>().add(const AppLifecyclePaused());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

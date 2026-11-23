@@ -51,12 +51,17 @@ class _AnticrisisMeasuresPageState extends State<AnticrisisMeasuresPage> {
 
         final currentCash = view?.cash ?? Money.zero;
 
+        // Доступные меры для текущего состояния предприятия
+        final measures = sim != null
+            ? AnticrisisMeasure.forEnterprise(sim.enterprise)
+            : AnticrisisMeasure.all;
+
         // Суммирование эффектов выбранных мер
         var totalCashImpact = Money.zero;
         var totalProfitImpact = Money.zero;
 
-        for (final m in AnticrisisMeasure.all) {
-          if (_selectedMeasureIds.contains(m.id)) {
+        for (final m in measures) {
+          if (_selectedMeasureIds.contains(m.id) && m.isAvailable) {
             totalCashImpact += m.cashImpact30Days;
             totalProfitImpact += m.profitImpactPerMonth;
           }
@@ -112,13 +117,13 @@ class _AnticrisisMeasuresPageState extends State<AnticrisisMeasuresPage> {
 
                       // Заголовок списка мер
                       Text(
-                        'Доступные меры (${_selectedMeasureIds.length} из ${AnticrisisMeasure.all.length})',
+                        'Доступные меры (${_selectedMeasureIds.length} из ${measures.length})',
                         style: AppTextStyles.titleMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
 
-                      // Список 6 стандартных мер
-                      ...AnticrisisMeasure.all.map((measure) {
+                      // Список мер предприятия
+                      ...measures.map((measure) {
                         final isSelected = _selectedMeasureIds.contains(
                           measure.id,
                         );
@@ -206,100 +211,110 @@ class _AnticrisisMeasuresPageState extends State<AnticrisisMeasuresPage> {
 
   /// Карточка одной меры с чекбоксом.
   Widget _buildMeasureCard(AnticrisisMeasure measure, bool isSelected) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isSelected ? AppColors.primary : AppColors.cardBorder,
-          width: isSelected ? 1.5 : 1.0,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          setState(() {
-            if (isSelected) {
-              _selectedMeasureIds.remove(measure.id);
-            } else {
-              _selectedMeasureIds.add(measure.id);
-            }
-          });
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+    final enabled = measure.isAvailable;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.55,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: (isSelected && enabled)
+                ? AppColors.primary
+                : AppColors.cardBorder,
+            width: (isSelected && enabled) ? 1.5 : 1.0,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: isSelected,
-                activeColor: AppColors.primary,
-                onChanged: (val) {
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: enabled
+              ? () {
                   setState(() {
-                    if (val == true) {
-                      _selectedMeasureIds.add(measure.id);
-                    } else {
+                    if (isSelected) {
                       _selectedMeasureIds.remove(measure.id);
+                    } else {
+                      _selectedMeasureIds.add(measure.id);
                     }
                   });
-                },
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            measure.title,
-                            style: AppTextStyles.titleSmall.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: measure.riskColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            measure.riskLabel,
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: measure.riskColor,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      measure.description,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '+${formatMoney(measure.cashImpact30Days)} за 30 дней',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Checkbox(
+                  value: isSelected && enabled,
+                  activeColor: AppColors.primary,
+                  onChanged: enabled
+                      ? (val) {
+                          setState(() {
+                            if (val == true) {
+                              _selectedMeasureIds.add(measure.id);
+                            } else {
+                              _selectedMeasureIds.remove(measure.id);
+                            }
+                          });
+                        }
+                      : null,
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              measure.title,
+                              style: AppTextStyles.titleSmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: measure.riskColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              measure.riskLabel,
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: measure.riskColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        measure.description,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '+${formatMoney(measure.cashImpact30Days)} за 30 дней',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

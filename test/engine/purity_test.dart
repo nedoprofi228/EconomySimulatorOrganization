@@ -48,4 +48,40 @@ void main() {
       );
     },
   );
+
+  test('lib/features/ must not contain direct ledger.post calls (F06)', () {
+    final featuresDir = Directory('lib/features');
+    expect(
+      featuresDir.existsSync(),
+      isTrue,
+      reason: 'Directory lib/features must exist',
+    );
+
+    final dartFiles = featuresDir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .toList();
+
+    final violations = <String>[];
+
+    for (final file in dartFiles) {
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (line.contains('.ledger.post(')) {
+          violations.add(
+            '${file.path}:${i + 1} contains direct ledger.post call',
+          );
+        }
+      }
+    }
+
+    expect(
+      violations,
+      isEmpty,
+      reason:
+          'Direct ledger modifications found in lib/features:\n${violations.join('\n')}',
+    );
+  });
 }

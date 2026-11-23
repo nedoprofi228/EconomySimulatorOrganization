@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: F05
-- Следующая задача: F06 (антикризисные меры в движке и SimulationBloc)
+- Последняя готовая задача: F06
+- Следующая задача: F07 (маршрутизация книги, L02, все 9 мини-симуляций и сохранение прогресса)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 526 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 534 теста прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 56.8 MB)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| F06 | готово | 2026-11-23 | format ok, analyze 0, test 534/534 pass | — | Перенос антикризисных мер в чистый Dart-модуль lib/engine/crisis/anticrisis_applier.dart, 0 вызовов ledger.post в lib/features/, EquipmentDisposal списания 01/02 с балансировкой счетов, проверка cut_cleaner с выходным пособием 600 Br и запретом повторного списания, динамический clearance_sale остатков со скидкой 30%, ApplyAnticrisisDecision в decisions симуляции, SimulationBloc автопаузы critical/warning при pauseOnOverdue/pauseOnCashGap, restoreSpeedAfterDecision, pendingEvent в awaitingDecision при загрузке, сохранение SimSettings при AutosaveToggled, AppLifecyclePaused автосохранение |
 | F05 | готово | 2026-11-23 | format ok, analyze 0, test 526/526 pass | — | Фикс E05 (отключение ТО не отключает аренду/коммуналку), E04 (oven, покупка с -15% энергоемкости и полным выбытием 01/02), E08 (вероятностный триггер 15% до оплаты контракта), E07 (B2B себестоимость Дт 90 Кт 43, НДС 10%), E06-A (PendingHire с выходом через 7 дней), 0 плейсхолдеров в buildDescription для всех E01-E12, откат PlanChange с сохранением точного плана, RecurringExpense, RateChange, E09 dynamic tariff, E12-B лимит ликвидности 10 000 Br, 10 новых unit-тестов |
 | T00 | готово | 2026-11-21 | format ok, analyze 0, test 2/2 pass, apk debug ok | — | Каркас проекта, зависимости, чистота движка |
 | T01 | готово | 2026-11-21 | format ok, analyze 0, test 27/27 pass | — | Тема приложения, палитра TZ §2, typography, spacing, formatMoney, dateFormat |
