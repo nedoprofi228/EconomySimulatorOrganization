@@ -42,6 +42,8 @@ class FeedItem {
   final Money amount;
   final FeedItemType type;
   final List<String> tags;
+  final String? debitAccount;
+  final String? creditAccount;
 
   const FeedItem({
     required this.id,
@@ -51,6 +53,8 @@ class FeedItem {
     required this.amount,
     required this.type,
     this.tags = const [],
+    this.debitAccount,
+    this.creditAccount,
   });
 
   Map<String, dynamic> toJson() => {
@@ -61,6 +65,8 @@ class FeedItem {
     'amount': amount.kopecks,
     'type': type.name,
     'tags': tags,
+    if (debitAccount != null) 'debitAccount': debitAccount,
+    if (creditAccount != null) 'creditAccount': creditAccount,
   };
 
   factory FeedItem.fromJson(Map<String, dynamic> json) {
@@ -72,6 +78,8 @@ class FeedItem {
       amount: Money(json['amount'] as int),
       type: FeedItemType.values.byName(json['type'] as String),
       tags: (json['tags'] as List<dynamic>?)?.cast<String>() ?? const [],
+      debitAccount: json['debitAccount'] as String?,
+      creditAccount: json['creditAccount'] as String?,
     );
   }
 }
@@ -172,6 +180,8 @@ class OperationFeed {
           amount: p.amount,
           type: type,
           tags: p.tags,
+          debitAccount: '${p.debit.code} (${p.debit.name})',
+          creditAccount: '${p.credit.code} (${p.credit.name})',
         ),
       );
     }

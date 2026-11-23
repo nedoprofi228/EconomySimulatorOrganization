@@ -5,10 +5,16 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../bloc/simulation_bloc.dart';
 
-/// Карточка управления временем симуляции (макеты 03_business_dashboard и N14).
+/// Компактная карточка управления временем симуляции (макеты 03_business_dashboard и N14).
+///
+/// На карточке остаётся дата, статус/скорость, кнопка Пауза/Продолжить и меню «⋮»,
+/// внутри которого находятся ползунок скорости (×1..×64) и кнопки «До события» / «До конца месяца».
 class TimeControlCard extends StatelessWidget {
+  static const List<int> speeds = [1, 2, 4, 8, 32, 64];
+
   const TimeControlCard({super.key});
 
   @override
@@ -26,6 +32,10 @@ class TimeControlCard extends StatelessWidget {
             ? '${formatSimDateShort(view.date)} · ${view.timeOfDay}'
             : '—';
 
+        final statusText = isRunning
+            ? 'Идёт · ×${state.speed}'
+            : (isCrisis ? 'Кризис' : 'На паузе · ×${state.speed}');
+
         return Card(
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           shape: const RoundedRectangleBorder(
@@ -33,13 +43,14 @@ class TimeControlCard extends StatelessWidget {
             side: BorderSide(color: AppColors.cardBorder),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Дата, статус и кнопка Пауза/Старт
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Column(
@@ -50,6 +61,8 @@ class TimeControlCard extends StatelessWidget {
                             style: AppTextStyles.titleMedium.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
                           Row(
@@ -68,17 +81,19 @@ class TimeControlCard extends StatelessWidget {
                                           : AppColors.textSecondary),
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                isRunning
-                                    ? 'Идёт'
-                                    : (isCrisis ? 'Кризис' : 'На паузе'),
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: isRunning
-                                      ? AppColors.primary
-                                      : (isCrisis
-                                            ? AppColors.danger
-                                            : AppColors.textSecondary),
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  statusText,
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: isRunning
+                                        ? AppColors.primary
+                                        : (isCrisis
+                                              ? AppColors.danger
+                                              : AppColors.textSecondary),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -86,7 +101,7 @@ class TimeControlCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.xs),
                     OutlinedButton.icon(
                       onPressed: isCrisis
                           ? null
@@ -97,6 +112,7 @@ class TimeControlCard extends StatelessWidget {
                             },
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.cardBorder),
+                        minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
                           vertical: AppSpacing.xs,
@@ -122,145 +138,19 @@ class TimeControlCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 2. Селектор скорости (×1, ×2, ×4, ×8, ×32, ×64)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    children: [1, 2, 4, 8, 32, 64].map((speed) {
-                      final isSelected =
-                          state.speed == speed && !isCrisis && isRunning;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: AppSpacing.xs),
-                        child: InkWell(
-                          onTap: isCrisis
-                              ? null
-                              : () {
-                                  context.read<SimulationBloc>().add(
-                                    SpeedChanged(speed),
-                                  );
-                                },
-                          borderRadius: AppSpacing.borderRadiusSm,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm + 2,
-                              vertical: AppSpacing.xs + 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : (isCrisis
-                                        ? AppColors.surfaceSubtle.withValues(
-                                            alpha: 0.5,
-                                          )
-                                        : AppColors.surfaceSubtle),
-                              borderRadius: AppSpacing.borderRadiusSm,
-                            ),
-                            child: Text(
-                              '×$speed',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: isSelected
-                                    ? AppColors.surface
-                                    : (isCrisis
-                                          ? AppColors.textMuted
-                                          : AppColors.textPrimary),
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 3. Кнопки «До события» и «До конца месяца»
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: isCrisis
-                            ? null
-                            : () {
-                                context.read<SimulationBloc>().add(
-                                  const RunToNextEventRequested(),
-                                );
-                              },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: state.targetMode == 'nextEvent'
-                              ? AppColors.primaryLight
-                              : AppColors.surfaceSubtle.withValues(alpha: 0.3),
-                          side: BorderSide(
-                            color: state.targetMode == 'nextEvent'
-                                ? AppColors.primary
-                                : AppColors.cardBorder,
-                          ),
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppSpacing.borderRadiusSm,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xs + 2,
-                          ),
-                        ),
-                        child: Text(
-                          'До события',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: isCrisis
-                                ? AppColors.textMuted
-                                : AppColors.primaryDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    IconButton(
+                      key: const Key('time_control_more_button'),
+                      tooltip: 'Скорость и перемотка',
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: AppColors.textSecondary,
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: isCrisis
-                            ? null
-                            : () {
-                                context.read<SimulationBloc>().add(
-                                  const RunToMonthEndRequested(),
-                                );
-                              },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: state.targetMode == 'monthEnd'
-                              ? AppColors.primaryLight
-                              : AppColors.surfaceSubtle.withValues(alpha: 0.3),
-                          side: BorderSide(
-                            color: state.targetMode == 'monthEnd'
-                                ? AppColors.primary
-                                : AppColors.cardBorder,
-                          ),
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppSpacing.borderRadiusSm,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xs + 2,
-                          ),
-                        ),
-                        child: Text(
-                          'До конца месяца',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: isCrisis
-                                ? AppColors.textMuted
-                                : AppColors.primaryDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      onPressed: isCrisis
+                          ? null
+                          : () => _openTimeControlsSheet(context),
                     ),
                   ],
                 ),
-
-                // Подсказка при кризисе
                 if (isCrisis) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Center(
@@ -275,6 +165,186 @@ class TimeControlCard extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openTimeControlsSheet(BuildContext context) {
+    final bloc = context.read<SimulationBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => BlocProvider<SimulationBloc>.value(
+        value: bloc,
+        child: const _TimeControlsBottomSheet(),
+      ),
+    );
+  }
+}
+
+class _TimeControlsBottomSheet extends StatelessWidget {
+  const _TimeControlsBottomSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SimulationBloc, SimulationState>(
+      builder: (context, state) {
+        final view = state.view;
+        final isCrisis =
+            state.status == SimulationStatus.awaitingDecision ||
+            state.status == SimulationStatus.collapsed ||
+            (view != null && view.crisisLevel.index >= 2);
+
+        final currentIdx = TimeControlCard.speeds.indexOf(state.speed);
+        final sliderIndex = (currentIdx >= 0 ? currentIdx : 0).toDouble();
+
+        return AppBottomSheet(
+          title: 'Управление временем',
+          subtitle: 'Выберите скорость симуляции или быструю перемотку',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Ползунок скорости симуляции
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Скорость симуляции',
+                    style: AppTextStyles.titleSmall,
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 4,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: AppSpacing.borderRadiusSm,
+                    ),
+                    child: Text(
+                      '×${state.speed}',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Slider(
+                key: const Key('time_speed_slider'),
+                value: sliderIndex,
+                min: 0,
+                max: (TimeControlCard.speeds.length - 1).toDouble(),
+                divisions: TimeControlCard.speeds.length - 1,
+                label: '×${state.speed}',
+                onChanged: isCrisis
+                    ? null
+                    : (val) {
+                        final idx = val.round().clamp(
+                          0,
+                          TimeControlCard.speeds.length - 1,
+                        );
+                        context.read<SimulationBloc>().add(
+                          SpeedChanged(TimeControlCard.speeds[idx]),
+                        );
+                      },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: TimeControlCard.speeds.map((s) {
+                    final active = s == state.speed;
+                    return Text(
+                      '×$s',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: active
+                            ? AppColors.primaryDark
+                            : AppColors.textMuted,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // 2. Быстрая перемотка
+              const Text('Быстрая перемотка', style: AppTextStyles.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: isCrisis
+                          ? null
+                          : () {
+                              context.read<SimulationBloc>().add(
+                                const RunToNextEventRequested(),
+                              );
+                              Navigator.of(context).pop();
+                            },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: state.targetMode == 'nextEvent'
+                            ? AppColors.primaryLight
+                            : AppColors.surface,
+                        side: BorderSide(
+                          color: state.targetMode == 'nextEvent'
+                              ? AppColors.primary
+                              : AppColors.cardBorder,
+                        ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppSpacing.borderRadiusSm,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm,
+                          horizontal: AppSpacing.sm,
+                        ),
+                      ),
+                      icon: const Icon(Icons.bolt_outlined, size: 18),
+                      label: const Text('До события'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: isCrisis
+                          ? null
+                          : () {
+                              context.read<SimulationBloc>().add(
+                                const RunToMonthEndRequested(),
+                              );
+                              Navigator.of(context).pop();
+                            },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: state.targetMode == 'monthEnd'
+                            ? AppColors.primaryLight
+                            : AppColors.surface,
+                        side: BorderSide(
+                          color: state.targetMode == 'monthEnd'
+                              ? AppColors.primary
+                              : AppColors.cardBorder,
+                        ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppSpacing.borderRadiusSm,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm,
+                          horizontal: AppSpacing.sm,
+                        ),
+                      ),
+                      icon: const Icon(Icons.fast_forward_rounded, size: 18),
+                      label: const Text('До конца месяца'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },

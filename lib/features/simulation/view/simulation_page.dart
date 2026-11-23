@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,7 +7,6 @@ import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
-import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../bloc/simulation_bloc.dart';
 import '../widgets/finance_tab.dart';
@@ -24,8 +24,29 @@ class SimulationPage extends StatefulWidget {
 
 class _SimulationPageState extends State<SimulationPage> {
   int _selectedTabIndex = 0;
+  bool _showBottomAction = true;
 
-  static const _tabs = ['Обзор', 'Производство', 'Финансы'];
+  static const _tabs = [
+    (label: 'Обзор', icon: Icons.dashboard_outlined),
+    (label: 'Производство', icon: Icons.factory_outlined),
+    (label: 'Финансы', icon: Icons.account_balance_wallet_outlined),
+  ];
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is UserScrollNotification) {
+      final dir = notification.direction;
+      if (dir == ScrollDirection.reverse && _showBottomAction) {
+        setState(() => _showBottomAction = false);
+      } else if (dir == ScrollDirection.forward && !_showBottomAction) {
+        setState(() => _showBottomAction = true);
+      }
+    } else if (notification is ScrollUpdateNotification) {
+      if (notification.metrics.pixels <= 8 && !_showBottomAction) {
+        setState(() => _showBottomAction = true);
+      }
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +67,7 @@ class _SimulationPageState extends State<SimulationPage> {
       builder: (context, state) {
         final view = state.view;
         final isCrisis = view != null && view.crisisLevel.index >= 2;
+        final isBottomBarVisible = isCrisis || _showBottomAction;
 
         return Scaffold(
           appBar: AppBar(
@@ -75,11 +97,6 @@ class _SimulationPageState extends State<SimulationPage> {
               ],
             ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.tune_outlined),
-                tooltip: 'Управление',
-                onPressed: () => context.push(AppRoutePaths.management),
-              ),
               IconButton(
                 icon: Badge(
                   isLabelVisible: view != null && view.warnings.isNotEmpty,
@@ -133,137 +150,209 @@ class _SimulationPageState extends State<SimulationPage> {
                   child: Column(
                     children: [
                       Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.md,
-                          ),
-                          children: [
-                            // Карточка управления временем (03, N14)
-                            const TimeControlCard(),
-                            const SizedBox(height: AppSpacing.md),
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: _onScrollNotification,
+                          child: ListView(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.md,
+                            ),
+                            children: [
+                              // Компактная карточка управления временем (03, N14)
+                              const TimeControlCard(),
+                              const SizedBox(height: AppSpacing.md),
 
-                            // Баннер ожидающего решения события (04)
-                            if (state.status ==
-                                    SimulationStatus.awaitingDecision &&
-                                view.activeEvent != null) ...[
+                              // Баннер ожидающего решения события (04)
+                              if (state.status ==
+                                      SimulationStatus.awaitingDecision &&
+                                  view.activeEvent != null) ...[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.lg,
+                                  ),
+                                  child: StatusBanner(
+                                    type: StatusBannerType.warning,
+                                    title:
+                                        'Событие: ${view.activeEvent!.title}',
+                                    message:
+                                        'Требуется управленческое решение для продолжения работы.',
+                                    actionLabel: 'Открыть событие',
+                                    onAction: () => context.push(
+                                      AppRoutePaths.economicEvent,
+                                      extra: view.activeEvent,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                              ],
+
+                              // Баннер кризиса / просрочки (N14)
+                              if (isCrisis) ...[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.lg,
+                                  ),
+                                  child: StatusBanner(
+                                    type: StatusBannerType.danger,
+                                    title: view.warnings.isNotEmpty
+                                        ? view.warnings.first
+                                        : 'Критическое состояние предприятия!',
+                                    message:
+                                        'Просрочены обязательные платежи. Начисляется ежедневная пеня.',
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                              ] else if (view.warnings.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.lg,
+                                  ),
+                                  child: StatusBanner(
+                                    type: StatusBannerType.warning,
+                                    title: view.warnings.first,
+                                    message:
+                                        'Внимание руководства: ожидаются изменения параметров.',
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                              ],
+
+                              // Выпадающий список выбора раздела: Обзор / Производство / Финансы
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.lg,
                                 ),
-                                child: StatusBanner(
-                                  type: StatusBannerType.warning,
-                                  title: 'Событие: ${view.activeEvent!.title}',
-                                  message:
-                                      'Требуется управленческое решение для продолжения работы.',
-                                  actionLabel: 'Открыть событие',
-                                  onAction: () => context.push(
-                                    AppRoutePaths.economicEvent,
-                                    extra: view.activeEvent,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: AppSpacing.borderRadiusMd,
+                                    border: Border.all(
+                                      color: AppColors.cardBorder,
+                                    ),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<int>(
+                                      key: const Key(
+                                        'dashboard_section_dropdown',
+                                      ),
+                                      value: _selectedTabIndex,
+                                      isExpanded: true,
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: AppColors.primaryDark,
+                                      ),
+                                      dropdownColor: AppColors.surface,
+                                      borderRadius: AppSpacing.borderRadiusMd,
+                                      items: List.generate(_tabs.length, (i) {
+                                        final tab = _tabs[i];
+                                        return DropdownMenuItem<int>(
+                                          value: i,
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                tab.icon,
+                                                size: 18,
+                                                color: AppColors.primaryDark,
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.sm,
+                                              ),
+                                              Text(
+                                                tab.label,
+                                                style: AppTextStyles.titleSmall
+                                                    .copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                      onChanged: (index) {
+                                        if (index != null) {
+                                          setState(() {
+                                            _selectedTabIndex = index;
+                                            _showBottomAction = true;
+                                          });
+                                        }
+                                      },
+                                    ),
                                   ),
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.md),
-                            ],
 
-                            // Баннер кризиса / просрочки (N14)
-                            if (isCrisis) ...[
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.lg,
-                                ),
-                                child: StatusBanner(
-                                  type: StatusBannerType.danger,
-                                  title: view.warnings.isNotEmpty
-                                      ? view.warnings.first
-                                      : 'Критическое состояние предприятия!',
-                                  message:
-                                      'Просрочены обязательные платежи. Начисляется ежедневная пеня.',
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                            ] else if (view.warnings.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.lg,
-                                ),
-                                child: StatusBanner(
-                                  type: StatusBannerType.warning,
-                                  title: view.warnings.first,
-                                  message:
-                                      'Внимание руководства: ожидаются изменения параметров.',
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                            ],
-
-                            // Вкладки: Обзор / Производство / Финансы (03, N14)
-                            ChipTabs(
-                              items: _tabs,
-                              selectedIndex: _selectedTabIndex,
-                              onSelected: (index) {
-                                setState(() {
-                                  _selectedTabIndex = index;
-                                });
+                              // Содержимое выбранного раздела
+                              switch (_selectedTabIndex) {
+                                0 => OverviewTab(view: view),
+                                1 => ProductionTab(view: view),
+                                2 => FinanceTab(view: view),
+                                _ => OverviewTab(view: view),
                               },
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-
-                            // Содержимое выбранной вкладки
-                            switch (_selectedTabIndex) {
-                              0 => OverviewTab(view: view),
-                              1 => ProductionTab(view: view),
-                              2 => FinanceTab(view: view),
-                              _ => OverviewTab(view: view),
-                            },
-                          ],
+                            ],
+                          ),
                         ),
                       ),
 
-                      // Закреплённая нижняя кнопка (Управление / Антикризисные меры)
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          border: Border(
-                            top: BorderSide(
-                              color: AppColors.cardBorder.withValues(
-                                alpha: 0.5,
+                      // Нижняя кнопка «Управление предприятием» (прячется при скролле вниз)
+                      ClipRect(
+                        child: AnimatedAlign(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          alignment: Alignment.topCenter,
+                          heightFactor: isBottomBarVisible ? 1.0 : 0.0,
+                          child: Container(
+                            key: const Key('bottom_management_bar'),
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              border: Border(
+                                top: BorderSide(
+                                  color: AppColors.cardBorder.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              if (isCrisis) {
-                                context.push(AppRoutePaths.anticrisisMeasures);
-                              } else {
-                                context.push(AppRoutePaths.management);
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isCrisis
-                                  ? AppColors.danger
-                                  : AppColors.primary,
-                              foregroundColor: AppColors.surface,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.md,
-                              ),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: AppSpacing.borderRadiusMd,
-                              ),
-                            ),
-                            icon: Icon(
-                              isCrisis ? Icons.shield_outlined : Icons.tune,
-                            ),
-                            label: Text(
-                              isCrisis
-                                  ? 'Антикризисные меры'
-                                  : 'Управление предприятием',
-                              style: AppTextStyles.titleSmall.copyWith(
-                                color: AppColors.surface,
-                                fontWeight: FontWeight.w700,
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  if (isCrisis) {
+                                    context.push(
+                                      AppRoutePaths.anticrisisMeasures,
+                                    );
+                                  } else {
+                                    context.push(AppRoutePaths.management);
+                                  }
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isCrisis
+                                      ? AppColors.danger
+                                      : AppColors.primary,
+                                  foregroundColor: AppColors.surface,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: AppSpacing.md,
+                                  ),
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: AppSpacing.borderRadiusMd,
+                                  ),
+                                ),
+                                icon: Icon(
+                                  isCrisis ? Icons.shield_outlined : Icons.tune,
+                                ),
+                                label: Text(
+                                  isCrisis
+                                      ? 'Антикризисные меры'
+                                      : 'Управление предприятием',
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.surface,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
                           ),

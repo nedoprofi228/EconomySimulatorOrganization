@@ -43,20 +43,28 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        // Шапка
+        // Шапка (верхней кнопки управления Icons.tune_outlined больше нет)
         expect(find.text('Панель предприятия'), findsOneWidget);
         expect(find.text('Пекарня «Успех»'), findsOneWidget);
+        expect(find.byIcon(Icons.tune_outlined), findsNothing);
 
-        // Карточка времени
+        // Компактная карточка времени: дата, Продолжить и меню «⋮»
         expect(find.textContaining('2026'), findsWidgets);
         expect(find.text('Продолжить'), findsOneWidget);
-        expect(find.text('До события'), findsOneWidget);
-        expect(find.text('До конца месяца'), findsOneWidget);
+        expect(
+          find.byKey(const Key('time_control_more_button')),
+          findsOneWidget,
+        );
+        // Ползунок скорости и кнопки перемотки спрятаны в меню «⋮»
+        expect(find.text('До события'), findsNothing);
+        expect(find.text('До конца месяца'), findsNothing);
 
-        // Вкладки
+        // Выпадающий список выбора раздела (по умолчанию «Обзор»)
+        expect(
+          find.byKey(const Key('dashboard_section_dropdown')),
+          findsOneWidget,
+        );
         expect(find.text('Обзор'), findsOneWidget);
-        expect(find.text('Производство'), findsOneWidget);
-        expect(find.text('Финансы'), findsOneWidget);
 
         // KPI карточки
         expect(find.text('Деньги на счёте'), findsOneWidget);
@@ -70,11 +78,18 @@ void main() {
 
         // Нижняя кнопка
         expect(find.text('Управление предприятием'), findsOneWidget);
+
+        // Открываем меню «⋮» — проверяем ползунок скорости и кнопки перемотки
+        await tester.tap(find.byKey(const Key('time_control_more_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('time_speed_slider')), findsOneWidget);
+        expect(find.text('До события'), findsOneWidget);
+        expect(find.text('До конца месяца'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'switching to Production and Finance tabs displays detailed sections',
+      'switching to Production and Finance tabs via dropdown displays detailed sections',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -95,10 +110,11 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        // Переключаемся на вкладку «Производство»
-        await tester.tap(find.text('Производство'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        // Переключаемся на раздел «Производство» через выпадающий список
+        await tester.tap(find.byKey(const Key('dashboard_section_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Производство').last);
+        await tester.pumpAndSettle();
 
         expect(find.text('Суточный выпуск и продажи'), findsOneWidget);
         expect(find.text('Батон классический'), findsOneWidget);
@@ -108,10 +124,11 @@ void main() {
         expect(find.text('Состояние оборудования'), findsOneWidget);
         expect(find.text('Печь ротационная'), findsOneWidget);
 
-        // Переключаемся на вкладку «Финансы»
-        await tester.tap(find.text('Финансы'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        // Переключаемся на раздел «Финансы» через выпадающий список
+        await tester.tap(find.byKey(const Key('dashboard_section_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Финансы').last);
+        await tester.pumpAndSettle();
 
         expect(find.text('Денежные средства'), findsOneWidget);
         expect(find.text('Расчётный счёт в банке (сч. 51)'), findsOneWidget);
@@ -123,6 +140,43 @@ void main() {
           find.text('Расчёты по налогам и сборам (сч. 68, 69)'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'tapping operation feed item opens details sheet with debit/credit posting',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final sim = Simulation.fromPreset(seed: 42);
+        // Прогоняем 1 день, чтобы появились операции в ленте
+        sim.step();
+
+        final bloc = SimulationBloc(
+          saveStorage: SaveStorage(useInMemoryOnly: true),
+          tickerStream: const Stream.empty(),
+          initialSimulation: sim,
+        );
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(buildTestApp(simulationBloc: bloc));
+        await tester.pumpAndSettle();
+
+        // Прокручиваем к ленте операций и тапаем по первой операции
+        final firstChevron = find.byIcon(Icons.chevron_right).first;
+        await tester.ensureVisible(firstChevron);
+        await tester.pumpAndSettle();
+        await tester.tap(firstChevron);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Описание операции'), findsOneWidget);
+        expect(find.text('Проводка (План счетов РБ)'), findsOneWidget);
+        expect(find.textContaining('Дт '), findsOneWidget);
       },
     );
 
