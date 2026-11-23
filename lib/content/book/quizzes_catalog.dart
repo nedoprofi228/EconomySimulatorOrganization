@@ -2259,6 +2259,282 @@ class _Nt33EoqTask extends NumericTaskDefinition {
 }
 
 // ============================================================================
+// B04: Разделы 6-7 Затраты и ценообразование
+// ============================================================================
+
+class _Nt61DolTask extends NumericTaskDefinition {
+  const _Nt61DolTask()
+    : super(
+        id: 'nt_6_1_dol',
+        lessonId: '6.1',
+        title: 'Сила операционного рычага (DOL)',
+        template:
+            'Маржинальный доход предприятия составляет {CM} Br, а прибыль от реализации — {OP} Br. Найдите силу операционного рычага (DOL) и округлите результат до двух знаков после запятой.',
+        params: const [
+          NumericTaskParam(
+            name: 'CM',
+            label: 'Маржинальный доход',
+            unit: 'Br',
+            min: 15000,
+            max: 35000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'OP',
+            label: 'Прибыль от реализации',
+            unit: 'Br',
+            min: 2000,
+            max: 8000,
+            step: 200,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F157',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final cm = params[0].generateValue(rng);
+    final op = params[1].generateValue(rng);
+    return instantiateWithParams({'CM': cm, 'OP': op});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final cm = values['CM'] ?? 25598.0;
+    final op = values['OP'] ?? 3687.0;
+
+    final dolRes = operatingLeverage(
+      contributionMargin: Money.fromByn(cm),
+      operatingProfit: Money.fromByn(op),
+    );
+    final dol = dolRes.valueOrThrow;
+    final roundedDol = (dol * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{CM}', cm.toStringAsFixed(0))
+        .replaceAll('{OP}', op.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'CM': cm, 'OP': op},
+      targets: [
+        NumericTaskTarget(
+          key: 'dol',
+          label: 'Операционный рычаг (DOL)',
+          unit: 'коэфф.',
+          expectedValue: roundedDol,
+          tolerance: 0.02,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Сила операционного рычага',
+          formulaTex: r'DOL = \frac{\text{МД}}{\text{П}_{реал}}',
+          explanation:
+              'Делим маржинальный доход на прибыль от реализации: '
+              '${cm.toStringAsFixed(0)} / ${op.toStringAsFixed(0)} = ${roundedDol.toStringAsFixed(2)}.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt63CostReductionTask extends NumericTaskDefinition {
+  const _Nt63CostReductionTask()
+    : super(
+        id: 'nt_6_3_cost_reduction',
+        lessonId: '6.3',
+        title: 'Снижение себестоимости за счёт сырья',
+        template:
+            'Индекс норм расхода сырья составил {INORM}, индекс цен сырья — {IPRICE}, а доля сырья в структуре затрат d_м — {SHARE}%. Рассчитайте изменение себестоимости в процентах (округлите до двух знаков).',
+        params: const [
+          NumericTaskParam(
+            name: 'INORM',
+            label: 'Индекс норм расхода',
+            unit: 'коэфф.',
+            min: 0.90,
+            max: 1.00,
+            step: 0.01,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'IPRICE',
+            label: 'Индекс цен сырья',
+            unit: 'коэфф.',
+            min: 0.95,
+            max: 1.10,
+            step: 0.01,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'SHARE',
+            label: 'Доля сырья в затратах',
+            unit: '%',
+            min: 20,
+            max: 50,
+            step: 5,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F_cost_reduction',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final inorm = params[0].generateValue(rng);
+    final iprice = params[1].generateValue(rng);
+    final share = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'INORM': inorm,
+      'IPRICE': iprice,
+      'SHARE': share,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final inorm = values['INORM'] ?? 0.95;
+    final iprice = values['IPRICE'] ?? 1.03;
+    final share = values['SHARE'] ?? 32.0;
+
+    final reduction = costReductionFromMaterialsPercent(
+      normIndex: inorm,
+      priceIndex: iprice,
+      materialCostShare: share / 100.0,
+    ).valueOrThrow;
+    final roundedReduction = (reduction * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{INORM}', inorm.toStringAsFixed(2))
+        .replaceAll('{IPRICE}', iprice.toStringAsFixed(2))
+        .replaceAll('{SHARE}', share.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'INORM': inorm, 'IPRICE': iprice, 'SHARE': share},
+      targets: [
+        NumericTaskTarget(
+          key: 'cost_reduction',
+          label: 'Снижение себестоимости',
+          unit: '%',
+          expectedValue: roundedReduction,
+          tolerance: 0.02,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Факторное изменение себестоимости',
+          formulaTex:
+              r'\Delta C_{м} = (1 - I_{нр} \cdot I_{ц}) \cdot d_{м} \cdot 100\%',
+          explanation:
+              'Считаем: (1 - ${inorm.toStringAsFixed(2)} * ${iprice.toStringAsFixed(2)}) * ${(share / 100.0).toStringAsFixed(2)} * 100% = '
+              '${roundedReduction.toStringAsFixed(2)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt71VatMarkupTask extends NumericTaskDefinition {
+  const _Nt71VatMarkupTask()
+    : super(
+        id: 'nt_7_1_vat_markup',
+        lessonId: '7.1',
+        title: 'Выделение НДС и наценка',
+        template:
+            'Розничная цена изделия на полке с НДС 10% составляет {GROSS} Br. Прямые переменные затраты v — {V} Br. Выделите НДС 10%, определите чистую цену без НДС и рассчитайте торговую наценку в % к затратам v (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'GROSS',
+            label: 'Цена с НДС',
+            unit: 'Br',
+            min: 1.50,
+            max: 3.50,
+            step: 0.10,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'V',
+            label: 'Прямые затраты',
+            unit: 'Br',
+            min: 0.40,
+            max: 0.90,
+            step: 0.05,
+            decimals: 2,
+          ),
+        ],
+        answerFormulaId: 'F_markup',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final gross = params[0].generateValue(rng);
+    final v = params[1].generateValue(rng);
+    return instantiateWithParams({'GROSS': gross, 'V': v});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final gross = values['GROSS'] ?? 2.10;
+    final v = values['V'] ?? 0.59;
+
+    final grossMoney = Money.fromByn(gross);
+    final vat = grossMoney.vatFromGross(1000); // 10%
+    final netMoney = grossMoney - vat;
+    final markup = ((netMoney.toByn() - v) / v * 100.0 * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{GROSS}', gross.toStringAsFixed(2))
+        .replaceAll('{V}', v.toStringAsFixed(2));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'GROSS': gross, 'V': v},
+      targets: [
+        NumericTaskTarget(
+          key: 'markup_pct',
+          label: 'Торговая наценка',
+          unit: '%',
+          expectedValue: markup,
+          tolerance: 0.2,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Выделение НДС 10% из розничной цены',
+          formulaTex:
+              r'\text{НДС} = P_{gross} \cdot \frac{10}{110},\quad P_{net} = P_{gross} - \text{НДС}',
+          explanation:
+              'Сумма НДС = ${gross.toStringAsFixed(2)} * 10 / 110 = ${vat.toByn().toStringAsFixed(2)} Br. '
+              'Чистая цена P_net = ${netMoney.toByn().toStringAsFixed(2)} Br.',
+        ),
+        NumericSolutionStep(
+          title: 'Торговая наценка к себестоимости',
+          formulaTex: r'\text{Наценка} = \frac{P_{net} - v}{v} \cdot 100\%',
+          explanation:
+              '(${netMoney.toByn().toStringAsFixed(2)} - ${v.toStringAsFixed(2)}) / ${v.toStringAsFixed(2)} * 100% = '
+              '${markup.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
 // Канонические тесты MVP (L01..L09)
 // ============================================================================
 
@@ -3040,6 +3316,205 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt33RopTask(), _Nt33EoqTask()],
+  ),
+
+  // --------------------------------------------------------------------------
+  // B04: Разделы 6-7 Затраты и ценообразование
+  // --------------------------------------------------------------------------
+
+  // 15. Урок 6.1: Классификация затрат и директ-костинг (quiz_6_1)
+  const QuizDefinition(
+    id: 'quiz_6_1',
+    lessonId: '6.1',
+    title: 'Тест 6.1: Классификация затрат и директ-костинг',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_6_1_1',
+        question:
+            'К какой группе затрат относятся мука и сахар при выпечке хлеба?',
+        options: [
+          'прямые переменные затраты',
+          'косвенные постоянные затраты',
+          'непроизводственные расходы',
+          'постоянные прямые затраты',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Мука и сахар напрямую включаются в себестоимость конкретного изделия по рецептуре и растут пропорционально выпуску.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_1_2',
+        question:
+            'В чём ключевое отличие директ-костинга от полной себестоимости?',
+        options: [
+          'в директ-костинге постоянные затраты не распределяются на штуку, а списываются на финрезультат целиком',
+          'в директ-костинге не учитываются затраты на сырьё',
+          'директ-костинг запрещён для коммерческих предприятий',
+          'они дают одинаковую себестоимость штуки',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Директ-костинг списывает на изделие только переменные затраты, относя постоянные на период.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_1_3',
+        question:
+            'Сила операционного рычага DOL равна 6,94. Что произойдёт с прибылью при падении выручки на 10%?',
+        options: [
+          'прибыль сократится на 69,4%',
+          'прибыль упадёт ровно на 10%',
+          'прибыль вырастет на 6,94%',
+          'прибыль никак не изменится',
+        ],
+        correctIndex: 0,
+        explanation: 'Изменение прибыли = ΔВ% * DOL = -10% * 6,94 = -69,4%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_1_4',
+        question:
+            'Выгодно ли пекарне принять дополнительный спецзаказ по цене ниже полной себестоимости при наличии свободной мощности?',
+        options: [
+          'да, если цена выше прямых переменных затрат v — заказ принесёт дополнительный маржинальный доход',
+          'нет, любая продажа ниже полной себестоимости всегда несёт убыток',
+          'только если заказ оплатят наличными деньгами в кассу',
+          'выгода зависит исключительно от курса валют',
+        ],
+        correctIndex: 0,
+        explanation:
+            'При свободной мощности постоянные расходы уже покрыты базовым выпуском. Если P > v, заказ увеличивает прибыль.',
+      ),
+    ],
+    numericTasks: [_Nt61DolTask()],
+  ),
+
+  // 16. Урок 6.3: Калькуляция и факторы снижения себестоимости (quiz_6_3)
+  const QuizDefinition(
+    id: 'quiz_6_3',
+    lessonId: '6.3',
+    title: 'Тест 6.3: Калькуляция и факторы снижения себестоимости',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_6_3_1',
+        question: 'Что такое калькуляция себестоимости?',
+        options: [
+          'расчёт затрат на производство единицы конкретного изделия по статьям расходов',
+          'план продаж на следующий календарный год',
+          'бухгалтерский баланс предприятия',
+          'налоговая декларация по налогу на прибыль',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Калькуляция — это постатейный расчёт затрат на единицу конкретного вида продукции.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_3_2',
+        question:
+            'Затраты на 1 рубль товарной продукции З_1р равны 0,899 Br. Что это означает?',
+        options: [
+          'на каждый рубль выручки предприятие тратит 89,9 коп., получая 10,1 коп. прибыли',
+          'производство является убыточным',
+          'торговая наценка на хлеб составляет 89,9%',
+          'сумма налога на добавленную стоимость равна 10,1 коп.',
+        ],
+        correctIndex: 0,
+        explanation:
+            'З_1р = С_полн / В = 0,899 Br: из каждого рубля выручки 89,9 коп. уходит на покрытие затрат, а 10,1 коп. остаётся в прибыль.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_3_3',
+        question:
+            'Что произойдёт с себестоимостью, если зарплата пекарей вырастет на 10%, а выработка на одного работника не изменится?',
+        options: [
+          'себестоимость вырастет пропорционально удельному весу оплаты труда в затратах',
+          'себестоимость автоматически снизится',
+          'себестоимость не изменится, так как оклады фиксированы',
+          'себестоимость вырастет ровно на 10%',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Без роста производительности труда рост зарплаты удорожает себестоимость: ΔC = (1 - 1,10 / 1,00) * d_зп * 100% = -10% * d_зп.',
+      ),
+      ChoiceQuestion(
+        id: 'q_6_3_4',
+        question:
+            'Какая статья расходов в пекарне имеет наибольший удельный вес в структуре себестоимости?',
+        options: [
+          'оплата труда со страховыми взносами (~47%) и сырьё (~32%)',
+          'канцелярские принадлежности и связь',
+          'амортизация хлебных лопаток и форм',
+          'банковские комиссии за ведение счёта',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Труд (46,7%) и сырьё (32%) суммарно составляют почти 80% всех расходов пекарни.',
+      ),
+    ],
+    numericTasks: [_Nt63CostReductionTask()],
+  ),
+
+  // 17. Урок 7.1: Методы ценообразования, НДС и маржа (quiz_7_1)
+  const QuizDefinition(
+    id: 'quiz_7_1',
+    lessonId: '7.1',
+    title: 'Тест 7.1: Методы ценообразования, НДС и маржа',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_7_1_1',
+        question: 'В чём ключевое отличие торговой наценки от маржинальности?',
+        options: [
+          'наценка считается к себестоимости, а маржинальность — к цене продажи без НДС',
+          'наценка всегда строго меньше 100%',
+          'наценка и маржинальность — это синонимы',
+          'маржинальность рассчитывается с учётом НДС на полке',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Наценка = (P - v) / v * 100%, а маржа = (P - v) / P * 100%. Наценка может быть любой, маржа всегда < 100%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_7_1_2',
+        question:
+            'Какая ставка НДС применяется к хлебобулочным изделиям в Республике Беларусь в 2026 году?',
+        options: [
+          'льготная ставка 10% (Приложение 26 к НК РБ)',
+          'базовая ставка 20%',
+          'ставка 0%',
+          'ставка 25%',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Хлеб и хлебобулочные изделия облагаются по льготной ставке НДС 10%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_7_1_3',
+        question:
+            'Как правильно выделить сумму НДС 10% из розничной цены на ценнике 2,20 Br?',
+        options: [
+          '2,20 * 10 / 110 = 0,20 Br',
+          '2,20 * 0,10 = 0,22 Br',
+          '2,20 / 10 = 0,22 Br',
+          '2,20 * 1,10 = 2,42 Br',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Выделение НДС из цены с налогом ведётся по расчётной ставке r / (100 + r): 2,20 * 10 / 110 = 0,20 Br.',
+      ),
+      ChoiceQuestion(
+        id: 'q_7_1_4',
+        question:
+            'Почему для батона (эластичность спроса E = -0,8) ценовая война со снижением цен на 15% невыгодна?',
+        options: [
+          'спрос неэластичен: рост продаж на 12% не компенсирует падение цены, и совокупная прибыль упадёт',
+          'законодательство РБ запрещает снижать цены на хлеб',
+          'покупатели перестанут доверять качеству дешёвого батона',
+          'мощность печи не выдержит дополнительного выпуска',
+        ],
+        correctIndex: 0,
+        explanation:
+            'При |E| < 1 снижение цены уменьшает выручку и маржинальный доход: пекарня продаст чуть больше, но заработает меньше.',
+      ),
+    ],
+    numericTasks: [_Nt71VatMarkupTask()],
   ),
 ];
 

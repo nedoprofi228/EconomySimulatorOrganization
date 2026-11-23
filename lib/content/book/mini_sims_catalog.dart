@@ -1876,6 +1876,271 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       ),
     ],
   ),
+
+  // ==========================================================================
+  // B04: Разделы 6-7 Затраты и ценообразование
+  // ==========================================================================
+
+  // 13. Урок 6.3: Факторы снижения себестоимости (ms_cost_factors)
+  MiniSimDefinition(
+    id: 'ms_cost_factors',
+    lessonId: '6.3',
+    title: 'Факторы снижения себестоимости',
+    subtitle:
+        'Оценка влияния норм сырья, цен и производительности труда на себестоимость',
+    inputs: const [
+      MiniSimInput(
+        key: 'norm_idx',
+        label: 'Индекс норм расхода сырья (I_нр)',
+        unit: 'коэфф.',
+        min: 0.85,
+        max: 1.15,
+        step: 0.01,
+        defaultValue: 0.95,
+      ),
+      MiniSimInput(
+        key: 'price_idx',
+        label: 'Индекс цен сырья (I_ц)',
+        unit: 'коэфф.',
+        min: 0.85,
+        max: 1.30,
+        step: 0.01,
+        defaultValue: 1.03,
+      ),
+      MiniSimInput(
+        key: 'mat_share',
+        label: 'Доля сырья в затратах (d_м)',
+        unit: 'доля',
+        min: 0.10,
+        max: 0.60,
+        step: 0.01,
+        defaultValue: 0.32,
+      ),
+      MiniSimInput(
+        key: 'wage_idx',
+        label: 'Индекс роста зарплаты (I_зп)',
+        unit: 'коэфф.',
+        min: 0.90,
+        max: 1.30,
+        step: 0.01,
+        defaultValue: 1.10,
+      ),
+      MiniSimInput(
+        key: 'prod_idx',
+        label: 'Индекс производительности (I_пт)',
+        unit: 'коэфф.',
+        min: 0.85,
+        max: 1.30,
+        step: 0.01,
+        defaultValue: 1.15,
+      ),
+      MiniSimInput(
+        key: 'labor_share',
+        label: 'Доля ФОТ со взносами (d_зп)',
+        unit: 'доля',
+        min: 0.20,
+        max: 0.65,
+        step: 0.01,
+        defaultValue: 0.47,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'mat_effect_pct',
+        label: 'Эффект норм и цен сырья',
+        unit: '%',
+        formulaId: 'F_factor_mat',
+      ),
+      MiniSimOutput(
+        key: 'labor_effect_pct',
+        label: 'Эффект выработки и зарплаты',
+        unit: '%',
+        formulaId: 'F_factor_labor',
+      ),
+      MiniSimOutput(
+        key: 'total_effect_pct',
+        label: 'Совокупное снижение затрат',
+        unit: '%',
+        formulaId: 'F_total_cost_reduction',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final normIdx = inputs['norm_idx'] ?? 0.95;
+      final priceIdx = inputs['price_idx'] ?? 1.03;
+      final matShare = inputs['mat_share'] ?? 0.32;
+      final wageIdx = inputs['wage_idx'] ?? 1.10;
+      final prodIdx = inputs['prod_idx'] ?? 1.15;
+      final laborShare = inputs['labor_share'] ?? 0.47;
+
+      final matRes = costReductionFromMaterialsPercent(
+        normIndex: normIdx,
+        priceIndex: priceIdx,
+        materialCostShare: matShare,
+      );
+      final laborRes = costReductionFromLaborPercent(
+        wageIndex: wageIdx,
+        productivityIndex: prodIdx,
+        laborCostShare: laborShare,
+      );
+
+      final matVal = matRes.valueOrNull ?? 0.0;
+      final laborVal = laborRes.valueOrNull ?? 0.0;
+      final total = matVal + laborVal;
+
+      return {
+        'mat_effect_pct': matRes,
+        'labor_effect_pct': laborRes,
+        'total_effect_pct': FormulaResult.value(total),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final total = outputs['total_effect_pct']?.valueOrNull as double?;
+          return total != null && total > 0.05;
+        },
+        textBuilder: (inputs, outputs) {
+          final total =
+              (outputs['total_effect_pct']?.valueOrNull as double?) ?? 0.0;
+          return 'Экономия затрат: себестоимость снижается на ${total.toStringAsFixed(2)}%. Превышение роста производительности труда над зарплатой и бережливость по сырью повышают прибыль.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final total = outputs['total_effect_pct']?.valueOrNull as double?;
+          return total != null && total < -0.05;
+        },
+        textBuilder: (inputs, outputs) {
+          final total =
+              (outputs['total_effect_pct']?.valueOrNull as double?) ?? 0.0;
+          return 'Рост себестоимости: издержки увеличиваются на ${(-total).toStringAsFixed(2)}%. Опережающий рост зарплат или цен поставщиков требует пересмотра отпускных цен.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) =>
+            'Факторный анализ показывает вклад каждого производственного фактора в изменение себестоимости.',
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['prod_idx'] ?? 1.15) <= 0 ||
+            (inputs['mat_share'] ?? 0.32) < 0 ||
+            (inputs['labor_share'] ?? 0.47) < 0,
+        message: 'Индексы и доли затрат должны быть положительными числами.',
+      ),
+    ],
+  ),
+
+  // 14. Урок 7.1: Калькулятор наценки, маржи и НДС (ms_pricing_markup)
+  MiniSimDefinition(
+    id: 'ms_pricing_markup',
+    lessonId: '7.1',
+    title: 'Калькулятор наценки, маржи и НДС',
+    subtitle:
+        'Расчёт цены без НДС, суммы налога, цены на полке и коэффициента маржи',
+    inputs: const [
+      MiniSimInput(
+        key: 'unit_cost',
+        label: 'Прямые затраты на шт. (v)',
+        unit: 'Br',
+        min: 0.20,
+        max: 2.00,
+        step: 0.01,
+        defaultValue: 0.59,
+      ),
+      MiniSimInput(
+        key: 'markup_pct',
+        label: 'Торговая наценка',
+        unit: '%',
+        min: 20,
+        max: 400,
+        step: 5,
+        defaultValue: 223,
+      ),
+      MiniSimInput(
+        key: 'vat_rate',
+        label: 'Ставка НДС (РБ)',
+        unit: '%',
+        min: 10,
+        max: 20,
+        step: 10,
+        defaultValue: 10,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'price_net',
+        label: 'Цена без НДС',
+        unit: 'Br',
+        formulaId: 'F_cost_plus',
+      ),
+      MiniSimOutput(
+        key: 'vat_amount',
+        label: 'Сумма НДС',
+        unit: 'Br',
+        formulaId: 'F_vat',
+      ),
+      MiniSimOutput(
+        key: 'price_gross',
+        label: 'Цена на ценнике (с НДС)',
+        unit: 'Br',
+        formulaId: 'F_price_gross',
+      ),
+      MiniSimOutput(
+        key: 'margin_pct',
+        label: 'Маржинальность',
+        unit: '%',
+        formulaId: 'F_margin_pct',
+      ),
+    ],
+    calculate: (Map<String, double> inputs) {
+      final v = inputs['unit_cost'] ?? 0.59;
+      final markup = inputs['markup_pct'] ?? 223.0;
+      final vatRate = (inputs['vat_rate'] ?? 10.0).round();
+
+      final costMoney = Money.fromByn(v);
+      final priceNet = costPlusPrice(
+        unitCost: costMoney,
+        markupRate: markup / 100.0,
+      );
+
+      final vatAmount = priceNet.vatOnNet(vatRate * 100);
+      final priceGross = priceNet + vatAmount;
+
+      final marginPct = priceNet > Money.zero
+          ? ((priceNet - costMoney).toByn() / priceNet.toByn() * 100.0)
+          : 0.0;
+
+      return {
+        'price_net': FormulaResult.value(priceNet),
+        'vat_amount': FormulaResult.value(vatAmount),
+        'price_gross': FormulaResult.value(priceGross),
+        'margin_pct': FormulaResult.value(marginPct),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => true,
+        textBuilder: (inputs, outputs) {
+          final markup = inputs['markup_pct'] ?? 223.0;
+          final margin = (outputs['margin_pct']?.valueOrNull as double?) ?? 0.0;
+          final pGross =
+              (outputs['price_gross']?.valueOrNull as Money?)?.toByn() ?? 0.0;
+          return 'При наценке ${markup.toStringAsFixed(0)}% к себестоимости розничная цена на полке составит ${pGross.toStringAsFixed(2)} Br, а маржинальность в выручке — ${margin.toStringAsFixed(1)}%.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['unit_cost'] ?? 0.59) <= 0 ||
+            (inputs['markup_pct'] ?? 223) < 0,
+        message: 'Прямые затраты должны быть строго больше нуля.',
+      ),
+    ],
+  ),
 ];
 
 /// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).

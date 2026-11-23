@@ -10,7 +10,10 @@ import 'l05_1_spoilage.dart';
 import 'l05_2_bottleneck.dart';
 import 'l05_3_materials.dart';
 import 'l06_labor_payroll.dart';
+import 'l06_1_cost_classification.dart';
+import 'l06_3_cost_calculation.dart';
 import 'l07_profit.dart';
+import 'l07_1_pricing_methods.dart';
 import 'l08_liquidity.dart';
 import 'l09_investments.dart';
 
@@ -25,7 +28,10 @@ export 'l05_1_spoilage.dart';
 export 'l05_2_bottleneck.dart';
 export 'l05_3_materials.dart';
 export 'l06_labor_payroll.dart';
+export 'l06_1_cost_classification.dart';
+export 'l06_3_cost_calculation.dart';
 export 'l07_profit.dart';
+export 'l07_1_pricing_methods.dart';
 export 'l08_liquidity.dart';
 export 'l09_investments.dart';
 
@@ -52,6 +58,11 @@ const List<Lesson> kStage2Lessons = [
   // B03: Раздел 3 Оборотные средства и закупки
   kLesson31,
   kLesson33,
+
+  // B04: Разделы 6-7 Затраты и ценообразование
+  kLesson61,
+  kLesson63,
+  kLesson71,
 ];
 
 /// Все доступные уроки книги (объединение MVP и уроков Stage 2).

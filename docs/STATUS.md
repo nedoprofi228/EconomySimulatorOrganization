@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: B03 — Раздел 3: Оборотные средства и управление закупками (3.1, 3.3) (docs/BOOK_STAGE2_PLAN.md)
-- Следующая задача: B04 — Разделы 6–7: Затраты, директ-костинг, калькуляция и ценообразование (6.1, 6.3, 7.1)
+- Последняя готовая задача: B04 — Разделы 6–7: Затраты, директ-костинг, калькуляция и ценообразование (6.1, 6.3, 7.1) (docs/BOOK_STAGE2_PLAN.md)
+- Следующая задача: B05 — Разделы 8–10: Налоги РБ 2026, Баланс/ДДС/Двойная запись, Кредиты (8.3, 9.2, 10.2)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 595 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 598 тестов прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 57.5 MB)
 - Проверка на эмуляторе: кликабельность всех кнопок, стэпперов, табов и навигации полностью протестирована и подтверждена.
 
@@ -15,6 +15,7 @@
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| B04 | готово | 2026-11-23 | format ok, analyze 0, test 598/598 pass | — | Разделы 6-7: Затраты, директ-костинг, калькуляция и ценообразование: 1) Уроки 6.1 (l06_1_cost_classification.dart), 6.3 (l06_3_cost_calculation.dart) и 7.1 (l07_1_pricing_methods.dart); 2) Мини-симуляции: ms_cost_factors (факторы снижения себестоимости по сырью, ценам и производительности) и ms_pricing_markup (калькулятор наценки, маржи и НДС 10%/20%); 3) Тесты и задачи: quiz_6_1, quiz_6_3, quiz_7_1, числовые задачи nt_6_1_dol (операционный рычаг), nt_6_3_cost_reduction (факторный анализ сырья), nt_7_1_vat_markup (выделение НДС 10% и наценка); 3 новых теста в test/features/book/b04_pricing_costs_test.dart |
 | B03 | готово | 2026-11-23 | format ok, analyze 0, test 595/595 pass | — | Раздел 3: Оборотные средства и управление закупками: 1) Уроки 3.1 (l03_1_working_capital_composition.dart) и 3.3 (l03_3_purchasing_rop_eoq.dart); 2) Мини-симуляция: ms_purchasing_rop_eoq (калькулятор точки заказа ROP, EOQ Уилсона, дней запаса и периодичности); 3) Тесты и задачи: quiz_3_1, quiz_3_3, числовые задачи nt_3_1_ccc (финансовый цикл), nt_3_3_rop (точка заказа), nt_3_3_eoq (оптимальная партия); 3 новых теста в test/features/book/b03_purchasing_lessons_test.dart |
 | B02 | готово | 2026-11-23 | format ok, analyze 0, test 592/592 pass | — | Раздел 5: Производство, узкие места, порча и нормы расхода: 1) Уроки 5.1 (l05_1_spoilage.dart), 5.2 (l05_2_bottleneck.dart), 5.3 (l05_3_materials.dart); 2) Мини-симуляции: ms_bottleneck (балансировка загрузки печи и пекарей по видам изделий), ms_materials (нормы расхода, материалоотдача, себестоимость); 3) Тесты и задачи: quiz_5_1, quiz_5_2, quiz_5_3, числовые задачи nt_5_1_spoilage, nt_5_2_bottleneck, nt_5_3_material_intensity; 4) Рефакторинг каталогов: выделение kAllMvpMiniSims и kAllMvpQuizzes для обратной совместимости существующих MVP тестов; 3 новых теста в test/features/book/b02_production_lessons_test.dart |
 | B01 | готово | 2026-11-23 | format ok, analyze 0, test 589/589 pass | — | Инфраструктура Stage 2 и новые формулы движка: 1) working_capital.dart: reorderPoint (ROP), economicOrderQuantity (EOQ Уилсона), cashConversionCycleDays (CCC = DIO + DSO - DPO); 2) production.dart: marginPerBottleneckUnit (вклад на ед. узкого ресурса), materialUtilizationRatio (K_им), wasteShare (доля отходов), materialProductivity (материалоотдача), materialIntensity (материалоёмкость), returnOnMaterialCosts (рентабельность МЗ); 3) costs.dart: costReductionFromMaterialsPercent, costReductionFromLaborPercent, costReductionFromVolumePercent (факторное снижение себестоимости); 4) lessons_catalog.dart: kStage2Lessons, kAllLessons, расширение каталога и поиска; 5) book_page.dart: динамическая доступность разделов через availableLessons вместо жёсткого _mvpSectionIds, динамический прогресс '$readCount из $totalLessons', динамический счётчик словаря; 7 новых unit-тестов в production_formulas_test.dart, working_capital_test.dart и costs_test.dart |
