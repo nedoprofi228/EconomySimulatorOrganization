@@ -24,6 +24,17 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
   late final Lesson _lesson;
   int _selectedTabIndex = 0;
 
+  List<LessonBlock> get _displayedBlocks {
+    if (_selectedTabIndex == 1) {
+      return _lesson.blocks.whereType<FormulaBlock>().toList();
+    } else if (_selectedTabIndex == 2) {
+      return _lesson.blocks
+          .where((b) => b is ExampleBlock || b is WhyBlock)
+          .toList();
+    }
+    return _lesson.blocks;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -104,11 +115,19 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
       body: SafeArea(
         child: Column(
           children: [
-            const LinearProgressIndicator(
-              value: 0.35,
-              backgroundColor: AppColors.surfaceMuted,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-              minHeight: 3,
+            BlocBuilder<BookProgressCubit, BookProgress>(
+              builder: (context, progress) {
+                final isRead = progress.isLessonRead(_lesson.id);
+                final val = isRead ? 1.0 : ((_selectedTabIndex + 1) / 3 * 0.85);
+                return LinearProgressIndicator(
+                  value: val,
+                  backgroundColor: AppColors.surfaceMuted,
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppColors.primary,
+                  ),
+                  minHeight: 3,
+                );
+              },
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -276,7 +295,7 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  ..._lesson.blocks.map(
+                  ..._displayedBlocks.map(
                     (b) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: buildLessonBlock(
@@ -349,10 +368,19 @@ class _LessonTheoryPageState extends State<LessonTheoryPage> {
                                 context
                                     .read<BookProgressCubit>()
                                     .markLessonRead(_lesson.id);
-                                if (_lesson.applyRoute != null) {
+                                final simBlock = _lesson.blocks
+                                    .whereType<MiniSimBlock>()
+                                    .firstOrNull;
+                                if (simBlock != null) {
+                                  context.go(
+                                    '/book/lesson/simulation?id=${simBlock.miniSimId}&fromEnterprise=true',
+                                  );
+                                } else if (_lesson.applyRoute != null) {
                                   context.go(_lesson.applyRoute!);
                                 } else {
-                                  context.go('/book/lesson/simulation');
+                                  context.go(
+                                    '/book/lesson/simulation?fromEnterprise=true',
+                                  );
                                 }
                               },
                             ),

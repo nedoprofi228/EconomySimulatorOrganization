@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../content/book/lessons/lessons_catalog.dart';
 import '../../../content/book/mini_sims_catalog.dart';
 import '../models/mini_sim_models.dart';
 import '../widgets/mini_sim_widget.dart';
@@ -10,8 +11,13 @@ import '../widgets/mini_sim_widget.dart';
 /// Экран интерактивной мини-симуляции формул (макет 09_lesson_simulation).
 class LessonSimulationPage extends StatefulWidget {
   final String? miniSimId;
+  final bool useEnterpriseData;
 
-  const LessonSimulationPage({super.key, this.miniSimId});
+  const LessonSimulationPage({
+    super.key,
+    this.miniSimId,
+    this.useEnterpriseData = false,
+  });
 
   @override
   State<LessonSimulationPage> createState() => _LessonSimulationPageState();
@@ -32,6 +38,11 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lesson = getLessonById(_definition.lessonId);
+    final shortLessonId = _definition.lessonId
+        .replaceAll('L0', '')
+        .replaceAll('L', '');
+
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -85,7 +96,8 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
                   ActionChip(
                     avatar: const Icon(Icons.menu_book_rounded, size: 16),
                     label: const Text('Теория урока'),
-                    onPressed: () => context.go('/book/lesson'),
+                    onPressed: () =>
+                        context.go('/book/lesson?id=${_definition.lessonId}'),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   const FilterChip(
@@ -100,13 +112,16 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
                       size: 16,
                     ),
                     label: const Text('Разбор по шагам'),
-                    onPressed: () => context.go('/book/lesson/breakdown'),
+                    onPressed: () => context.go(
+                      '/book/lesson/breakdown?id=${_definition.lessonId}',
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   ActionChip(
                     avatar: const Icon(Icons.quiz_outlined, size: 16),
                     label: const Text('Тест'),
-                    onPressed: () => context.go('/book/quiz'),
+                    onPressed: () =>
+                        context.go('/book/quiz?id=qz_$shortLessonId'),
                   ),
                 ],
               ),
@@ -135,7 +150,10 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
             const SizedBox(height: AppSpacing.md),
 
             // Основной виджет симуляции
-            MiniSimWidget(definition: _definition),
+            MiniSimWidget(
+              definition: _definition,
+              useEnterpriseData: widget.useEnterpriseData,
+            ),
 
             const SizedBox(height: AppSpacing.lg),
 
@@ -143,8 +161,19 @@ class _LessonSimulationPageState extends State<LessonSimulationPage> {
             OutlinedButton.icon(
               icon: const Icon(Icons.format_list_numbered_rounded),
               label: const Text('Открыть пошаговый разбор формулы (N23)'),
-              onPressed: () => context.go('/book/lesson/breakdown'),
+              onPressed: () => context.go(
+                '/book/lesson/breakdown?id=${_definition.lessonId}',
+              ),
             ),
+
+            if (lesson?.applyRoute != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton.icon(
+                icon: const Icon(Icons.storefront_rounded),
+                label: const Text('Открыть в управлении'),
+                onPressed: () => context.push(lesson!.applyRoute!),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
           ],
         ),

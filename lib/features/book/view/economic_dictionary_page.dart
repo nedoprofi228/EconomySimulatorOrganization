@@ -289,8 +289,9 @@ class _EconomicDictionaryPageState extends State<EconomicDictionaryPage> {
                                             InkWell(
                                               borderRadius:
                                                   AppSpacing.borderRadiusSm,
-                                              onTap: () =>
-                                                  context.go('/book/lesson'),
+                                              onTap: () => context.go(
+                                                '/book/lesson?id=${term.lessonId}',
+                                              ),
                                               child: Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(

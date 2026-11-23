@@ -1,20 +1,24 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../engine/formulas/result.dart';
 import '../../../engine/money.dart';
+import '../../simulation/bloc/simulation_bloc.dart';
 import '../models/mini_sim_models.dart';
 
 /// Универсальный интерактивный виджет мини-симуляции (макет 09_lesson_simulation).
 class MiniSimWidget extends StatefulWidget {
   final MiniSimDefinition definition;
+  final bool useEnterpriseData;
   final VoidCallback? onApplyToEnterprise;
 
   const MiniSimWidget({
     super.key,
     required this.definition,
+    this.useEnterpriseData = false,
     this.onApplyToEnterprise,
   });
 
@@ -24,6 +28,7 @@ class MiniSimWidget extends StatefulWidget {
 
 class _MiniSimWidgetState extends State<MiniSimWidget> {
   late final Map<String, double> _currentInputs;
+  bool _appliedEnterprise = false;
 
   @override
   void initState() {
@@ -32,6 +37,91 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
       for (final input in widget.definition.inputs)
         input.key: input.defaultValue,
     };
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.useEnterpriseData && !_appliedEnterprise) {
+      _appliedEnterprise = true;
+      _applyEnterpriseData();
+    }
+  }
+
+  void _applyEnterpriseData() {
+    try {
+      final sim = context.read<SimulationBloc>().simulation;
+      if (sim == null) return;
+      final ent = sim.enterprise;
+
+      final values = <String, double>{};
+
+      switch (widget.definition.id) {
+        case 'ms_cost_price':
+          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
+          values['Q'] = totalPlan > 0 ? totalPlan.toDouble() : 650.0;
+          values['v'] = 0.53;
+          final fixedTotal = ent.preset.fixedExpenses
+              .fold(Money.zero, (s, e) => s + e.amountGross)
+              .kopecks;
+          values['F'] = fixedTotal > 0 ? (fixedTotal / 3000.0) : 296.0;
+
+        case 'ms_break_even':
+          final batonPrice =
+              (ent.retailPrices['baton']?.kopecks ?? 120) / 100.0;
+          values['P'] = batonPrice;
+          values['v'] = 0.53;
+          final fixedTotal = ent.preset.fixedExpenses
+              .fold(Money.zero, (s, e) => s + e.amountGross)
+              .kopecks;
+          values['F'] = fixedTotal > 0 ? (fixedTotal / 100.0) : 8880.0;
+          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
+          values['Q'] = totalPlan > 0 ? (totalPlan * 30.0) : 19500.0;
+
+        case 'ms_price_elasticity':
+          final batonPrice =
+              (ent.retailPrices['baton']?.kopecks ?? 120) / 100.0;
+          values['P0'] = batonPrice;
+          values['Q0'] = (ent.productionPlan['baton'] ?? 650).toDouble();
+
+        case 'ms_depreciation':
+          final totalCost = ent.equipment
+              .fold(Money.zero, (s, e) => s + e.cost)
+              .kopecks;
+          values['cost'] = totalCost > 0 ? (totalCost / 100.0) : 65000.0;
+
+        case 'ms_inventory':
+          values['D'] = 234.0;
+          values['L'] = 2.0;
+
+        case 'ms_payroll':
+          final firstSalary =
+              ent.employees.firstOrNull?.monthlySalary.kopecks ?? 150000;
+          values['salary'] = firstSalary / 100.0;
+
+        case 'ms_profit_waterfall':
+          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
+          values['revenue'] = (totalPlan * 1.20 * 30.0);
+          values['direct_cost'] = (totalPlan * 0.53 * 30.0);
+          final fixedTotal = ent.preset.fixedExpenses
+              .fold(Money.zero, (s, e) => s + e.amountGross)
+              .kopecks;
+          values['fixed_cost'] = fixedTotal > 0 ? (fixedTotal / 100.0) : 8880.0;
+
+        case 'ms_liquidity':
+          values['cash'] = ent.availableCash.kopecks / 100.0;
+
+        case 'ms_npv':
+          values['investment'] = 32000.0;
+      }
+
+      for (final input in widget.definition.inputs) {
+        final val = values[input.key];
+        if (val != null) {
+          _currentInputs[input.key] = val.clamp(input.min, input.max);
+        }
+      }
+    } catch (_) {}
   }
 
   void _resetToDefaults() {
@@ -90,6 +180,40 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
             ),
           ],
         ),
+        if (widget.useEnterpriseData) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 14,
+                    color: AppColors.primaryDark,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Данные вашего предприятия',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xs),
 
         // Секция слайдеров

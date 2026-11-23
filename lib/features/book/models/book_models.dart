@@ -205,12 +205,14 @@ class BookProgress {
   final Set<String> bookmarkedLessonIds;
   final List<String> recentLessonIds;
   final Map<String, int> quizScores;
+  final Set<String> mistakeTopics;
 
   const BookProgress({
     this.readLessonIds = const {},
     this.bookmarkedLessonIds = const {},
     this.recentLessonIds = const [],
     this.quizScores = const {},
+    this.mistakeTopics = const {},
   });
 
   bool isLessonRead(String lessonId) => readLessonIds.contains(lessonId);
@@ -222,12 +224,14 @@ class BookProgress {
     Set<String>? bookmarkedLessonIds,
     List<String>? recentLessonIds,
     Map<String, int>? quizScores,
+    Set<String>? mistakeTopics,
   }) {
     return BookProgress(
       readLessonIds: readLessonIds ?? this.readLessonIds,
       bookmarkedLessonIds: bookmarkedLessonIds ?? this.bookmarkedLessonIds,
       recentLessonIds: recentLessonIds ?? this.recentLessonIds,
       quizScores: quizScores ?? this.quizScores,
+      mistakeTopics: mistakeTopics ?? this.mistakeTopics,
     );
   }
 
@@ -236,6 +240,7 @@ class BookProgress {
     'bookmarkedLessonIds': bookmarkedLessonIds.toList(),
     'recentLessonIds': recentLessonIds,
     'quizScores': quizScores,
+    'mistakeTopics': mistakeTopics.toList(),
   };
 
   factory BookProgress.fromJson(Map<String, dynamic> json) {
@@ -259,6 +264,11 @@ class BookProgress {
           (json['quizScores'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, (v as num).toInt()),
           ) ??
+          const {},
+      mistakeTopics:
+          (json['mistakeTopics'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toSet() ??
           const {},
     );
   }

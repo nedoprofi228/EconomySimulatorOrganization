@@ -50,7 +50,12 @@ class _KnowledgeQuizPageState extends State<KnowledgeQuizPage> {
     final score = _quiz.choiceQuestions.isNotEmpty
         ? ((_correctCount / _quiz.choiceQuestions.length) * 100).round()
         : 100;
-    context.read<BookProgressCubit>().recordQuizScore(_quiz.id, score);
+    try {
+      context.read<BookProgressCubit>().recordQuizScore(_quiz.id, score);
+      if (_correctCount < _quiz.choiceQuestions.length) {
+        context.read<BookProgressCubit>().recordMistake(_quiz.lessonId);
+      }
+    } catch (_) {}
   }
 
   void _resetQuiz() {

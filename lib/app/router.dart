@@ -414,13 +414,29 @@ GoRouter createAppRouter({
                       ),
                       GoRoute(
                         path: 'simulation',
-                        builder: (context, state) =>
-                            const LessonSimulationPage(),
+                        builder: (context, state) {
+                          final id =
+                              state.uri.queryParameters['id'] ??
+                              state.uri.queryParameters['miniSimId'] ??
+                              (state.extra as String?);
+                          final fromEnterprise =
+                              state.uri.queryParameters['fromEnterprise'] ==
+                              'true';
+                          return LessonSimulationPage(
+                            miniSimId: id,
+                            useEnterpriseData: fromEnterprise,
+                          );
+                        },
                       ),
                       GoRoute(
                         path: 'breakdown',
-                        builder: (context, state) =>
-                            const LessonBreakdownPage(),
+                        builder: (context, state) {
+                          final id =
+                              state.uri.queryParameters['id'] ??
+                              state.uri.queryParameters['lessonId'] ??
+                              (state.extra as String?);
+                          return LessonBreakdownPage(lessonId: id);
+                        },
                       ),
                       GoRoute(
                         path: 'summary',

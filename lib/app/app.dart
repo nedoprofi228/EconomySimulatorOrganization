@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../core/storage/save_storage.dart';
 import '../features/book/cubit/book_progress_cubit.dart';
 import '../features/simulation/bloc/simulation_bloc.dart';
 import 'router.dart';
@@ -13,21 +14,26 @@ class EconomicLabApp extends StatelessWidget {
     this.router,
     this.simulationBloc,
     this.bookProgressCubit,
+    this.saveStorage,
   });
 
   final GoRouter? router;
   final SimulationBloc? simulationBloc;
   final BookProgressCubit? bookProgressCubit;
+  final SaveStorage? saveStorage;
 
   @override
   Widget build(BuildContext context) {
+    final storage = saveStorage ?? SaveStorage();
     return MultiBlocProvider(
       providers: [
         BlocProvider<SimulationBloc>(
-          create: (context) => simulationBloc ?? SimulationBloc(),
+          create: (context) =>
+              simulationBloc ?? SimulationBloc(saveStorage: storage),
         ),
         BlocProvider<BookProgressCubit>(
-          create: (context) => bookProgressCubit ?? BookProgressCubit(),
+          create: (context) =>
+              bookProgressCubit ?? BookProgressCubit(saveStorage: storage),
         ),
       ],
       child: _AppLifecycleWatcher(

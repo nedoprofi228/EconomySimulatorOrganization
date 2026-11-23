@@ -282,6 +282,10 @@ class _BookPageState extends State<BookPage> {
             const SizedBox(height: AppSpacing.sm),
             ...filtered.map((section) {
               final isMvp = _mvpSectionIds.contains(section.id);
+              final mvpLessons = section.lessonIds
+                  .map((id) => kLessonsCatalog[id])
+                  .whereType<Lesson>()
+                  .toList();
 
               return Card(
                 margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -293,16 +297,8 @@ class _BookPageState extends State<BookPage> {
                 child: InkWell(
                   borderRadius: AppSpacing.borderRadiusMd,
                   onTap: () {
-                    if (isMvp) {
-                      final mvpLessonId = section.lessonIds.firstWhere(
-                        (id) => kLessonsCatalog.containsKey(id),
-                        orElse: () => '',
-                      );
-                      if (mvpLessonId.isNotEmpty) {
-                        context.go('/book/lesson?id=$mvpLessonId');
-                      } else {
-                        context.go('/book/lesson');
-                      }
+                    if (isMvp && mvpLessons.isNotEmpty) {
+                      context.go('/book/lesson?id=${mvpLessons.first.id}');
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -397,6 +393,31 @@ class _BookPageState extends State<BookPage> {
                                   color: AppColors.textSecondary,
                                 ),
                               ),
+                              if (mvpLessons.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Wrap(
+                                  spacing: AppSpacing.xs,
+                                  runSpacing: AppSpacing.xs,
+                                  children: mvpLessons.map((l) {
+                                    return ActionChip(
+                                      avatar: const Icon(
+                                        Icons.menu_book_outlined,
+                                        size: 14,
+                                        color: AppColors.primary,
+                                      ),
+                                      label: Text(
+                                        '${l.id.split('_').first}: ${l.title}',
+                                        style: AppTextStyles.labelSmall
+                                            .copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      onPressed: () =>
+                                          context.go('/book/lesson?id=${l.id}'),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
                             ],
                           ),
                         ),

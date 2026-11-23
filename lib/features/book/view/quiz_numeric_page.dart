@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../content/book/quizzes_catalog.dart';
 import '../../../engine/rng.dart';
+import '../cubit/book_progress_cubit.dart';
 import '../models/quiz_models.dart';
 
 /// Экран задачи с вводом числа (макет N24_quiz_numeric).
@@ -100,6 +102,12 @@ class _QuizNumericPageState extends State<QuizNumericPage> {
       _checked = true;
       _isCorrect = allCorrect;
     });
+
+    if (!allCorrect) {
+      try {
+        context.read<BookProgressCubit>().recordMistake(_quiz.lessonId);
+      } catch (_) {}
+    }
   }
 
   @override
