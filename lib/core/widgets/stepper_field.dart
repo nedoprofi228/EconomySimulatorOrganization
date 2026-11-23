@@ -186,6 +186,8 @@ class _StepperButton extends StatelessWidget {
         ),
         tooltip: isEnabled ? tooltip : null,
         padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: size, height: size),
+        splashRadius: size / 2,
         onPressed: onPressed,
       ),
     );

@@ -40,27 +40,16 @@ class _GameSetupView extends StatelessWidget {
     final state = cubit.state;
 
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(72),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: PageHeader(
-              title: 'Стартовые параметры',
-              subtitle: 'Новая симуляция',
-              onBackPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(AppRoutePaths.chooseBusiness);
-                }
-              },
-            ),
-          ),
-        ),
+      appBar: PageHeader(
+        title: 'Стартовые параметры',
+        subtitle: 'Новая симуляция',
+        onBackPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRoutePaths.chooseBusiness);
+          }
+        },
       ),
       body: SafeArea(
         child: ListView(

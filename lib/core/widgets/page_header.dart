@@ -51,7 +51,8 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Size get preferredSize => const Size.fromHeight(68.0);
+  Size get preferredSize =>
+      Size.fromHeight(subtitle != null && subtitleMaxLines > 1 ? 84.0 : 68.0);
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +80,10 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
                   ),
                   tooltip: 'Назад',
                   padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
                   onPressed:
                       onBackPressed ?? () => Navigator.of(context).maybePop(),
                 ),

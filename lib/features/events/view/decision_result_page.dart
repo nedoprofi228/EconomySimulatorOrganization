@@ -286,7 +286,9 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
                   // Возобновляем симуляцию на скорости ×8
                   final bloc = context.read<SimulationBloc>();
                   bloc.add(const SpeedChanged(8));
-                  bloc.add(const PauseToggled());
+                  if (bloc.state.status != SimulationStatus.running) {
+                    bloc.add(const PauseToggled());
+                  }
 
                   // Возвращаемся на панель предприятия
                   try {

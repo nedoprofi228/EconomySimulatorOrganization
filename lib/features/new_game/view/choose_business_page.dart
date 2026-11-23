@@ -39,29 +39,17 @@ class _ChooseBusinessView extends StatelessWidget {
     final state = cubit.state;
 
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(84),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            child: PageHeader(
-              title: 'Выбор предприятия',
-              subtitle:
-                  'Выберите предприятие, которым будете управлять в симуляции.',
-              subtitleMaxLines: 2,
-              onBackPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(AppRoutePaths.home);
-                }
-              },
-            ),
-          ),
-        ),
+      appBar: PageHeader(
+        title: 'Выбор предприятия',
+        subtitle: 'Выберите предприятие, которым будете управлять в симуляции.',
+        subtitleMaxLines: 2,
+        onBackPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRoutePaths.home);
+          }
+        },
       ),
       body: SafeArea(
         child: ListView(
