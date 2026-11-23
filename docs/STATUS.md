@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: F04
-- Следующая задача: F05 (движок событий и каталог E01–E12)
+- Последняя готовая задача: F05
+- Следующая задача: F06 (антикризисные меры в движке и SimulationBloc)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 516 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 526 тестов прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 56.8 MB)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| F05 | готово | 2026-11-23 | format ok, analyze 0, test 526/526 pass | — | Фикс E05 (отключение ТО не отключает аренду/коммуналку), E04 (oven, покупка с -15% энергоемкости и полным выбытием 01/02), E08 (вероятностный триггер 15% до оплаты контракта), E07 (B2B себестоимость Дт 90 Кт 43, НДС 10%), E06-A (PendingHire с выходом через 7 дней), 0 плейсхолдеров в buildDescription для всех E01-E12, откат PlanChange с сохранением точного плана, RecurringExpense, RateChange, E09 dynamic tariff, E12-B лимит ликвидности 10 000 Br, 10 новых unit-тестов |
 | T00 | готово | 2026-11-21 | format ok, analyze 0, test 2/2 pass, apk debug ok | — | Каркас проекта, зависимости, чистота движка |
 | T01 | готово | 2026-11-21 | format ok, analyze 0, test 27/27 pass | — | Тема приложения, палитра TZ §2, typography, spacing, formatMoney, dateFormat |
 | T02 | проверено | 2026-11-21 | format ok, analyze 0, test 42/42 pass | reviewer r3 ok | Навигация go_router со StatefulShellRoute, 5 вкладок, catch-all & errorBuilder без сбоев popRoute GoRouter 17, fullscreenDialog оверлеи, PopScope на оверлеях и 404, re-tap active tab reset |

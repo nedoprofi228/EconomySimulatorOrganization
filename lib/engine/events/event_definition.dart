@@ -129,6 +129,9 @@ class EventChoice {
   /// Альтернативные эффекты при неудачном вероятностном исходе.
   final List<Effect>? fallbackEffects;
 
+  /// Доступен ли данный вариант выбора при текущем состоянии предприятия.
+  final bool Function(Enterprise enterprise)? isAvailable;
+
   const EventChoice({
     required this.id,
     required this.title,
@@ -140,6 +143,7 @@ class EventChoice {
     required this.explanation,
     this.probability,
     this.fallbackEffects,
+    this.isAvailable,
   });
 }
 
@@ -161,6 +165,9 @@ class EventDefinition {
   final List<KeyFigure> keyFigures;
   final List<EventChoice> choices;
   final String defaultChoiceId;
+  final String Function(Enterprise enterprise)? descriptionBuilder;
+  final bool Function(Enterprise enterprise, int dayIndex, int seed)?
+  triggerCheck;
 
   const EventDefinition({
     required this.id,
@@ -179,6 +186,8 @@ class EventDefinition {
     this.keyFigures = const [],
     required this.choices,
     required this.defaultChoiceId,
+    this.descriptionBuilder,
+    this.triggerCheck,
   });
 
   /// Формирует итоговый текст описания с подстановкой значений из состояния предприятия.
@@ -186,10 +195,55 @@ class EventDefinition {
     Enterprise enterprise, {
     Map<String, String>? customSubstitutions,
   }) {
+    if (descriptionBuilder != null) {
+      var text = descriptionBuilder!(enterprise);
+      if (customSubstitutions != null) {
+        customSubstitutions.forEach((key, val) {
+          text = text.replaceAll('{$key}', val);
+        });
+      }
+      return text;
+    }
+
     var text = descriptionTemplate;
 
-    // Базовые автоподстановки
+    // Автоподстановки ключевых параметров
     text = text.replaceAll('{date}', enterprise.currentDate.toString());
+
+    // Расчёт суточного расхода муки
+    var dailyFlour = 0.0;
+    for (final p in enterprise.preset.products) {
+      final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final norm = enterprise.preset.consumptionNorms[p.id]?['flour'] ?? 0.0;
+      dailyFlour += plan * norm;
+    }
+    if (dailyFlour <= 0.0) dailyFlour = 95.4;
+
+    final flourStock = enterprise.materialStock['flour'] ?? 0.0;
+    final flourDays = (flourStock / dailyFlour).toStringAsFixed(1);
+    final flourMult = enterprise.materialPriceMultipliers['flour'] ?? 1.0;
+    final oldFlourPrice = (1.15 * flourMult).toStringAsFixed(2);
+    final newFlourPrice = (1.15 * flourMult * 1.30).toStringAsFixed(2);
+
+    final ovenCond =
+        ((((enterprise.equipmentCondition['oven'] ??
+                        enterprise.equipmentCondition['oven_deck'] ??
+                        0.8)) *
+                    100)
+                .round())
+            .toString();
+
+    text = text.replaceAll('{old}', oldFlourPrice);
+    text = text.replaceAll('{new}', newFlourPrice);
+    text = text.replaceAll('{daysOfStock}', flourDays);
+    text = text.replaceAll('{supplier}', 'Мелькомбинат');
+    text = text.replaceAll('{material}', 'муки высшего сорта');
+    text = text.replaceAll('{condition}', ovenCond);
+    text = text.replaceAll('{rate}', '12');
+    text = text.replaceAll('{amount}', '5 000 Br');
+    text = text.replaceAll('{X}', '10 000 Br');
+    text = text.replaceAll('{gap}', 'кассового разрыва');
+    text = text.replaceAll('{payments}', 'обязательных платежей');
 
     if (customSubstitutions != null) {
       customSubstitutions.forEach((key, val) {

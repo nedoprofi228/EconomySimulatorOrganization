@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import '../accounting/accounts.dart';
 import '../accounting/ledger.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
 import '../events/active_contract.dart';
+import '../events/effect.dart';
 import '../formulas/investments.dart';
 import '../formulas/liquidity.dart';
 import '../money.dart';
@@ -192,6 +195,15 @@ class Enterprise {
   /// Модификатор ставки рефинансирования (в п.п., например +1.0).
   double refinancingRateModifier;
 
+  /// Модификатор ставки по овердрафту (в п.п., например +2.0) (F05).
+  double overdraftRateModifier;
+
+  /// Модификатор ставки по новым кредитам (в п.п., например +2.0) (F05).
+  double newLoansRateModifier;
+
+  /// Дополнительные регулярные расходы из событий (F05).
+  final List<RecurringExpense> extraRecurringExpenses;
+
   /// Модификаторы вероятностей будущих событий (eventId -> deltaP).
   final Map<String, double> eventProbabilityModifiers;
 
@@ -265,6 +277,9 @@ class Enterprise {
     Map<String, double>? laborCapacityBonuses,
     List<ActiveContract>? activeContracts,
     this.refinancingRateModifier = 0.0,
+    this.overdraftRateModifier = 0.0,
+    this.newLoansRateModifier = 0.0,
+    List<RecurringExpense>? extraRecurringExpenses,
     Map<String, double>? eventProbabilityModifiers,
     this.dailyOvenCapacity = 660.0,
     this.dailyLaborLimitMinutes = 1320.0,
@@ -356,12 +371,22 @@ class Enterprise {
        tariffMultipliers = tariffMultipliers ?? {},
        laborCapacityBonuses = laborCapacityBonuses ?? {},
        activeContracts = activeContracts ?? [],
+       extraRecurringExpenses = extraRecurringExpenses ?? [],
        eventProbabilityModifiers = eventProbabilityModifiers ?? {};
 
   /// Проверяет, выведено ли оборудование из строя (поломка).
   bool isEquipmentBroken(String equipmentId) {
     if (brokenEquipment.contains(equipmentId)) return true;
-    final cond = equipmentCondition[equipmentId];
+    if (equipmentId == 'oven' && brokenEquipment.contains('oven_deck')) {
+      return true;
+    }
+    if (equipmentId == 'oven_deck' && brokenEquipment.contains('oven')) {
+      return true;
+    }
+    final cond =
+        equipmentCondition[equipmentId] ??
+        (equipmentId == 'oven' ? equipmentCondition['oven_deck'] : null) ??
+        (equipmentId == 'oven_deck' ? equipmentCondition['oven'] : null);
     if (cond != null && cond <= 0.0) return true;
     return false;
   }
@@ -455,10 +480,26 @@ class Enterprise {
         : Money.zero;
     final gross = net + vat;
 
-    final deliveryDate = currentDate.addDays(material.deliveryDays);
+    final supplierId = switchedSuppliers[materialId] ?? material.id;
+    var deliveryDays = material.deliveryDays;
+    var deferralDays = material.deferredPaymentDays;
+    if (supplierId == 'agro_kombinat') {
+      deliveryDays = 3;
+      deferralDays = 7;
+    }
+    final extraDays =
+        (extraSupplierDeferralDays[materialId] ?? 0) +
+        (extraSupplierDeferralDays[supplierId] ?? 0) +
+        (extraSupplierDeferralDays['flour_supplier'] != null &&
+                materialId == 'flour'
+            ? extraSupplierDeferralDays['flour_supplier']!
+            : 0);
+    deferralDays = max(0, deferralDays + extraDays);
+
+    final deliveryDate = currentDate.addDays(deliveryDays);
     final paymentDueDate = material.isPrepayment
         ? currentDate
-        : deliveryDate.addDays(material.deferredPaymentDays);
+        : deliveryDate.addDays(deferralDays);
 
     final order = MaterialOrder(
       id: _nextOrderId++,
@@ -783,6 +824,14 @@ class Enterprise {
       'activeContracts': activeContracts.map((c) => c.toJson()).toList(),
     if (refinancingRateModifier != 0.0)
       'refinancingRateModifier': refinancingRateModifier,
+    if (overdraftRateModifier != 0.0)
+      'overdraftRateModifier': overdraftRateModifier,
+    if (newLoansRateModifier != 0.0)
+      'newLoansRateModifier': newLoansRateModifier,
+    if (extraRecurringExpenses.isNotEmpty)
+      'extraRecurringExpenses': extraRecurringExpenses
+          .map((e) => e.toJson())
+          .toList(),
     if (eventProbabilityModifiers.isNotEmpty)
       'eventProbabilityModifiers': eventProbabilityModifiers,
     'dailyOvenCapacity': dailyOvenCapacity,
@@ -1019,6 +1068,17 @@ class Enterprise {
 
     final refRateMod =
         (json['refinancingRateModifier'] as num?)?.toDouble() ?? 0.0;
+    final overdraftRateMod =
+        (json['overdraftRateModifier'] as num?)?.toDouble() ?? 0.0;
+    final newLoansRateMod =
+        (json['newLoansRateModifier'] as num?)?.toDouble() ?? 0.0;
+
+    final extraRecExpenses =
+        (json['extraRecurringExpenses'] as List<dynamic>? ?? const [])
+            .map(
+              (item) => RecurringExpense.fromJson(item as Map<String, dynamic>),
+            )
+            .toList();
 
     final eventProbMods = <String, double>{};
     if (json.containsKey('eventProbabilityModifiers')) {
@@ -1129,6 +1189,9 @@ class Enterprise {
       laborCapacityBonuses: laborCapBonuses,
       activeContracts: activeContractList,
       refinancingRateModifier: refRateMod,
+      overdraftRateModifier: overdraftRateMod,
+      newLoansRateModifier: newLoansRateMod,
+      extraRecurringExpenses: extraRecExpenses,
       eventProbabilityModifiers: eventProbMods,
       dailyOvenCapacity:
           (json['dailyOvenCapacity'] as num?)?.toDouble() ?? 660.0,

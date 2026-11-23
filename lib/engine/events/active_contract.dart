@@ -33,7 +33,7 @@ class ActiveContract {
     required this.productId,
     required this.qtyPerDay,
     required this.priceNet,
-    this.vatRateBp = 2000,
+    this.vatRateBp = 1000,
     required this.totalDays,
     required this.daysRemaining,
     required this.paymentDelayDays,

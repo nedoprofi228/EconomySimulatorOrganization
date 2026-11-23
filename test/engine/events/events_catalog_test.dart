@@ -122,7 +122,7 @@ void main() {
           );
         }
 
-        expect(enterprise.materialStock['flour'], equals(stockBefore + 600));
+        expect(enterprise.materialStock['flour'], equals(stockBefore + 2861));
         expect(enterprise.materialPriceMultipliers['flour'], equals(1.30));
         enterprise.assertInvariants();
       });
@@ -232,14 +232,14 @@ void main() {
         final def = EventsCatalog.e04OvenBreakdown;
         expect(def.condition(enterprise), isFalse);
 
-        enterprise.brokenEquipment.add('oven_deck');
+        enterprise.brokenEquipment.add('oven');
         expect(def.condition(enterprise), isTrue);
       });
 
       test('Choice A: urgent repair 1 day, repair cost 1500 Br', () {
         final def = EventsCatalog.e04OvenBreakdown;
         final choiceA = def.choices.firstWhere((c) => c.id == 'A');
-        enterprise.brokenEquipment.add('oven_deck');
+        enterprise.brokenEquipment.add('oven');
 
         for (final effect in choiceA.effects) {
           EffectApplier.apply(
@@ -249,11 +249,8 @@ void main() {
           );
         }
 
-        expect(
-          enterprise.equipmentCapacityMultipliers['oven_deck'],
-          equals(0.0),
-        );
-        expect(enterprise.equipmentRepairDays['oven_deck'], equals(1));
+        expect(enterprise.equipmentCapacityMultipliers['oven'], equals(0.0));
+        expect(enterprise.equipmentRepairDays['oven'], equals(1));
         enterprise.assertInvariants();
       });
 
@@ -269,11 +266,8 @@ void main() {
           );
         }
 
-        expect(
-          enterprise.equipmentCondition.containsKey('oven_deck_new'),
-          isTrue,
-        );
-        expect(enterprise.equipmentCondition.containsKey('oven_deck'), isFalse);
+        expect(enterprise.equipment.any((eq) => eq.id == 'oven'), isTrue);
+        expect(enterprise.equipmentCondition.containsKey('oven'), isTrue);
         enterprise.assertInvariants();
       });
     });

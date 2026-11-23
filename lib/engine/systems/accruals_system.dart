@@ -47,7 +47,9 @@ class AccrualsSystem implements SimulationSubsystem {
       final overdraftDebt = -cashBalance;
       final overdraftInterest = interestForPeriod(
         remainingPrincipal: overdraftDebt,
-        annualInterestRate: enterprise.settings.finance.overdraftRate,
+        annualInterestRate:
+            enterprise.settings.finance.overdraftRate +
+            (enterprise.overdraftRateModifier / 100.0),
         daysInPeriod: 1,
         baseDays: 365,
       );

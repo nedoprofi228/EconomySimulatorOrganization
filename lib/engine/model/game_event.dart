@@ -6,6 +6,7 @@ class GameEventChoice {
   final String? costHint;
   final String? risk;
   final String? explanation;
+  final bool isEnabled;
 
   const GameEventChoice({
     required this.id,
@@ -14,6 +15,7 @@ class GameEventChoice {
     this.costHint,
     this.risk,
     this.explanation,
+    this.isEnabled = true,
   });
 
   /// Псевдоним для текста заголовка.
@@ -26,6 +28,7 @@ class GameEventChoice {
     if (costHint != null) 'costHint': costHint,
     if (risk != null) 'risk': risk,
     if (explanation != null) 'explanation': explanation,
+    'isEnabled': isEnabled,
   };
 
   factory GameEventChoice.fromJson(Map<String, dynamic> json) {
@@ -36,6 +39,7 @@ class GameEventChoice {
       costHint: json['costHint'] as String?,
       risk: json['risk'] as String?,
       explanation: json['explanation'] as String?,
+      isEnabled: json['isEnabled'] as bool? ?? true,
     );
   }
 }

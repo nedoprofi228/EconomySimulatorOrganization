@@ -47,6 +47,7 @@ sealed class Effect {
       'RateChange' => RateChange.fromJson(json),
       'EventProbabilityModifier' => EventProbabilityModifier.fromJson(json),
       'Note' => Note.fromJson(json),
+      'RevertPlanChange' => RevertPlanChange.fromJson(json),
       _ => throw ArgumentError('Неизвестный тип эффекта: $type'),
     };
   }
@@ -766,6 +767,7 @@ class ContractStart extends Effect {
   final String productId;
   final int qtyPerDay;
   final Money priceNet;
+  final int vatRateBp;
   final int days;
   final int paymentDelayDays;
   final double prepayPercent;
@@ -775,6 +777,7 @@ class ContractStart extends Effect {
     required this.productId,
     required this.qtyPerDay,
     required this.priceNet,
+    this.vatRateBp = 1000,
     required this.days,
     required this.paymentDelayDays,
     this.prepayPercent = 0.0,
@@ -787,6 +790,7 @@ class ContractStart extends Effect {
     'productId': productId,
     'qtyPerDay': qtyPerDay,
     'priceNet': priceNet.kopecks,
+    'vatRateBp': vatRateBp,
     'days': days,
     'paymentDelayDays': paymentDelayDays,
     'prepayPercent': prepayPercent,
@@ -797,10 +801,31 @@ class ContractStart extends Effect {
     productId: json['productId'] as String,
     qtyPerDay: json['qtyPerDay'] as int,
     priceNet: Money(json['priceNet'] as int),
+    vatRateBp: json['vatRateBp'] as int? ?? 1000,
     days: json['days'] as int,
     paymentDelayDays: json['paymentDelayDays'] as int,
     prepayPercent: (json['prepayPercent'] as num?)?.toDouble() ?? 0.0,
   );
+}
+
+/// Откат временного изменения плана производства к предыдущему значению.
+class RevertPlanChange extends Effect {
+  final Map<String, int> previousPlan;
+
+  const RevertPlanChange({required this.previousPlan});
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'RevertPlanChange',
+    'previousPlan': previousPlan,
+  };
+
+  factory RevertPlanChange.fromJson(Map<String, dynamic> json) =>
+      RevertPlanChange(
+        previousPlan: (json['previousPlan'] as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, v as int),
+        ),
+      );
 }
 
 /// Перенос даты оплаты заказчиком по B2B-договору.

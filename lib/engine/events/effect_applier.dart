@@ -4,7 +4,9 @@ import '../accounting/accounts.dart';
 import '../calendar.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
+import '../model/equipment.dart';
 import '../model/obligation.dart';
+import '../model/pending_hire.dart';
 import '../money.dart';
 import 'active_contract.dart';
 import 'effect.dart';
@@ -271,16 +273,80 @@ class EffectApplier {
           tags: ['fixed_assets', 'commissioning'],
         );
 
-        enterprise.equipmentCondition[effect.spec] = 1.0;
-        enterprise.equipmentCapacityMultipliers.remove(effect.spec);
-        enterprise.brokenEquipment.remove(effect.spec);
+        final eqId = effect.spec == 'oven_deck_new' ? 'oven' : effect.spec;
+        enterprise.equipmentCondition[eqId] = 1.0;
+        enterprise.equipmentCapacityMultipliers.remove(eqId);
+        enterprise.brokenEquipment.remove(eqId);
+
+        // Обновляем список активных основных средств
+        enterprise.equipment.removeWhere((e) => e.id == eqId);
+        final usefulYears = eqId.contains('oven') ? 10 : 7;
+        final monthlyDepr = Money((net.kopecks / (usefulYears * 12)).round());
+        enterprise.equipment.add(
+          EquipmentState(
+            id: eqId,
+            name: eqId.contains('oven')
+                ? 'Печь подовая (новая)'
+                : 'Оборудование (${effect.spec})',
+            cost: net,
+            usefulLifeYears: usefulYears,
+            commissionedDate: currentDate,
+            method: 'linear',
+            monthlyDepreciation: monthlyDepr,
+            residualValue: net,
+            debitAccountCode: eqId == 'fridge' ? '44' : '26',
+          ),
+        );
 
       case EquipmentDisposal():
         final gross = effect.salePriceGross;
         final vat = gross.vatFromGross(effect.vatRateBp);
 
-        // Реализация ОС:
-        // Дт 62 Кт 91 на gross (выручка с НДС)
+        // Находим выбывающее оборудование в enterprise.equipment
+        final eq = enterprise.equipment
+            .where(
+              (e) =>
+                  e.id == effect.equipmentId ||
+                  (effect.equipmentId == 'oven' && e.id == 'oven_deck') ||
+                  (effect.equipmentId == 'oven_deck' && e.id == 'oven'),
+            )
+            .firstOrNull;
+
+        if (eq != null) {
+          final cost = eq.cost;
+          final residual = eq.residualValue;
+          final accumulated = cost - residual;
+
+          // 1. Списание накопленной амортизации: Дт 02 Кт 01
+          if (accumulated > Money.zero) {
+            enterprise.ledger.post(
+              date: currentDate,
+              debit: Account.a02,
+              credit: Account.a01,
+              amount: accumulated,
+              description:
+                  'Списание накопленной амортизации при выбытии ОС (${eq.name})',
+              tags: ['disposal', 'depreciation', eq.id],
+            );
+          }
+
+          // 2. Списание остаточной стоимости: Дт 91 Кт 01
+          if (residual > Money.zero) {
+            enterprise.ledger.post(
+              date: currentDate,
+              debit: Account.a91,
+              credit: Account.a01,
+              amount: residual,
+              description:
+                  'Списание остаточной стоимости при выбытии ОС (${eq.name})',
+              tags: ['disposal', 'residual_value', eq.id],
+            );
+          }
+
+          enterprise.equipment.remove(eq);
+        }
+
+        // 3. Реализация ОС: Дт 62 Кт 91 на gross (выручка с НДС)
         enterprise.ledger.post(
           date: currentDate,
           debit: Account.a62,
@@ -291,7 +357,7 @@ class EffectApplier {
           tags: ['disposal', effect.equipmentId],
         );
 
-        // НДС: Дт 91 Кт 68.НДС на vat
+        // 4. НДС: Дт 91 Кт 68.НДС на vat
         if (vat > Money.zero) {
           enterprise.ledger.post(
             date: currentDate,
@@ -303,7 +369,7 @@ class EffectApplier {
           );
         }
 
-        // Оплата покупателем: Дт 51 Кт 62 на gross
+        // 5. Оплата покупателем: Дт 51 Кт 62 на gross
         enterprise.ledger.post(
           date: currentDate,
           debit: Account.a51,
@@ -359,6 +425,7 @@ class EffectApplier {
         }
 
       case RecurringExpense():
+        enterprise.extraRecurringExpenses.add(effect);
         final obId =
             'rec_${effect.category}_${currentDate.year}_${currentDate.month}';
         final dueDate = SimDate(
@@ -370,7 +437,9 @@ class EffectApplier {
           Obligation(
             id: obId,
             description: 'Регулярный расход: ${effect.category}',
-            type: ObligationType.custom,
+            type: effect.category == 'marketing'
+                ? ObligationType.marketing
+                : ObligationType.telecomAndSoftware,
             dueDate: dueDate,
             originalAmount: effect.amountPerMonth,
             metadata: {'category': effect.category},
@@ -380,7 +449,6 @@ class EffectApplier {
       case MaintenanceToggle():
         if (effect.all) {
           enterprise.equipmentMaintenanceEnabled['all'] = effect.enabled;
-          enterprise.areFixedExpensesEnabled = effect.enabled;
         } else if (effect.equipmentId != null) {
           enterprise.equipmentMaintenanceEnabled[effect.equipmentId!] =
               effect.enabled;
@@ -418,14 +486,30 @@ class EffectApplier {
             tags: ['hr', 'recruiting'],
           );
         }
-        if (effect.delayDays == 0) {
-          enterprise.employees.add(
-            EmployeeState(
-              id: '${effect.roleId.toLowerCase()}_${enterprise.employees.length + 1}',
+        final deptCode =
+            effect.roleId.toLowerCase().contains('пекарь') ||
+                effect.roleId.toLowerCase().contains('baker')
+            ? '20'
+            : (effect.roleId.toLowerCase().contains('продавец') ? '44' : '26');
+        if (effect.delayDays > 0) {
+          enterprise.pendingHires.add(
+            PendingHire(
+              id: 'hire_${effect.roleId}_${currentDate.year}_${currentDate.month}_${currentDate.day}_${enterprise.pendingHires.length + 1}',
               position: effect.roleId,
               monthlySalary: effect.salary,
               schedule: '2/2 12ч',
-              departmentAccountCode: '20',
+              departmentAccountCode: deptCode,
+              startDate: currentDate.addDays(effect.delayDays),
+            ),
+          );
+        } else {
+          enterprise.employees.add(
+            EmployeeState(
+              id: 'emp_${enterprise.nextEmployeeId++}',
+              position: effect.roleId,
+              monthlySalary: effect.salary,
+              schedule: '2/2 12ч',
+              departmentAccountCode: deptCode,
             ),
           );
         }
@@ -451,6 +535,7 @@ class EffectApplier {
           productId: effect.productId,
           qtyPerDay: effect.qtyPerDay,
           priceNet: effect.priceNet,
+          vatRateBp: effect.vatRateBp,
           totalDays: effect.days,
           daysRemaining: effect.days,
           paymentDelayDays: effect.paymentDelayDays,
@@ -461,7 +546,7 @@ class EffectApplier {
           final totalNet = effect.priceNet.multiplyRate(
             (effect.qtyPerDay * effect.days).toDouble(),
           );
-          final vat = totalNet.vatOnNet(2000);
+          final vat = totalNet.vatOnNet(effect.vatRateBp);
           final totalGross = totalNet + vat;
           final prepayGross = totalGross.multiplyRate(effect.prepayPercent);
 
@@ -522,7 +607,16 @@ class EffectApplier {
       case RateChange():
         if (effect.target == 'refinancing') {
           enterprise.refinancingRateModifier += effect.deltaPp;
+        } else if (effect.target == 'overdraft') {
+          enterprise.overdraftRateModifier += effect.deltaPp;
+        } else if (effect.target == 'newLoans') {
+          enterprise.newLoansRateModifier += effect.deltaPp;
         }
+
+      case RevertPlanChange():
+        effect.previousPlan.forEach((productId, plan) {
+          enterprise.productionPlan[productId] = plan;
+        });
 
       // 8. Мета-эффекты
       case EventProbabilityModifier():

@@ -30,7 +30,8 @@ class CrisisSystem implements SimulationSubsystem {
     final penaltyFraction =
         enterprise.settings.crisis.penaltyDailyRateFraction; // 1 / 360
     final refinancingRate =
-        enterprise.settings.finance.refinancingRate; // 9.25% = 0.0925
+        enterprise.settings.finance.refinancingRate +
+        (enterprise.refinancingRateModifier / 100.0);
     final dailyPenaltyRate = refinancingRate * penaltyFraction;
 
     for (final ob in enterprise.obligations) {

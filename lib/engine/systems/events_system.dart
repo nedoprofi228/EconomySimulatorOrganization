@@ -78,8 +78,8 @@ class EventsSystem implements SimulationSubsystem {
   void step(Enterprise enterprise, int dayIndex, int seed) {
     final curDate = enterprise.currentDate;
 
-    // 1. Обслуживание активных B2B договоров (EVENTS.md E07)
-    _processContracts(enterprise, curDate);
+    // 1. Отгрузка по активным B2B договорам (EVENTS.md E07, F05)
+    _processContractShipments(enterprise, curDate);
 
     // 2. Откат истекших временных эффектов
     _processTemporaryEffects(enterprise, dayIndex, curDate);
@@ -88,7 +88,12 @@ class EventsSystem implements SimulationSubsystem {
     _processScheduledEffects(enterprise, dayIndex, seed, curDate);
 
     // 4. Если уже есть активное событие, ожидающее решения игрока — пауза, не генерируем новое
-    if (pendingEvent != null) return;
+    if (pendingEvent != null) {
+      if (pendingEvent?.id != 'E08_payment_delay') {
+        _processContractPayments(enterprise, curDate);
+      }
+      return;
+    }
 
     // 5. Проход по зарегистрированным определениям в фиксированном порядке по id (§1.1)
     final sortedDefs = _definitions.values.toList()
@@ -141,11 +146,20 @@ class EventsSystem implements SimulationSubsystem {
           continue;
         }
 
+        // Проверка вероятностного триггера (E08 15% и др., F05)
+        if (def.triggerCheck != null &&
+            !def.triggerCheck!(enterprise, dayIndex, seed)) {
+          continue;
+        }
+
         candidates.add(def);
       }
     }
 
-    if (candidates.isEmpty) return;
+    if (candidates.isEmpty) {
+      _processContractPayments(enterprise, curDate);
+      return;
+    }
 
     // 6. Очередь с приоритетом: critical > warning > opportunity > info; при равенстве — по id (§1.1 п. 3)
     candidates.sort((a, b) {
@@ -165,7 +179,22 @@ class EventsSystem implements SimulationSubsystem {
       pendingEvent = GameEvent(
         id: winner.id,
         title: winner.title,
-        description: winner.buildDescription(enterprise),
+        description: winner.buildDescription(
+          enterprise,
+          customSubstitutions: winner.id == 'E09_electricity_tariff'
+              ? {
+                  'rate':
+                      ((Rng.forDay(
+                                    seed,
+                                    dayIndex,
+                                    'events:E09',
+                                  ).uniform(0.08, 0.15) *
+                                  100)
+                              .round())
+                          .toString(),
+                }
+              : null,
+        ),
         category: winner.category.name,
         lessonId: winner.lessonId,
         severity: winner.severity.name,
@@ -173,18 +202,25 @@ class EventsSystem implements SimulationSubsystem {
           for (final kf in winner.keyFigures)
             kf.label: kf.computeValue(enterprise),
         },
-        choices: winner.choices
-            .map(
-              (c) => GameEventChoice(
-                id: c.id,
-                text: c.title,
-                description: c.description,
-                costHint: c.costHint,
-                risk: c.risk.description,
-                explanation: c.explanation,
-              ),
-            )
-            .toList(),
+        choices: winner.choices.map((c) {
+          var costHint = c.costHint;
+          if (winner.id == 'E09_electricity_tariff') {
+            final pct =
+                (Rng.forDay(seed, dayIndex, 'events:E09').uniform(0.08, 0.15) *
+                        100)
+                    .round();
+            if (c.id == 'A') costHint = '+$pct% к тарифам';
+          }
+          return GameEventChoice(
+            id: c.id,
+            text: c.title,
+            description: c.description,
+            costHint: costHint,
+            risk: c.risk.description,
+            explanation: c.explanation,
+            isEnabled: c.isAvailable == null || c.isAvailable!(enterprise),
+          );
+        }).toList(),
         defaultChoiceId: winner.defaultChoiceId,
         pauseRequired: true,
       );
@@ -200,6 +236,7 @@ class EventsSystem implements SimulationSubsystem {
           .firstOrNull;
       if (defaultChoice != null) {
         for (final effect in defaultChoice.effects) {
+          _registerTemporaryEffectIfNeeded(effect, dayIndex, enterprise);
           EffectApplier.apply(
             enterprise: enterprise,
             effect: effect,
@@ -218,6 +255,10 @@ class EventsSystem implements SimulationSubsystem {
           explanation: defaultChoice?.explanation ?? '',
         ),
       );
+    }
+
+    if (pendingEvent?.id != 'E08_payment_delay') {
+      _processContractPayments(enterprise, curDate);
     }
   }
 
@@ -241,6 +282,11 @@ class EventsSystem implements SimulationSubsystem {
       return;
     }
 
+    if (choice.isAvailable != null && !choice.isAvailable!(enterprise)) {
+      pendingEvent = null;
+      return;
+    }
+
     final curDate = enterprise.currentDate;
 
     // Вероятностный исход варианта решения через Rng outcome:<eventId>:<choiceId> (§1.1 п. 6)
@@ -253,12 +299,22 @@ class EventsSystem implements SimulationSubsystem {
     if (isSuccess) {
       // Применяем немедленные эффекты
       for (final effect in choice.effects) {
+        var effectiveEffect = effect;
+        if (eventId == 'E09_electricity_tariff' && effect is TariffChange) {
+          final pctRaw = Rng.forDay(
+            seed,
+            dayIndex,
+            'events:E09',
+          ).uniform(0.08, 0.15);
+          final pct = (pctRaw * 100).round() / 100.0;
+          effectiveEffect = TariffChange(tariff: effect.tariff, percent: pct);
+        }
+        _registerTemporaryEffectIfNeeded(effectiveEffect, dayIndex, enterprise);
         EffectApplier.apply(
           enterprise: enterprise,
-          effect: effect,
+          effect: effectiveEffect,
           currentDate: curDate,
         );
-        _registerTemporaryEffectIfNeeded(effect, dayIndex);
       }
 
       // Планируем отложенные эффекты
@@ -278,12 +334,12 @@ class EventsSystem implements SimulationSubsystem {
       // Применяем альтернативные эффекты при неудачном вероятностном исходе
       if (choice.fallbackEffects != null) {
         for (final effect in choice.fallbackEffects!) {
+          _registerTemporaryEffectIfNeeded(effect, dayIndex, enterprise);
           EffectApplier.apply(
             enterprise: enterprise,
             effect: effect,
             currentDate: curDate,
           );
-          _registerTemporaryEffectIfNeeded(effect, dayIndex);
         }
       }
     }
@@ -304,8 +360,8 @@ class EventsSystem implements SimulationSubsystem {
     pendingEvent = null;
   }
 
-  /// Обслуживание активных B2B контрактов.
-  void _processContracts(Enterprise enterprise, SimDate curDate) {
+  /// Обслуживание отгрузок по активным B2B контрактам (F05).
+  void _processContractShipments(Enterprise enterprise, SimDate curDate) {
     for (final contract in enterprise.activeContracts) {
       if (contract.daysRemaining > 0) {
         final netAmount = contract.priceNet.multiplyRate(
@@ -337,12 +393,40 @@ class EventsSystem implements SimulationSubsystem {
           );
         }
 
-        // Списание готовой продукции со склада сч. 43
+        // Себестоимость: списание со сч. 43 Дт 90.Себестоимость Кт 43 (F05)
         final curStock = enterprise.finishedGoodsStock[contract.productId] ?? 0;
-        enterprise.finishedGoodsStock[contract.productId] = max(
-          0,
-          curStock - contract.qtyPerDay,
-        );
+        final curBookValue =
+            enterprise.finishedGoodsBookValue[contract.productId] ?? Money.zero;
+        Money costToDeduct;
+        if (curStock > 0 && curBookValue > Money.zero) {
+          final unitCostKopecks = curBookValue.kopecks / curStock;
+          final deductUnits = min(contract.qtyPerDay, curStock);
+          costToDeduct = Money((deductUnits * unitCostKopecks).round());
+        } else {
+          costToDeduct = Money(contract.qtyPerDay * 50);
+        }
+
+        if (costToDeduct > Money.zero) {
+          enterprise.ledger.post(
+            date: curDate,
+            debit: Account.a90Cost,
+            credit: Account.a43,
+            amount: costToDeduct,
+            description:
+                'Себестоимость отгрузки по B2B-договору (${contract.contractId})',
+            tags: ['cogs', contract.contractId],
+          );
+          final newStock = max(0, curStock - contract.qtyPerDay);
+          enterprise.finishedGoodsStock[contract.productId] = newStock;
+          final remainingValue = curBookValue - costToDeduct;
+          enterprise.finishedGoodsBookValue[contract.productId] =
+              remainingValue > Money.zero ? remainingValue : Money.zero;
+        } else {
+          enterprise.finishedGoodsStock[contract.productId] = max(
+            0,
+            curStock - contract.qtyPerDay,
+          );
+        }
 
         contract.accumulatedReceivableGross =
             contract.accumulatedReceivableGross + grossAmount;
@@ -351,7 +435,14 @@ class EventsSystem implements SimulationSubsystem {
         if (contract.daysRemaining == 0) {
           contract.paymentDueDate = curDate.addDays(contract.paymentDelayDays);
         }
-      } else if (!contract.isPaid) {
+      }
+    }
+  }
+
+  /// Обслуживание оплат по завершённым B2B контрактам (F05).
+  void _processContractPayments(Enterprise enterprise, SimDate curDate) {
+    for (final contract in enterprise.activeContracts) {
+      if (contract.daysRemaining == 0 && !contract.isPaid) {
         if (contract.discountPaymentDaysRemaining != null &&
             contract.discountPaymentDaysRemaining! > 0) {
           contract.discountPaymentDaysRemaining =
@@ -426,12 +517,12 @@ class EventsSystem implements SimulationSubsystem {
         }
 
         if (trigger) {
+          _registerTemporaryEffectIfNeeded(item.effect, dayIndex, enterprise);
           EffectApplier.apply(
             enterprise: enterprise,
             effect: item.effect,
             currentDate: curDate,
           );
-          _registerTemporaryEffectIfNeeded(item.effect, dayIndex);
         }
         toRemove.add(item);
       }
@@ -440,7 +531,11 @@ class EventsSystem implements SimulationSubsystem {
   }
 
   /// Автоматическая регистрация отката временного эффекта, если у него задана длительность в днях.
-  void _registerTemporaryEffectIfNeeded(Effect effect, int dayIndex) {
+  void _registerTemporaryEffectIfNeeded(
+    Effect effect,
+    int dayIndex,
+    Enterprise enterprise,
+  ) {
     switch (effect) {
       case MaterialPriceChange():
         if (!effect.permanent && effect.days != null) {
@@ -501,10 +596,8 @@ class EventsSystem implements SimulationSubsystem {
           temporaryEffects.add(
             TemporaryEffectItem(
               expiryDayIndex: dayIndex + effect.days!,
-              revertEffect: PlanChange(
-                productId: effect.productId,
-                all: effect.all,
-                percent: 0.0,
+              revertEffect: RevertPlanChange(
+                previousPlan: Map<String, int>.from(enterprise.productionPlan),
               ),
             ),
           );

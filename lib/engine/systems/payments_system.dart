@@ -233,6 +233,10 @@ class PaymentsSystem implements SimulationSubsystem {
 
     for (final exp in enterprise.preset.fixedExpenses) {
       if (enterprise.currentDate.day == exp.paymentDueDay) {
+        if (exp.name.toLowerCase().contains('то') &&
+            !(enterprise.equipmentMaintenanceEnabled['all'] ?? true)) {
+          continue; // Пропускаем ТО при отключенном обслуживании (F05)
+        }
         final isMarketing = exp.name.toLowerCase().contains('маркетинг');
         final isRent =
             exp.name.toLowerCase().contains('аренда') ||
@@ -327,6 +331,74 @@ class PaymentsSystem implements SimulationSubsystem {
                 type: obType,
                 dueDate: enterprise.currentDate,
                 originalAmount: amountGross,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    // Обработка дополнительных регулярных расходов из событий (F05)
+    for (final exp in enterprise.extraRecurringExpenses) {
+      if (enterprise.currentDate.day == exp.dayOfMonth) {
+        final isMarketing =
+            exp.category.toLowerCase().contains('маркетинг') ||
+            exp.category.toLowerCase().contains('marketing');
+        final debitAccount = isMarketing ? Account.a44 : Account.a26;
+        final isVatEnabled = enterprise.settings.tax.isVatEnabled;
+
+        if (isVatEnabled && exp.vatRateBp > 0) {
+          final vat = exp.amountPerMonth.vatFromGross(exp.vatRateBp);
+          final net = exp.amountPerMonth - vat;
+
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: debitAccount,
+            credit: Account.a60,
+            amount: net,
+            description: '${exp.category}: регулярные затраты',
+            tags: ['fixed_expense', exp.category],
+          );
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: Account.a18,
+            credit: Account.a60,
+            amount: vat,
+            description: 'НДС: ${exp.category}',
+            tags: ['fixed_expense', 'vat', exp.category],
+          );
+        } else {
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: debitAccount,
+            credit: Account.a60,
+            amount: exp.amountPerMonth,
+            description: '${exp.category}: регулярные затраты',
+            tags: ['fixed_expense', exp.category],
+          );
+        }
+
+        if (enterprise.availableCash >= exp.amountPerMonth ||
+            enterprise.isOverdraftEnabled) {
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: exp.amountPerMonth,
+            description: 'Оплата: ${exp.category}',
+            tags: ['payment', 'fixed_expense', exp.category],
+          );
+        } else {
+          final obId =
+              'extra_${exp.category}_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+          if (!enterprise.obligations.any((o) => o.id == obId)) {
+            enterprise.obligations.add(
+              Obligation(
+                id: obId,
+                description: exp.category,
+                type: ObligationType.custom,
+                dueDate: enterprise.currentDate,
+                originalAmount: exp.amountPerMonth,
               ),
             );
           }

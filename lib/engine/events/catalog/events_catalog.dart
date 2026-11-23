@@ -1,5 +1,7 @@
 import '../../accounting/accounts.dart';
+import '../../model/enterprise.dart';
 import '../../money.dart';
+import '../../rng.dart';
 import '../../systems/obligations_calendar.dart';
 import '../effect.dart';
 import '../event_definition.dart';
@@ -9,6 +11,17 @@ import '../event_definition.dart';
 /// Содержит 12 событий учебного цикла: E01–E12.
 class EventsCatalog {
   const EventsCatalog._();
+
+  /// Фактический суточный расход муки по плану производства (~95,4 кг/день).
+  static double dailyFlourConsumption(Enterprise e) {
+    var total = 0.0;
+    for (final p in e.preset.products) {
+      final plan = e.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final norm = e.preset.consumptionNorms[p.id]?['flour'] ?? 0.0;
+      total += plan * norm;
+    }
+    return total > 0 ? total : 95.4;
+  }
 
   /// E01 · Подорожание муки (EVENTS.md E01).
   static final EventDefinition e01FlourPrice = EventDefinition(
@@ -36,7 +49,10 @@ class EventsCatalog {
     keyFigures: [
       KeyFigure(
         label: 'Цена муки старая / новая',
-        computeValue: (e) => '1,15 / 1,50 Br/кг',
+        computeValue: (e) {
+          final mult = e.materialPriceMultipliers['flour'] ?? 1.0;
+          return '${(1.15 * mult).toStringAsFixed(2)} / ${(1.15 * mult * 1.30).toStringAsFixed(2)} Br/кг';
+        },
       ),
       KeyFigure(
         label: 'Прямые затраты на батон было / станет',
@@ -46,7 +62,7 @@ class EventsCatalog {
         label: 'Запас муки на складе',
         computeValue: (e) {
           final stock = e.materialStock['flour'] ?? 0.0;
-          final days = stock / 20.0;
+          final days = stock / dailyFlourConsumption(e);
           return '${days.toStringAsFixed(0)} дн.';
         },
       ),
@@ -121,15 +137,15 @@ class EventsCatalog {
         id: 'D',
         title: 'Срочно закупить муку на 30 дней по старой цене',
         description:
-            'Выкупить объём 600 кг муки по текущей цене с немедленной оплатой',
-        costHint: 'Оплата 759 Br с НДС сразу',
+            'Выкупить 30-дневный объём муки по текущей цене с немедленной оплатой',
+        costHint: 'Оплата ≈ 3 620 Br с НДС сразу',
         risk: RiskInfo(level: RiskLevel.high, description: 'Высокий для денег'),
         explanation:
             'Экономия на цене, но деньги сразу уходят в запас: растёт риск кассового разрыва (L05, L08).',
         effects: [
           SpotPurchase(
             materialId: 'flour',
-            qty: 600,
+            qty: 2861,
             pricePerUnit: Money(115),
             vatRateBp: 1000,
             prepay: true,
@@ -163,7 +179,7 @@ class EventsCatalog {
         label: 'Запас сырья на складе',
         computeValue: (e) {
           final stock = e.materialStock['flour'] ?? 0.0;
-          return '${(stock / 20.0).toStringAsFixed(1)} дн.';
+          return '${(stock / dailyFlourConsumption(e)).toStringAsFixed(1)} дн.';
         },
       ),
       KeyFigure(label: 'Задержка поставки', computeValue: (_) => '3 дня'),
@@ -187,14 +203,14 @@ class EventsCatalog {
         id: 'B',
         title: 'Срочно купить в оптовом магазине',
         description: 'Приобрести 3-дневный запас сырья с наценкой 40%',
-        costHint: 'Цена × 1,40',
+        costHint: 'Оплата ≈ 506 Br с НДС',
         risk: RiskInfo(level: RiskLevel.low, description: 'Низкий'),
         explanation: 'Дороже на 40%, но выпуск не останавливается.',
         effects: [
           DeliveryDelay(materialId: 'flour', days: 3),
           SpotPurchase(
             materialId: 'flour',
-            qty: 60,
+            qty: 286,
             pricePerUnit: Money(161),
             vatRateBp: 1000,
             prepay: true,
@@ -308,7 +324,7 @@ class EventsCatalog {
     kind: EventKind.trigger,
     severity: EventSeverity.critical,
     cooldown: 7,
-    condition: (e) => e.isEquipmentBroken('oven_deck'),
+    condition: (e) => e.isEquipmentBroken('oven'),
     descriptionTemplate:
         'Печь остановилась: сгорел нагревательный элемент. Без ремонта выпуск невозможен. Состояние печи было {condition}%.',
     keyFigures: [
@@ -319,7 +335,7 @@ class EventsCatalog {
       KeyFigure(
         label: 'Состояние оборудования',
         computeValue: (e) =>
-            '${((e.equipmentCondition['oven_deck'] ?? 0.0) * 100).toStringAsFixed(0)}%',
+            '${(((e.equipmentCondition['oven'] ?? e.equipmentCondition['oven_deck'] ?? 0.0)) * 100).toStringAsFixed(0)}%',
       ),
     ],
     defaultChoiceId: 'B',
@@ -332,9 +348,9 @@ class EventsCatalog {
         risk: RiskInfo(level: RiskLevel.low, description: 'Низкий'),
         explanation: 'Дороже, но простой — 1 день.',
         effects: [
-          CapacityLoss(equipmentId: 'oven_deck', percent: -1.0, days: 1),
+          CapacityLoss(equipmentId: 'oven', percent: -1.0, days: 1),
           RepairOrder(
-            equipmentId: 'oven_deck',
+            equipmentId: 'oven',
             cost: Money(150000),
             vatRateBp: 2000,
             daysToFix: 1,
@@ -350,9 +366,9 @@ class EventsCatalog {
         risk: RiskInfo(level: RiskLevel.medium, description: 'Средний'),
         explanation: 'Ремонт дешевле на 300 Br, но 3 дня без выпуска.',
         effects: [
-          CapacityLoss(equipmentId: 'oven_deck', percent: -1.0, days: 3),
+          CapacityLoss(equipmentId: 'oven', percent: -1.0, days: 3),
           RepairOrder(
-            equipmentId: 'oven_deck',
+            equipmentId: 'oven',
             cost: Money(120000),
             vatRateBp: 2000,
             daysToFix: 3,
@@ -370,17 +386,18 @@ class EventsCatalog {
         explanation:
             'Новая печь надёжнее и экономичнее на 15% по энергии, но 32 000 Br — больше, чем деньги на счёте; без кредита это кассовый разрыв (L09, L08).',
         effects: [
-          CapacityLoss(equipmentId: 'oven_deck', percent: -1.0, days: 5),
+          CapacityLoss(equipmentId: 'oven', percent: -1.0, days: 5),
+          EnergyIntensityChange(all: true, percent: -0.15),
+          EquipmentDisposal(
+            equipmentId: 'oven',
+            salePriceGross: Money(300000),
+            vatRateBp: 2000,
+          ),
           EquipmentPurchase(
-            spec: 'oven_deck_new',
+            spec: 'oven',
             price: Money(3200000),
             vatRateBp: 2000,
             prepay: true,
-          ),
-          EquipmentDisposal(
-            equipmentId: 'oven_deck',
-            salePriceGross: Money(300000),
-            vatRateBp: 2000,
           ),
         ],
       ),
@@ -545,7 +562,19 @@ class EventsCatalog {
     minDay: 30,
     pBase: 0.002,
     cooldown: 120,
-    condition: (e) => e.activeContracts.isEmpty,
+    condition: (e) {
+      if (e.activeContracts.any((c) => !c.isPaid)) return false;
+      var usedLabor = 0.0;
+      var usedOven = 0.0;
+      for (final p in e.preset.products) {
+        final plan = e.productionPlan[p.id] ?? p.dailyProductionPlan;
+        usedLabor += plan * p.bakerTimeMinutes;
+        usedOven += plan * p.ovenLoadingUnits;
+      }
+      final freeLabor = e.dailyLaborLimitMinutes - usedLabor;
+      final freeOven = e.dailyOvenCapacity - usedOven;
+      return freeLabor >= 180.0 && freeOven >= 48.0;
+    },
     descriptionTemplate:
         'Кафе «Утро» предлагает договор: 120 булочек с маком в день в течение 30 дней по 1,20 Br без НДС (оптовая цена). Оплата — через 30 дней после окончания поставок.',
     keyFigures: [
@@ -632,6 +661,8 @@ class EventsCatalog {
     lessonId: 'L08',
     kind: EventKind.trigger,
     severity: EventSeverity.warning,
+    triggerCheck: (e, dayIndex, seed) =>
+        Rng.forDay(seed, dayIndex, 'events:E08').chance(0.15),
     condition: (e) => e.activeContracts.any(
       (c) =>
           !c.isPaid &&
@@ -963,15 +994,19 @@ class EventsCatalog {
           RateChange(target: 'newLoans', deltaPp: 0.02),
         ],
       ),
-      const EventChoice(
+      EventChoice(
         id: 'B',
         title: 'Досрочно погасить 5 000 Br кредита',
         description:
             'Направить 5 000 Br свободной ликвидности на частичное досрочное погашение',
         costHint: '−5 000 Br сразу',
-        risk: RiskInfo(level: RiskLevel.medium, description: 'Меньше резерв'),
+        risk: const RiskInfo(
+          level: RiskLevel.medium,
+          description: 'Меньше резерв',
+        ),
         explanation: 'Проценты снизятся, но резерв денег сократится.',
-        effects: [
+        isAvailable: (e) => e.availableCash > const Money(1000000),
+        effects: const [
           RateChange(target: 'refinancing', deltaPp: 0.01),
           RateChange(target: 'overdraft', deltaPp: 0.02),
           RateChange(target: 'newLoans', deltaPp: 0.02),
