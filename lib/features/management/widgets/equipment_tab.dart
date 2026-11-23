@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,10 +8,13 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/widgets/forecast_badge.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/value_row.dart';
 import '../../../engine/accounting/accounts.dart';
+import '../../../engine/formulas/fixed_assets.dart';
 import '../../../engine/model/enterprise.dart';
+import '../../../engine/model/equipment.dart';
 import '../../../engine/money.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/simulation.dart';
@@ -34,7 +39,7 @@ class EquipmentTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enterprise = simulation.enterprise;
-    final equipmentList = enterprise.preset.equipment;
+    final equipmentList = enterprise.equipment;
 
     // Расчёт общей первоначальной стоимости, накопленной амортизации и остаточной стоимости
     final totalInitialCost = equipmentList.fold<Money>(
@@ -195,7 +200,7 @@ class EquipmentTab extends StatelessWidget {
 
   Widget _buildEquipmentCard(
     BuildContext context,
-    EquipmentConfig eq,
+    EquipmentState eq,
     Enterprise enterprise,
   ) {
     final condition = enterprise.equipmentCondition[eq.id] ?? 0.8;
@@ -226,6 +231,42 @@ class EquipmentTab extends StatelessWidget {
         : (condition >= 0.7
               ? AppColors.primary
               : (condition >= 0.4 ? AppColors.warning : AppColors.danger));
+
+    // Описание из пресета
+    EquipmentConfig? config;
+    try {
+      config = enterprise.preset.equipment.firstWhere((c) => c.id == eq.id);
+    } catch (_) {
+      config = null;
+    }
+    final roleDescription = config?.roleDescription ?? 'оборудование';
+
+    // 2. Риск поломки по F216
+    final pDaily =
+        equipmentBreakdownProbability(condition: condition).valueOrNull ??
+        0.001;
+    final p30 = 1.0 - math.pow(1.0 - pDaily, 30);
+    final p30Pct = (p30 * 100.0).clamp(0.0, 100.0);
+
+    Color riskColor;
+    Color riskBgColor;
+    String riskTitle;
+    if (p30Pct < 10.0) {
+      riskColor = AppColors.primary;
+      riskBgColor = AppColors.primaryLight;
+      riskTitle =
+          'Шанс поломки за 30 дней: ${p30Pct.toStringAsFixed(1)}% (низкий)';
+    } else if (p30Pct <= 30.0) {
+      riskColor = AppColors.warning;
+      riskBgColor = AppColors.warningLight;
+      riskTitle =
+          'Шанс поломки за 30 дней: ${p30Pct.toStringAsFixed(1)}% (умеренный)';
+    } else {
+      riskColor = AppColors.danger;
+      riskBgColor = AppColors.dangerLight;
+      riskTitle =
+          'Шанс поломки за 30 дней: ${p30Pct.toStringAsFixed(1)}% (высокий)';
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -258,7 +299,7 @@ class EquipmentTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      eq.roleDescription,
+                      roleDescription,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -296,6 +337,81 @@ class EquipmentTab extends StatelessWidget {
             ),
           ),
 
+          const SizedBox(height: AppSpacing.sm),
+
+          // 1. Информативная строка: Роль и последствие поломки (ECONOMIC_MODEL §11.4)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.cardBorder, width: 0.5),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    _getRoleAndConsequence(eq.id),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          // 2. Информативная строка: Риск поломки за 30 дней с бейджем и пометкой
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: riskBgColor.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: riskColor.withValues(alpha: 0.4),
+                width: 0.5,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        riskTitle,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: riskColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const ForecastBadge.forecast(isCompact: true),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Прогноз · Оценка модели, не гарантия',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
           const SizedBox(height: AppSpacing.md),
 
           // Стоимостные показатели
@@ -325,7 +441,35 @@ class EquipmentTab extends StatelessWidget {
             value: '${formatMoney(eq.monthlyDepreciation)} / мес',
           ),
 
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
+
+          // Ссылка на теорию планового ТО
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: () => context.push('/book/lesson?id=2.3'),
+                icon: const Icon(
+                  Icons.school_outlined,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
+                label: Text(
+                  'Экономика планового ТО →',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
 
           // Кнопка обслуживания
           SizedBox(
@@ -373,5 +517,20 @@ class EquipmentTab extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _getRoleAndConsequence(String id) {
+    final idLower = id.toLowerCase();
+    if (idLower.contains('oven')) {
+      return 'Мощность 660 ед./день · при поломке выпуск 0%';
+    } else if (idLower.contains('mixer')) {
+      return 'Критичный узел · при поломке выпуск 0%';
+    } else if (idLower.contains('proofer')) {
+      return 'При поломке мощность печи падает на −50%';
+    } else if (idLower.contains('fridge') || idLower.contains('display')) {
+      return 'При поломке растут списания порчи';
+    } else {
+      return 'Вспомогательное оборудование · на выпуск напрямую не влияет';
+    }
   }
 }

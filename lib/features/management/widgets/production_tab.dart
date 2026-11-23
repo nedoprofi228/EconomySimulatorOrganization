@@ -8,6 +8,7 @@ import '../../../core/format/money_format.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
@@ -246,102 +247,263 @@ class ProductionTab extends StatelessWidget {
     final baseLaborPct = (baseLabor / laborMax * 100).round();
     final draftLaborPct = (draftLabor / laborMax * 100).round();
 
+    final forecasts = buildSupplyForecast(
+      enterprise: enterprise,
+      overridePlans: state.draftPlans,
+      horizonDays: 14,
+    );
+
+    MaterialSupplyForecast? criticalForecast;
+    for (final f in forecasts) {
+      if (criticalForecast == null ||
+          f.daysOfCurrentStock < criticalForecast.daysOfCurrentStock) {
+        criticalForecast = f;
+      }
+    }
+
+    MaterialConfig? matConfig;
+    if (criticalForecast != null) {
+      try {
+        matConfig = preset.materials.firstWhere(
+          (m) => m.id == criticalForecast!.materialId,
+        );
+      } catch (_) {
+        matConfig = null;
+      }
+    }
+
+    final deliveryDays = matConfig?.deliveryDays ?? 2;
+    final daysOfCurrentStock = criticalForecast?.daysOfCurrentStock ?? 999.0;
+
+    Color statusColor;
+    Color statusBgColor;
+    String statusLabel;
+    if (daysOfCurrentStock < deliveryDays + 1) {
+      statusColor = AppColors.danger;
+      statusBgColor = AppColors.dangerLight;
+      statusLabel = 'Риск остановки!';
+    } else if (daysOfCurrentStock < deliveryDays + 2) {
+      statusColor = AppColors.warning;
+      statusBgColor = AppColors.warningLight;
+      statusLabel = 'Ниже точки заказа';
+    } else {
+      statusColor = AppColors.primary;
+      statusBgColor = AppColors.primaryLight;
+      statusLabel = 'В норме';
+    }
+
     return SectionCard(
       title: 'Использование мощностей',
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Flexible(
-                      child: Text(
-                        'Загрузка печи',
-                        style: AppTextStyles.labelMedium,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Flexible(
+                          child: Text(
+                            'Загрузка печи',
+                            style: AppTextStyles.labelMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '$baseOvenPct%',
+                          style: AppTextStyles.labelLarge.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(height: AppSpacing.xs),
+                    LinearProgressIndicator(
+                      value: (baseOvenPct / 100).clamp(0.0, 1.0),
+                      backgroundColor: AppColors.surfaceSubtle,
+                      color: baseOvenPct > 100
+                          ? AppColors.danger
+                          : AppColors.primary,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '$baseOvenPct%',
-                      style: AppTextStyles.labelLarge.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
+                      'По новому плану · $draftOvenPct%',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                LinearProgressIndicator(
-                  value: (baseOvenPct / 100).clamp(0.0, 1.0),
-                  backgroundColor: AppColors.surfaceSubtle,
-                  color: baseOvenPct > 100
-                      ? AppColors.danger
-                      : AppColors.primary,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'По новому плану · $draftOvenPct%',
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Flexible(
-                      child: Text(
-                        'Загрузка пекарей',
-                        style: AppTextStyles.labelMedium,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Flexible(
+                          child: Text(
+                            'Загрузка пекарей',
+                            style: AppTextStyles.labelMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '$baseLaborPct%',
+                          style: AppTextStyles.labelLarge.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(height: AppSpacing.xs),
+                    LinearProgressIndicator(
+                      value: (baseLaborPct / 100).clamp(0.0, 1.0),
+                      backgroundColor: AppColors.surfaceSubtle,
+                      color: baseLaborPct > 100
+                          ? AppColors.danger
+                          : AppColors.primary,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '$baseLaborPct%',
-                      style: AppTextStyles.labelLarge.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
+                      'По новому плану · $draftLaborPct%',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                LinearProgressIndicator(
-                  value: (baseLaborPct / 100).clamp(0.0, 1.0),
-                  backgroundColor: AppColors.surfaceSubtle,
-                  color: baseLaborPct > 100
-                      ? AppColors.danger
-                      : AppColors.primary,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(3),
+              ),
+            ],
+          ),
+          if (criticalForecast != null) ...[
+            const Divider(height: AppSpacing.lg, color: AppColors.divider),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Сырьё и упаковка (узкое место)',
+                          style: AppTextStyles.labelMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusBgColor,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: statusColor.withValues(alpha: 0.5),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: statusColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'По новому плану · $draftLaborPct%',
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.textSecondary,
+                const SizedBox(width: AppSpacing.sm),
+                OutlinedButton.icon(
+                  key: const Key('go_to_purchases_button'),
+                  onPressed: () => cubit.selectTab(2),
+                  icon: const Icon(
+                    Icons.shopping_cart_outlined,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
+                  label: Text(
+                    'В закупки →',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    side: const BorderSide(color: AppColors.primary, width: 1),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 6),
+            Text(
+              '${_getShortMaterialName(criticalForecast.materialId)} — хватит на ${criticalForecast.daysOfCurrentStock.toStringAsFixed(1)} дн.',
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              state.draftPlans.isNotEmpty
+                  ? 'Оценка запаса с учётом изменённого плана выпуска'
+                  : 'Оценка текущего запаса по суточному расходу',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 11,
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  String _getShortMaterialName(String materialId) {
+    switch (materialId) {
+      case 'flour':
+        return 'Мука';
+      case 'butter':
+        return 'Масло';
+      case 'sugar':
+        return 'Сахар';
+      case 'egg':
+      case 'eggs':
+        return 'Яйцо';
+      case 'other_raw':
+        return 'Прочее сырьё';
+      case 'packaging':
+        return 'Упаковка';
+      default:
+        return materialId;
+    }
   }
 
   Widget _buildProductIcon(String id) {
