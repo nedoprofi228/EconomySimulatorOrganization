@@ -2404,6 +2404,193 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       ),
     ],
   ),
+
+  // 17. L12.3: Сценарный анализ «Что если» и стресс-тест (ms_scenario_whatif)
+  MiniSimDefinition(
+    id: 'ms_scenario_whatif',
+    lessonId: '12.3',
+    title: 'Сценарный анализ «Что если» и стресс-тест',
+    subtitle:
+        'Исследуйте устойчивость прибыли к одновременному изменению спроса, цен и затрат',
+    inputs: const [
+      MiniSimInput(
+        key: 'demand_delta_pct',
+        label: 'Δ спроса (объёма продаж)',
+        unit: '%',
+        min: -30.0,
+        max: 30.0,
+        step: 1.0,
+        defaultValue: 0.0,
+      ),
+      MiniSimInput(
+        key: 'price_delta_pct',
+        label: 'Δ отпускных цен',
+        unit: '%',
+        min: -20.0,
+        max: 20.0,
+        step: 1.0,
+        defaultValue: 0.0,
+      ),
+      MiniSimInput(
+        key: 'raw_cost_delta_pct',
+        label: 'Δ цен сырья (переменных затрат)',
+        unit: '%',
+        min: -20.0,
+        max: 40.0,
+        step: 1.0,
+        defaultValue: 0.0,
+      ),
+      MiniSimInput(
+        key: 'payroll_delta_pct',
+        label: 'Δ постоянных затрат (ФОТ/аренда)',
+        unit: '%',
+        min: -10.0,
+        max: 30.0,
+        step: 1.0,
+        defaultValue: 0.0,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'new_revenue',
+        label: 'Выручка (новая)',
+        unit: 'Br',
+        formulaId: 'F_whatif_revenue',
+      ),
+      MiniSimOutput(
+        key: 'new_margin',
+        label: 'Маржинальный доход',
+        unit: 'Br',
+        formulaId: 'F_whatif_margin',
+      ),
+      MiniSimOutput(
+        key: 'new_operating_profit',
+        label: 'Прибыль от реализации',
+        unit: 'Br',
+        formulaId: 'F_whatif_profit',
+      ),
+      MiniSimOutput(
+        key: 'profit_delta_pct',
+        label: 'Δ прибыли к базе',
+        unit: '%',
+        formulaId: 'F_whatif_delta_pct',
+      ),
+    ],
+    calculate: (inputs) {
+      final demandDelta = inputs['demand_delta_pct'] ?? 0.0;
+      final priceDelta = inputs['price_delta_pct'] ?? 0.0;
+      final rawCostDelta = inputs['raw_cost_delta_pct'] ?? 0.0;
+      final payrollDelta = inputs['payroll_delta_pct'] ?? 0.0;
+
+      const baseRevenue = 36538.0;
+      const baseVariable = 10940.0;
+      const baseFixed = 21911.0;
+      const baseOperatingProfit = 3687.0;
+
+      final demandFactor = 1.0 + (demandDelta / 100.0);
+      final priceFactor = 1.0 + (priceDelta / 100.0);
+      final rawCostFactor = 1.0 + (rawCostDelta / 100.0);
+      final payrollFactor = 1.0 + (payrollDelta / 100.0);
+
+      if (demandFactor < 0 ||
+          priceFactor < 0 ||
+          rawCostFactor < 0 ||
+          payrollFactor < 0) {
+        return {
+          'new_revenue': const FormulaResult<Money>.undefined(
+            'Коэффициент не может быть отрицательным',
+          ),
+          'new_margin': const FormulaResult<Money>.undefined(
+            'Коэффициент не может быть отрицательным',
+          ),
+          'new_operating_profit': const FormulaResult<Money>.undefined(
+            'Коэффициент не может быть отрицательным',
+          ),
+          'profit_delta_pct': const FormulaResult<double>.undefined(
+            'Коэффициент не может быть отрицательным',
+          ),
+        };
+      }
+
+      final newRevByn = baseRevenue * demandFactor * priceFactor;
+      final newVarByn = baseVariable * demandFactor * rawCostFactor;
+      final newMarginByn = newRevByn - newVarByn;
+      final newFixedByn = baseFixed * payrollFactor;
+      final newProfitByn = newMarginByn - newFixedByn;
+      final profitDeltaPct =
+          ((newProfitByn - baseOperatingProfit) / baseOperatingProfit) * 100.0;
+
+      return {
+        'new_revenue': FormulaResult.value(Money.fromByn(newRevByn)),
+        'new_margin': FormulaResult.value(Money.fromByn(newMarginByn)),
+        'new_operating_profit': FormulaResult.value(
+          Money.fromByn(newProfitByn),
+        ),
+        'profit_delta_pct': FormulaResult.value(profitDeltaPct),
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final profitMoney =
+              outputs['new_operating_profit']?.valueOrNull as Money?;
+          return profitMoney != null && profitMoney.kopecks < 0;
+        },
+        textBuilder: (inputs, outputs) {
+          final profit =
+              (outputs['new_operating_profit']?.valueOrNull as Money?)
+                  ?.toByn() ??
+              0.0;
+          return 'Критический сценарий: предприятие уходит в операционный убыток ${(-profit).toStringAsFixed(2)} Br/мес! Необходимы экстренные меры по защите ликвидности.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final profitMoney =
+              outputs['new_operating_profit']?.valueOrNull as Money?;
+          return profitMoney != null && profitMoney.kopecks >= 368700;
+        },
+        textBuilder: (inputs, outputs) {
+          final profit =
+              (outputs['new_operating_profit']?.valueOrNull as Money?)
+                  ?.toByn() ??
+              0.0;
+          final delta =
+              (outputs['profit_delta_pct']?.valueOrNull as double?) ?? 0.0;
+          return 'Благоприятный сценарий: операционная прибыль увеличилась на +${delta.toStringAsFixed(1)}% до ${profit.toStringAsFixed(2)} Br/мес.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final profitMoney =
+              outputs['new_operating_profit']?.valueOrNull as Money?;
+          return profitMoney != null &&
+              profitMoney.kopecks >= 0 &&
+              profitMoney.kopecks < 368700;
+        },
+        textBuilder: (inputs, outputs) {
+          final profit =
+              (outputs['new_operating_profit']?.valueOrNull as Money?)
+                  ?.toByn() ??
+              0.0;
+          final delta =
+              (outputs['profit_delta_pct']?.valueOrNull as double?) ?? 0.0;
+          return 'Стресс-сценарий: прибыль сократилась на ${(-delta).toStringAsFixed(1)}% до ${profit.toStringAsFixed(2)} Br/мес, но предприятие остаётся выше точки безубыточности.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['demand_delta_pct'] ?? 0) < -100 ||
+            (inputs['price_delta_pct'] ?? 0) < -100 ||
+            (inputs['raw_cost_delta_pct'] ?? 0) < -100 ||
+            (inputs['payroll_delta_pct'] ?? 0) < -100,
+        message:
+            'Падение параметров более чем на 100% экономически невозможно.',
+      ),
+    ],
+  ),
 ];
 
 /// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).

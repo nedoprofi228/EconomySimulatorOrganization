@@ -98,8 +98,8 @@ void main() {
         expect(find.text('Раздел ${section.number}'), findsOneWidget);
       }
 
-      // Check 'Скоро' badge exists for non-MVP sections
-      expect(find.text('Скоро'), findsWidgets);
+      // B07: Все 12 разделов книги открыты (каждый имеет доступные уроки в kLessonsCatalog), бэйдж 'Скоро' больше не отображается
+      expect(find.text('Скоро'), findsNothing);
     });
 
     testWidgets(

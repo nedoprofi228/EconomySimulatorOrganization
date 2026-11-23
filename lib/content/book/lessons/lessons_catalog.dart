@@ -25,6 +25,11 @@ import 'l08_3_taxes_rb.dart';
 import 'l09_investments.dart';
 import 'l09_2_financial_stability.dart';
 import 'l10_2_loans_annuity.dart';
+import 'l11_1_business_risks.dart';
+import 'l11_2_insolvency_anticrisis.dart';
+import 'l12_1_dynamics_indices.dart';
+import 'l12_2_factor_analysis.dart';
+import 'l12_3_scenario_analysis.dart';
 
 export 'l01_cost_price.dart';
 export 'l01_1_organization_goals.dart';
@@ -52,6 +57,11 @@ export 'l08_3_taxes_rb.dart';
 export 'l09_investments.dart';
 export 'l09_2_financial_stability.dart';
 export 'l10_2_loans_annuity.dart';
+export 'l11_1_business_risks.dart';
+export 'l11_2_insolvency_anticrisis.dart';
+export 'l12_1_dynamics_indices.dart';
+export 'l12_2_factor_analysis.dart';
+export 'l12_3_scenario_analysis.dart';
 
 /// Все 9 канонических уроков MVP экономической книги (docs/BOOK.md §3).
 const List<Lesson> kAllMvpLessons = [
@@ -98,6 +108,15 @@ const List<Lesson> kStage2Lessons = [
   kLesson83,
   kLesson92,
   kLesson102,
+
+  // B07: Раздел 11 Риски и антикризис
+  kLesson111,
+  kLesson112,
+
+  // B07: Раздел 12 Экономический анализ
+  kLesson121,
+  kLesson122,
+  kLesson123,
 ];
 
 /// Все доступные уроки книги (объединение MVP и уроков Stage 2).

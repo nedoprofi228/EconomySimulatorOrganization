@@ -3389,6 +3389,506 @@ class _Nt41TurnoverTask extends NumericTaskDefinition {
   }
 }
 
+// ----------------------------------------------------------------------------
+// B07: Урок 11.1 — nt_11_1_downtime
+// ----------------------------------------------------------------------------
+
+class _Nt111DowntimeCostTask extends NumericTaskDefinition {
+  const _Nt111DowntimeCostTask()
+    : super(
+        id: 'nt_11_1_downtime',
+        lessonId: '11.1',
+        title: 'Совокупный ущерб от простоя цеха',
+        template:
+            'В результате аварии оборудования цех простаивал {DAYS} дн. Суточный маржинальный доход предприятия составляет {MARGIN} Br/день, а стоимость срочного аварийного ремонта — {REPAIR} Br. Рассчитайте совокупный экономический ущерб от аварии в Br.',
+        params: const [
+          NumericTaskParam(
+            name: 'DAYS',
+            label: 'Дни простоя',
+            unit: 'дней',
+            min: 1,
+            max: 4,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'MARGIN',
+            label: 'Дневной маржинальный доход',
+            unit: 'Br/день',
+            min: 600,
+            max: 1000,
+            step: 50,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'REPAIR',
+            label: 'Стоимость ремонта',
+            unit: 'Br',
+            min: 1000,
+            max: 2500,
+            step: 100,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F150',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final days = params[0].generateValue(rng);
+    final margin = params[1].generateValue(rng);
+    final repair = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'DAYS': days,
+      'MARGIN': margin,
+      'REPAIR': repair,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final days = (values['DAYS'] ?? 2.0).round();
+    final margin = values['MARGIN'] ?? 842.0;
+    final repair = values['REPAIR'] ?? 1800.0;
+
+    final totalLoss = days * margin + repair;
+
+    final question = template
+        .replaceAll('{DAYS}', days.toString())
+        .replaceAll('{MARGIN}', margin.toStringAsFixed(0))
+        .replaceAll('{REPAIR}', repair.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {
+        'DAYS': days.toDouble(),
+        'MARGIN': margin,
+        'REPAIR': repair,
+      },
+      targets: [
+        NumericTaskTarget(
+          key: 'total_loss',
+          label: 'Совокупный ущерб от простоя',
+          unit: 'Br',
+          expectedValue: totalLoss,
+          tolerance: 0.1,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула совокупного ущерба от простоя',
+          formulaTex:
+              r'L_{прост} = t_{прост} \cdot \text{МД}_{день} + З_{авар}',
+          explanation:
+              'L_прост = $days * ${margin.toStringAsFixed(0)} + ${repair.toStringAsFixed(0)} = ${totalLoss.toStringAsFixed(2)} Br.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B07: Урок 11.2 — nt_11_2_runway
+// ----------------------------------------------------------------------------
+
+class _Nt112RunwayTask extends NumericTaskDefinition {
+  const _Nt112RunwayTask()
+    : super(
+        id: 'nt_11_2_runway',
+        lessonId: '11.2',
+        title: 'Запас денежного хода (Runway)',
+        template:
+            'Остаток денег на расчётном счёте составляет {CASH} Br, доступный лимит овердрафта — {OVERDRAFT} Br. В условиях спада среднедневной чистый отток денежных средств равен {OUTFLOW} Br/день. Рассчитайте запас денежного хода предприятия в днях (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'CASH',
+            label: 'Деньги на счёте',
+            unit: 'Br',
+            min: 2000,
+            max: 8000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'OVERDRAFT',
+            label: 'Доступный овердрафт',
+            unit: 'Br',
+            min: 1000,
+            max: 5000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'OUTFLOW',
+            label: 'Среднедневной чистый отток',
+            unit: 'Br/день',
+            min: 200,
+            max: 600,
+            step: 20,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F213',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final cash = params[0].generateValue(rng);
+    final overdraft = params[1].generateValue(rng);
+    final outflow = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'CASH': cash,
+      'OVERDRAFT': overdraft,
+      'OUTFLOW': outflow,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final cash = values['CASH'] ?? 3000.0;
+    final overdraft = values['OVERDRAFT'] ?? 2000.0;
+    final outflow = values['OUTFLOW'] ?? 250.0;
+
+    final runwayRes = runwayDays(
+      availableCash: Money.fromByn(cash + overdraft),
+      averageDailyNetCashOutflow: Money.fromByn(outflow),
+    ).valueOrThrow;
+    final runwayRounded = (runwayRes * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{CASH}', cash.toStringAsFixed(0))
+        .replaceAll('{OVERDRAFT}', overdraft.toStringAsFixed(0))
+        .replaceAll('{OUTFLOW}', outflow.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'CASH': cash, 'OVERDRAFT': overdraft, 'OUTFLOW': outflow},
+      targets: [
+        NumericTaskTarget(
+          key: 'runway_days',
+          label: 'Запас денежного хода',
+          unit: 'дней',
+          expectedValue: runwayRounded,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула денежного запаса прочности',
+          formulaTex:
+              r'\text{Runway} = \frac{\text{Деньги} + \text{Овердрафт}}{\text{Среднедневной отток}}',
+          explanation:
+              'Runway = (${cash.toStringAsFixed(0)} + ${overdraft.toStringAsFixed(0)}) / ${outflow.toStringAsFixed(0)} = ${runwayRounded.toStringAsFixed(1)} дн.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B07: Урок 12.1 — nt_12_1_index
+// ----------------------------------------------------------------------------
+
+class _Nt121IndexTask extends NumericTaskDefinition {
+  const _Nt121IndexTask()
+    : super(
+        id: 'nt_12_1_index',
+        lessonId: '12.1',
+        title: 'Темп прироста выручки',
+        template:
+            'Выручка пекарни в базовом месяце составила {Y0} Br, а в отчётном месяце — {Y1} Br. Рассчитайте темп прироста выручки T_пр в процентах (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'Y0',
+            label: 'Выручка базовая',
+            unit: 'Br',
+            min: 30000,
+            max: 40000,
+            step: 500,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'Y1',
+            label: 'Выручка отчётная',
+            unit: 'Br',
+            min: 32000,
+            max: 46000,
+            step: 500,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F218',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final y0 = params[0].generateValue(rng);
+    final y1 = params[1].generateValue(rng);
+    return instantiateWithParams({'Y0': y0, 'Y1': y1});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final y0 = values['Y0'] ?? 35000.0;
+    final y1 = values['Y1'] ?? 37100.0;
+
+    final rateRes = increaseRate(
+      current: Money.fromByn(y1),
+      base: Money.fromByn(y0),
+    ).valueOrThrow;
+    final rateRounded = (rateRes * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{Y0}', y0.toStringAsFixed(0))
+        .replaceAll('{Y1}', y1.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'Y0': y0, 'Y1': y1},
+      targets: [
+        NumericTaskTarget(
+          key: 'increase_rate',
+          label: 'Темп прироста выручки',
+          unit: '%',
+          expectedValue: rateRounded,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Формула темпа прироста',
+          formulaTex: r'T_{пр} = \frac{Y_1 - Y_0}{Y_0} \cdot 100\%',
+          explanation:
+              'T_пр = (${y1.toStringAsFixed(0)} - ${y0.toStringAsFixed(0)}) / ${y0.toStringAsFixed(0)} * 100% = ${rateRounded.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B07: Урок 12.2 — nt_12_2_factor_profit
+// ----------------------------------------------------------------------------
+
+class _Nt122FactorProfitTask extends NumericTaskDefinition {
+  const _Nt122FactorProfitTask()
+    : super(
+        id: 'nt_12_2_factor_profit',
+        lessonId: '12.2',
+        title: 'Влияние цены на выручку (цепные подстановки)',
+        template:
+            'В базовом периоде продано {Q0} изделий по цене {P0} Br. В отчётном периоде продано {Q1} изделий по цене {P1} Br. Рассчитайте изменение выручки исключительно за счёт изменения цены (ΔВ_P) методом цепных подстановок в Br.',
+        params: const [
+          NumericTaskParam(
+            name: 'Q0',
+            label: 'Объём базовый',
+            unit: 'шт.',
+            min: 200,
+            max: 400,
+            step: 10,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'Q1',
+            label: 'Объём отчётный',
+            unit: 'шт.',
+            min: 180,
+            max: 380,
+            step: 10,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'P0',
+            label: 'Цена базовая',
+            unit: 'Br',
+            min: 1.80,
+            max: 2.20,
+            step: 0.10,
+            decimals: 2,
+          ),
+          NumericTaskParam(
+            name: 'P1',
+            label: 'Цена отчётная',
+            unit: 'Br',
+            min: 2.00,
+            max: 2.60,
+            step: 0.10,
+            decimals: 2,
+          ),
+        ],
+        answerFormulaId: 'F195',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final q0 = params[0].generateValue(rng);
+    final q1 = params[1].generateValue(rng);
+    final p0 = params[2].generateValue(rng);
+    final p1 = params[3].generateValue(rng);
+    return instantiateWithParams({'Q0': q0, 'Q1': q1, 'P0': p0, 'P1': p1});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final q0 = (values['Q0'] ?? 280.0).round();
+    final q1 = (values['Q1'] ?? 270.0).round();
+    final p0 = values['P0'] ?? 1.90;
+    final p1 = values['P1'] ?? 2.00;
+
+    final priceEffect = q1 * (p1 - p0);
+    final priceEffectRounded = (priceEffect * 100).round() / 100.0;
+
+    final question = template
+        .replaceAll('{Q0}', q0.toString())
+        .replaceAll('{Q1}', q1.toString())
+        .replaceAll('{P0}', p0.toStringAsFixed(2))
+        .replaceAll('{P1}', p1.toStringAsFixed(2));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {
+        'Q0': q0.toDouble(),
+        'Q1': q1.toDouble(),
+        'P0': p0,
+        'P1': p1,
+      },
+      targets: [
+        NumericTaskTarget(
+          key: 'price_effect',
+          label: 'Влияние фактора цены ΔВ_P',
+          unit: 'Br',
+          expectedValue: priceEffectRounded,
+          tolerance: 0.05,
+          decimals: 2,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Влияние цены методом цепных подстановок',
+          formulaTex: r'\Delta В_P = Q_1 \cdot (P_1 - P_0)',
+          explanation:
+              'ΔВ_P = $q1 * (${p1.toStringAsFixed(2)} - ${p0.toStringAsFixed(2)}) = ${priceEffectRounded.toStringAsFixed(2)} Br.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// B07: Урок 12.3 — nt_12_3_sensitivity
+// ----------------------------------------------------------------------------
+
+class _Nt123SensitivityTask extends NumericTaskDefinition {
+  const _Nt123SensitivityTask()
+    : super(
+        id: 'nt_12_3_sensitivity',
+        lessonId: '12.3',
+        title: 'Коэффициент чувствительности прибыли',
+        template:
+            'При базовой прибыли предприятия {P0} Br снижение цены на {DELTA_PRICE}% привело к падению прибыли на {DELTA_PROFIT} Br. Рассчитайте коэффициент чувствительности прибыли к цене S_P (округлите до одного знака).',
+        params: const [
+          NumericTaskParam(
+            name: 'P0',
+            label: 'Базовая прибыль',
+            unit: 'Br',
+            min: 3000,
+            max: 5000,
+            step: 200,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'DELTA_PRICE',
+            label: 'Снижение цены',
+            unit: '%',
+            min: 5,
+            max: 15,
+            step: 1,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'DELTA_PROFIT',
+            label: 'Падение прибыли',
+            unit: 'Br',
+            min: 1500,
+            max: 3500,
+            step: 100,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F156',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final p0 = params[0].generateValue(rng);
+    final dp = params[1].generateValue(rng);
+    final dprof = params[2].generateValue(rng);
+    return instantiateWithParams({
+      'P0': p0,
+      'DELTA_PRICE': dp,
+      'DELTA_PROFIT': dprof,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final p0 = values['P0'] ?? 3687.0;
+    final dp = values['DELTA_PRICE'] ?? 10.0;
+    final dprof = values['DELTA_PROFIT'] ?? 3654.0;
+
+    final profitPct = (dprof / p0) * 100.0;
+    final sensitivity = profitPct / dp;
+    final sensitivityRounded = (sensitivity * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{P0}', p0.toStringAsFixed(0))
+        .replaceAll('{DELTA_PRICE}', dp.toStringAsFixed(0))
+        .replaceAll('{DELTA_PROFIT}', dprof.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'P0': p0, 'DELTA_PRICE': dp, 'DELTA_PROFIT': dprof},
+      targets: [
+        NumericTaskTarget(
+          key: 'sensitivity',
+          label: 'Чувствительность S_P',
+          unit: 'коэфф.',
+          expectedValue: sensitivityRounded,
+          tolerance: 0.1,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Коэффициент эластичности (чувствительности) прибыли',
+          formulaTex: r'S_P = \frac{\Delta П / П_0}{\Delta P / P_0}',
+          explanation:
+              'Относительное падение прибыли = ${dprof.toStringAsFixed(0)} / ${p0.toStringAsFixed(0)} * 100% = ${profitPct.toStringAsFixed(1)}%. '
+              'S_P = ${profitPct.toStringAsFixed(1)}% / ${dp.toStringAsFixed(0)}% = ${sensitivityRounded.toStringAsFixed(1)}.',
+        ),
+      ],
+    );
+  }
+}
+
 // ============================================================================
 // Канонические тесты MVP (L01..L09)
 // ============================================================================
@@ -4929,6 +5429,336 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt41TurnoverTask()],
+  ),
+
+  // 27. Урок 11.1: Предпринимательские риски и цена простоя (quiz_11_1)
+  const QuizDefinition(
+    id: 'quiz_11_1',
+    lessonId: '11.1',
+    title: 'Тест 11.1: Предпринимательские риски и цена простоя',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_11_1_1',
+        question:
+            'К какой группе рисков предприятия относится внезапная поломка ротационной печи?',
+        options: [
+          'производственно-технологические риски',
+          'коммерческие (рыночные) риски',
+          'финансовые риски',
+          'налоговые и регуляторные риски',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Аварии и отказы оборудования относятся к производственно-технологическим рискам предприятия.',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_1_2',
+        question:
+            'Чему равен совокупный экономический ущерб предприятия от одного дня вынужденного простоя производства?',
+        options: [
+          'потере дневного маржинального дохода (постоянные расходы + упущенная прибыль) плюс стоимость ремонта',
+          'исключительно стоимости запасных частей для ремонта',
+          'нулю, если в день простоя пекарям не начислялась сдельная оплата',
+          'только стоимости списанного в брак сырья',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Простой цеха влечёт потерю всего маржинального дохода дня (~842 Br) плюс прямые затраты на аварийный ремонт.',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_1_3',
+        question:
+            'Какой метод управления рисками реализуется при поддержании неснижаемого денежного остатка на счёте (подушки ликвидности)?',
+        options: [
+          'принятие риска и резервирование (самострахование)',
+          'передача риска третьим лицам (страхование)',
+          'полное избегание риска',
+          'снижение вероятности наступления неблагоприятного события',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Формирование резервных денежных фондов на расчётном счёте — классический пример самострахования (резервирования).',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_1_4',
+        question:
+            'Как рассчитывается математическое ожидание ущерба от риска R_ожид?',
+        options: [
+          'R_ожид = p × L (вероятность события × сумма ущерба при его наступлении)',
+          'R_ожид = L / p',
+          'R_ожид = (p + L) / 2',
+          'R_ожид = L - p',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Математическое ожидание ущерба равно произведению вероятности неблагоприятного события на величину возможных потерь.',
+      ),
+    ],
+    numericTasks: [_Nt111DowntimeCostTask()],
+  ),
+
+  // 28. Урок 11.2: Неплатёжеспособность и антикризисные меры (quiz_11_2)
+  const QuizDefinition(
+    id: 'quiz_11_2',
+    lessonId: '11.2',
+    title: 'Тест 11.2: Неплатёжеспособность и антикризисные меры',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_11_2_1',
+        question:
+            'Какую процедуру по Закону РБ № 227-З применяют для финансового оздоровления организации при наличии потенциала восстановления?',
+        options: [
+          'санацию',
+          'ликвидационное производство',
+          'национализацию имущества',
+          'принудительное банкротство без права ведения деятельности',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Санация направлена на восстановление платёжеспособности должника и продолжение хозяйственной деятельности.',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_2_2',
+        question:
+            'При каком значении запаса денежного хода (Runway) предприятие входит в зону финансовой тревоги в симуляторе?',
+        options: [
+          'менее 14 дней отрицательного чистого денежного потока',
+          'менее 60 дней',
+          'менее 90 дней',
+          'при любом положительном остатке на расчётном счёте',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Если запаса ликвидности остаётся менее чем на 14 дней покрытия чистого оттока, требуется включение антикризисного плана.',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_2_3',
+        question:
+            'Какая антикризисная мера позволяет быстрее всего высвободить деньги при кассовом разрыве без снижения производственной мощности?',
+        options: [
+          'устранение перевыпуска и порчи готовой продукции + согласование отсрочки платежей с поставщиками',
+          'массовое увольнение квалифицированных пекарей',
+          'повышение затрат на имиджевую рекламу',
+          'срочная распродажа исправной производственной печи',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Ликвидация порчи и рост DPO быстро стабилизируют денежный поток без потери ключевых компетенций и мощности.',
+      ),
+      ChoiceQuestion(
+        id: 'q_11_2_4',
+        question:
+            'Что происходит при затягивании просрочки налоговых платежей в бюджет по Налоговому кодексу РБ?',
+        options: [
+          'начисление ежедневной пени в размере 1/360 ставки рефинансирования НБ РБ и приостановление операций по счетам',
+          'автоматическое аннулирование налога в конце года',
+          'предоставление налогового кредита под 0% годовых',
+          'начисление разового штрафа 5 Br независимо от срока',
+        ],
+        correctIndex: 0,
+        explanation:
+            'За каждый день просрочки уплаты налога начисляются пени в размере 1/360 ставки рефинансирования НБ РБ.',
+      ),
+    ],
+    numericTasks: [_Nt112RunwayTask()],
+  ),
+
+  // 29. Урок 12.1: Динамика, темпы роста и индексы (quiz_12_1)
+  const QuizDefinition(
+    id: 'quiz_12_1',
+    lessonId: '12.1',
+    title: 'Тест 12.1: Динамика, темпы роста и индексы',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_12_1_1',
+        question:
+            'Если выручка предприятия выросла за месяц на 8%, чему равны темп роста (T_р) и темп прироста (T_пр)?',
+        options: [
+          'T_р = 108%, T_пр = +8%',
+          'T_р = 8%, T_пр = 108%',
+          'T_р = 1,08%, T_пр = 0,08%',
+          'T_р = 100%, T_пр = 8%',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Темп роста показывает отношение текущего значения к базовому (108%), а темп прироста — относительное изменение (+8%).',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_1_2',
+        question:
+            'С какими периодами сравниваются показатели при расчёте цепных и базисных индексов?',
+        options: [
+          'цепные сравнивают каждый период с предшествующим, а базисные — всегда с одним фиксированным базовым периодом',
+          'цепные — только с прошлым годом, а базисные — с прошлым месяцем',
+          'цепные и базисные индексы математически тождественны',
+          'базисные индексы применяются исключительно к инфляции',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Цепные показатели отслеживают помесячную динамику (к предыдущему), а базисные — общий прогресс от единой базы.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_1_3',
+        question:
+            'Почему падение выручки на −20% (со 100 до 80 Br) не компенсируется последующим ростом на +20%?',
+        options: [
+          'из-за эффекта базы: 80 × 1,2 = 96 Br (для возврата к 100 Br необходим рост на +25%)',
+          'потому что темпы роста не могут превышать 100%',
+          'из-за уплаты налога на прибыль',
+          'из-за инфляционного обесценения',
+        ],
+        correctIndex: 0,
+        explanation:
+            'База расчёта при падении уменьшилась, поэтому для компенсации падения на 20% требуется рост на 25% (100 / 80 - 1).',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_1_4',
+        question:
+            'Какая формула связывает индекс выручки I_В с индексами физического объёма I_Q и цен I_P?',
+        options: [
+          'I_В = I_Q × I_P',
+          'I_В = I_Q + I_P',
+          'I_В = I_Q / I_P',
+          'I_В = (I_Q + I_P) / 2',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Индекс выручки равен произведению индекса физического объёма продаж и индекса цен (I_В = I_Q × I_P).',
+      ),
+    ],
+    numericTasks: [_Nt121IndexTask()],
+  ),
+
+  // 30. Урок 12.2: Факторный анализ выручки и прибыли (quiz_12_2)
+  const QuizDefinition(
+    id: 'quiz_12_2',
+    lessonId: '12.2',
+    title: 'Тест 12.2: Факторный анализ выручки и прибыли',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_12_2_1',
+        question:
+            'В какой последовательности заменяются факторы в классическом методе цепных подстановок?',
+        options: [
+          'сначала количественные факторы (объём Q), затем качественные (цена P, себестоимость v)',
+          'сначала качественные факторы, затем количественные',
+          'в произвольном порядке по выбору аналитика',
+          'только по убыванию абсолютной величины факторов',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Экономический стандарт цепных подстановок требует сначала подставлять количественные факторы, затем качественные.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_2_2',
+        question:
+            'По какой формуле рассчитывается изолированное влияние изменения цены на выручку (ΔВ_P)?',
+        options: [
+          'ΔВ_P = Q₁ × (P₁ − P₀)',
+          'ΔВ_P = (Q₁ − Q₀) × P₀',
+          'ΔВ_P = Q₀ × (P₁ − P₀)',
+          'ΔВ_P = (P₁ − P₀) / Q₁',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Влияние цены рассчитывается на базе фактического объёма отчётного периода: ΔВ_P = Q₁ × (P₁ - P₀).',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_2_3',
+        question:
+            'Какое балансовое равенство всегда должно соблюдаться при факторном разложении показателя?',
+        options: [
+          'алгебраическая сумма влияний всех факторов строго равна общему отклонению результативного показателя',
+          'сумма факторов должна быть строго больше нуля',
+          'влияние цены всегда превышает влияние объёма выпуска',
+          'все частные факторы должны иметь одинаковый знак',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Метод цепных подстановок аддитивен: сумма частных отклонений точно равна полному изменению показателя.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_2_4',
+        question:
+            'Почему повышение цены на батон может увеличить прибыль даже при умеренном падении спроса?',
+        options: [
+          'на непроданных единицах экономятся переменные затраты сырья, а выигрыш от цены перекрывает потери маржи от объёма',
+          'потому что постоянные затраты цеха снижаются пропорционально спросу',
+          'потому что при падении спроса обнуляется налог на прибыль',
+          'потому что пекарня экономит на амортизации печи',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Прирост выручки за счёт цены перекрывает маржинальные потери от спада выпуска, а экономия сырья усиливает прибыль.',
+      ),
+    ],
+    numericTasks: [_Nt122FactorProfitTask()],
+  ),
+
+  // 31. Урок 12.3: Сценарный анализ и чувствительность (quiz_12_3)
+  const QuizDefinition(
+    id: 'quiz_12_3',
+    lessonId: '12.3',
+    title: 'Тест 12.3: Сценарный анализ и чувствительность',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_12_3_1',
+        question:
+            'В чём принципиальное отличие анализа чувствительности от сценарного анализа?',
+        options: [
+          'анализ чувствительности варьирует строго один фактор при неизменности остальных, а сценарный меняет параметры комплексно',
+          'анализ чувствительности применяется исключительно к фондовому рынку',
+          'сценарный анализ не позволяет оценивать прибыль предприятия',
+          'между ними нет никаких содержательных различий',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Анализ чувствительности изолирует влияние каждого отдельного параметра (ceteris paribus), а сценарии моделируют их совместное действие.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_3_2',
+        question:
+            'Какой фактор операционной деятельности «Пекарни „Успех“» обладает наивысшей чувствительностью влияния на прибыль?',
+        options: [
+          'отпускная цена готовой продукции (чувствительность ~10×)',
+          'стоимость аренды производственного помещения (чувствительность ~0,8×)',
+          'банковская комиссия за эквайринг',
+          'затраты на спецодежду пекарей',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Снижение отпускной цены всего на 10% срезает операционную прибыль пекарни почти на 100%, уводя бизнес в зону убытков.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_3_3',
+        question:
+            'Что показывает эффект операционного рычага (DOL = 6,94 в базовом состоянии пекарни)?',
+        options: [
+          'при изменении выручки/объёма продаж на 1% прибыль от реализации изменится на 6,94%',
+          'предприятие обязано использовать кредитное плечо 6,94 к собственному капиталу',
+          'выручка пекарни ровно в 6,94 раза превышает постоянные затраты',
+          'рентабельность продаж составляет ровно 6,94%',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Коэффициент операционного рычага показывает процентное изменение операционной прибыли при изменении выручки на 1%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_12_3_4',
+        question:
+            'С какой главной целью рассчитывается стресс-сценарий перед принятием управленческих решений?',
+        options: [
+          'убедиться, что при одновременном спаде спроса и росте затрат предприятие сохранит безубыточность и ликвидность',
+          'гарантировать акционерам рекордные дивиденды',
+          'удовлетворить формальные требования налоговой инспекции',
+          'добиться автоматического снижения арендной платы',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Стресс-тест проверяет жизнеспособность финансовой модели в наихудших рыночных условиях до момента принятия обязательств.',
+      ),
+    ],
+    numericTasks: [_Nt123SensitivityTask()],
   ),
 ];
 

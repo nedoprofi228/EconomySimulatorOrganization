@@ -4,10 +4,10 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: B06 — Разделы 1, 2, 4: Основы организации, ОС/ТО и персонал (1.1, 1.2, 1.3, 2.1, 2.3, 4.1) (docs/BOOK_STAGE2_PLAN.md)
-- Следующая задача: B07 — Разделы 11–12: Риски, антикризис и экономический анализ (11.1, 11.2, 12.1, 12.2, 12.3)
+- Последняя готовая задача: B07 — Разделы 11–12: Риски, антикризис и экономический анализ (11.1, 11.2, 12.1, 12.2, 12.3) (docs/BOOK_STAGE2_PLAN.md)
+- Следующая задача: B08 — Словарь (+36 терминов), контекстные ссылки `?` в UI и полный аудит Stage 2
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 605 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 609 тестов прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 57.5 MB)
 - Проверка на эмуляторе: кликабельность всех кнопок, стэпперов, табов и навигации полностью протестирована и подтверждена.
 
@@ -15,6 +15,7 @@
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| B07 | готово | 2026-11-23 | format ok, analyze 0, test 609/609 pass | — | Разделы 11-12: Риски, антикризис и экономический анализ: 1) Уроки 11.1 (l11_1_business_risks.dart), 11.2 (l11_2_insolvency_anticrisis.dart), 12.1 (l12_1_dynamics_indices.dart), 12.2 (l12_2_factor_analysis.dart), 12.3 (l12_3_scenario_analysis.dart); 2) Мини-симуляция: ms_scenario_whatif (сценарный анализ «Что если», стресс-тест спроса, цен, сырья и ФОТ); 3) Тесты и задачи: quiz_11_1..quiz_12_3, числовые задачи nt_11_1_downtime, nt_11_2_runway, nt_12_1_index, nt_12_2_factor_profit, nt_12_3_sensitivity; 4) Открытие всех 12 разделов книги в BookPage и обновление book_scaffold_test.dart (бэйдж «Скоро» больше не появляется ни на одном разделе); 4 новых теста в test/features/book/b07_risks_analysis_test.dart |
 | B06 | готово | 2026-11-23 | format ok, analyze 0, test 605/605 pass | — | Разделы 1, 2, 4: Основы организации, ОС/ТО и персонал: 1) Уроки 1.1 (l01_1_organization_goals.dart), 1.2 (l01_2_legal_forms.dart), 1.3 (l01_3_resources_structure.dart), 2.1 (l02_1_fixed_assets_movement.dart), 2.3 (l02_3_equipment_efficiency_to.dart) и 4.1 (l04_1_staff_turnover.dart); 2) Мини-симуляция: ms_equipment_to (экономика планового ТО vs поломка, срочный ремонт и простой); 3) Формулы движка в production.dart: extensiveEquipmentUtilization (F024), intensiveEquipmentUtilization (F024b), integralEquipmentUtilization (F025); 4) Тесты и задачи: quiz_1_1, quiz_1_2, quiz_1_3, quiz_2_1, quiz_2_3, quiz_4_1, числовые задачи nt_1_1_swot_capacity, nt_1_2_equity, nt_1_3_department_cost, nt_2_1_renewal, nt_2_3_utilization, nt_4_1_turnover; 4 новых теста в test/features/book/b06_basics_assets_staff_test.dart |
 | B05 | готово | 2026-11-23 | format ok, analyze 0, test 601/601 pass | — | Разделы 8-10: Налоги РБ 2026, Баланс/ДДС/Двойная запись, Кредиты: 1) Уроки 8.3 (l08_3_taxes_rb.dart), 9.2 (l09_2_financial_stability.dart) и 10.2 (l10_2_loans_annuity.dart); 2) Мини-симуляция: ms_loan_annuity (интерактивный расчёт ежемесячного аннуитета, переплаты по процентам и графика погашения с учётом изменения ставки); 3) Тесты и задачи: quiz_8_3, quiz_9_2, quiz_10_2, числовые задачи nt_8_3_vat_payable (расчёт НДС к уплате за квартал), nt_9_2_autonomy (коэффициент автономии), nt_10_2_annuity (аннуитетный платёж по кредиту); 3 новых теста в test/features/book/b05_finance_taxes_test.dart |
 | B04 | готово | 2026-11-23 | format ok, analyze 0, test 598/598 pass | — | Разделы 6-7: Затраты, директ-костинг, калькуляция и ценообразование: 1) Уроки 6.1 (l06_1_cost_classification.dart), 6.3 (l06_3_cost_calculation.dart) и 7.1 (l07_1_pricing_methods.dart); 2) Мини-симуляции: ms_cost_factors (факторы снижения себестоимости по сырью, ценам и производительности) и ms_pricing_markup (калькулятор наценки, маржи и НДС 10%/20%); 3) Тесты и задачи: quiz_6_1, quiz_6_3, quiz_7_1, числовые задачи nt_6_1_dol (операционный рычаг), nt_6_3_cost_reduction (факторный анализ сырья), nt_7_1_vat_markup (выделение НДС 10% и наценка); 3 новых теста в test/features/book/b04_pricing_costs_test.dart |
