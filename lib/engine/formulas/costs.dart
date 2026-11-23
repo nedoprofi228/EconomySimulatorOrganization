@@ -485,3 +485,60 @@ FormulaResult<double> productProfitability({
     operatingProfit.kopecks / fullCost.kopecks * 100.0,
   );
 }
+
+/// Снижение себестоимости за счёт норм и цен сырья, % = (1 - I_нр * I_ц) * d_м * 100
+FormulaResult<double> costReductionFromMaterialsPercent({
+  required double normIndex,
+  required double priceIndex,
+  required double materialCostShare,
+}) {
+  if (normIndex <= 0 ||
+      priceIndex <= 0 ||
+      materialCostShare < 0 ||
+      materialCostShare > 1) {
+    return const FormulaResult.undefined(
+      'Индексы норм и цен должны быть строго больше 0, а доля затрат — в диапазоне [0..1]',
+    );
+  }
+  return FormulaResult.value(
+    (1.0 - normIndex * priceIndex) * materialCostShare * 100.0,
+  );
+}
+
+/// Снижение себестоимости за счёт производительности и зарплаты, % = (1 - I_зп / I_пт) * d_зп * 100
+FormulaResult<double> costReductionFromLaborPercent({
+  required double wageIndex,
+  required double productivityIndex,
+  required double laborCostShare,
+}) {
+  if (productivityIndex <= 0 ||
+      wageIndex <= 0 ||
+      laborCostShare < 0 ||
+      laborCostShare > 1) {
+    return const FormulaResult.undefined(
+      'Индексы зарплаты и производительности должны быть строго больше 0, а доля затрат — в диапазоне [0..1]',
+    );
+  }
+  return FormulaResult.value(
+    (1.0 - wageIndex / productivityIndex) * laborCostShare * 100.0,
+  );
+}
+
+/// Снижение себестоимости за счёт роста объёма (эффект масштаба), % = (1 - I_пост / I_Q) * d_пост * 100
+FormulaResult<double> costReductionFromVolumePercent({
+  required double fixedCostIndex,
+  required double volumeIndex,
+  required double fixedCostShare,
+}) {
+  if (volumeIndex <= 0 ||
+      fixedCostIndex <= 0 ||
+      fixedCostShare < 0 ||
+      fixedCostShare > 1) {
+    return const FormulaResult.undefined(
+      'Индексы постоянных расходов и объёма должны быть строго больше 0, а доля затрат — в диапазоне [0..1]',
+    );
+  }
+  return FormulaResult.value(
+    (1.0 - fixedCostIndex / volumeIndex) * fixedCostShare * 100.0,
+  );
+}

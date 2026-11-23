@@ -513,5 +513,151 @@ void main() {
         isTrue,
       );
     });
+
+    test('B01: Factor cost reduction formulas and boundary conditions', () {
+      // 1. Снижение себестоимости за счёт норм и цен сырья: (1 - I_нр * I_ц) * d_м * 100%
+      // Нормы снизились на 5% (I_нр = 0.95), цены сырья выросли на 2% (I_ц = 1.02), доля сырья d_м = 0.50
+      // (1 - 0.95 * 1.02) * 0.50 * 100 = (1 - 0.969) * 50 = 1.55%
+      final matRed = costReductionFromMaterialsPercent(
+        normIndex: 0.95,
+        priceIndex: 1.02,
+        materialCostShare: 0.50,
+      );
+      expect(matRed.isDefined, isTrue);
+      expect(matRed.valueOrThrow, closeTo(1.55, 0.0001));
+
+      // Рост себестоимости при росте цен выше экономии норм (отрицательное снижение)
+      final matGrowth = costReductionFromMaterialsPercent(
+        normIndex: 1.05,
+        priceIndex: 1.10,
+        materialCostShare: 0.40,
+      );
+      expect(matGrowth.isDefined, isTrue);
+      expect(matGrowth.valueOrThrow, closeTo(-6.2, 0.0001));
+
+      // Граничные и недопустимые условия материалов
+      expect(
+        costReductionFromMaterialsPercent(
+          normIndex: 0.0,
+          priceIndex: 1.0,
+          materialCostShare: 0.5,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromMaterialsPercent(
+          normIndex: 1.0,
+          priceIndex: -1.0,
+          materialCostShare: 0.5,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromMaterialsPercent(
+          normIndex: 1.0,
+          priceIndex: 1.0,
+          materialCostShare: -0.1,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromMaterialsPercent(
+          normIndex: 1.0,
+          priceIndex: 1.0,
+          materialCostShare: 1.05,
+        ).isDefined,
+        isFalse,
+      );
+
+      // 2. Снижение себестоимости за счёт производительности и зарплаты: (1 - I_зп / I_пт) * d_зп * 100%
+      // Зарплата выросла на 5% (I_зп = 1.05), производительность труда выросла на 10% (I_пт = 1.10), доля ФОТ d_зп = 0.30
+      // (1 - 1.05 / 1.10) * 0.30 * 100 = 0.0454545 * 30 = 1.3636%
+      final labRed = costReductionFromLaborPercent(
+        wageIndex: 1.05,
+        productivityIndex: 1.10,
+        laborCostShare: 0.30,
+      );
+      expect(labRed.isDefined, isTrue);
+      expect(labRed.valueOrThrow, closeTo(1.363636, 0.0001));
+
+      // Граничные и недопустимые условия труда
+      expect(
+        costReductionFromLaborPercent(
+          wageIndex: 0.0,
+          productivityIndex: 1.1,
+          laborCostShare: 0.3,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromLaborPercent(
+          wageIndex: 1.0,
+          productivityIndex: 0.0,
+          laborCostShare: 0.3,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromLaborPercent(
+          wageIndex: 1.0,
+          productivityIndex: 1.1,
+          laborCostShare: -0.2,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromLaborPercent(
+          wageIndex: 1.0,
+          productivityIndex: 1.1,
+          laborCostShare: 1.1,
+        ).isDefined,
+        isFalse,
+      );
+
+      // 3. Снижение себестоимости за счёт объёма (эффект масштаба): (1 - I_пост / I_Q) * d_пост * 100%
+      // Постоянные расходы выросли на 2% (I_пост = 1.02), объём вырос на 15% (I_Q = 1.15), доля пост. расходов d_пост = 0.25
+      // (1 - 1.02 / 1.15) * 0.25 * 100 = 2.826086%
+      final volRed = costReductionFromVolumePercent(
+        fixedCostIndex: 1.02,
+        volumeIndex: 1.15,
+        fixedCostShare: 0.25,
+      );
+      expect(volRed.isDefined, isTrue);
+      expect(volRed.valueOrThrow, closeTo(2.826086, 0.0001));
+
+      // Граничные и недопустимые условия объёма
+      expect(
+        costReductionFromVolumePercent(
+          fixedCostIndex: 0.0,
+          volumeIndex: 1.15,
+          fixedCostShare: 0.25,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromVolumePercent(
+          fixedCostIndex: 1.0,
+          volumeIndex: -1.0,
+          fixedCostShare: 0.25,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromVolumePercent(
+          fixedCostIndex: 1.0,
+          volumeIndex: 1.15,
+          fixedCostShare: -0.01,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        costReductionFromVolumePercent(
+          fixedCostIndex: 1.0,
+          volumeIndex: 1.15,
+          fixedCostShare: 1.01,
+        ).isDefined,
+        isFalse,
+      );
+    });
   });
 }

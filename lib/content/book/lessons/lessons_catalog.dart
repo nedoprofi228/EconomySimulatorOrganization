@@ -32,9 +32,15 @@ const List<Lesson> kAllMvpLessons = [
   kLessonL09,
 ];
 
+/// Уроки расширения Stage 2 (B02–B07).
+const List<Lesson> kStage2Lessons = [];
+
+/// Все доступные уроки книги (объединение MVP и уроков Stage 2).
+final List<Lesson> kAllLessons = [...kAllMvpLessons, ...kStage2Lessons];
+
 /// Словарь уроков по уникальному идентификатору.
 final Map<String, Lesson> kLessonsCatalog = {
-  for (final lesson in kAllMvpLessons) lesson.id: lesson,
+  for (final lesson in kAllLessons) lesson.id: lesson,
 };
 
 /// Получить урок по ID (поддерживает как 'L01_cost_price', так и сокращённые 'L01' или номера '6.2').
@@ -43,7 +49,7 @@ Lesson? getLessonById(String? id) {
   if (kLessonsCatalog.containsKey(id)) {
     return kLessonsCatalog[id];
   }
-  for (final lesson in kAllMvpLessons) {
+  for (final lesson in kAllLessons) {
     if (lesson.id.toLowerCase() == id.toLowerCase() ||
         lesson.id.startsWith('${id}_') ||
         lesson.number == id) {

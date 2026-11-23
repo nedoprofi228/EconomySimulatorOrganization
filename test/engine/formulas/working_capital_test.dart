@@ -163,5 +163,143 @@ void main() {
       // 16 000 + 3 600 + 5 000 + 400 = 25 000.00 Br
       expect(totalNorm, equals(Money.parse('25000.00')));
     });
+
+    test('B01: ROP (reorder point) calculation and boundary conditions', () {
+      // Пекарня: расход муки 100 кг/день, срок поставки 2 дня, страховой запас 2 дня:
+      // ROP = (2 + 2) * 100 = 400 кг
+      final rop = reorderPoint(
+        dailyConsumption: 100.0,
+        leadTimeDays: 2.0,
+        safetyStockDays: 2.0,
+      );
+      expect(rop.isDefined, isTrue);
+      expect(rop.valueOrThrow, closeTo(400.0, 0.0001));
+
+      // Без страхового запаса (по умолчанию safetyStockDays = 0)
+      final ropNoSafety = reorderPoint(
+        dailyConsumption: 100.0,
+        leadTimeDays: 2.0,
+      );
+      expect(ropNoSafety.isDefined, isTrue);
+      expect(ropNoSafety.valueOrThrow, closeTo(200.0, 0.0001));
+
+      // Граничные и недопустимые условия
+      expect(
+        reorderPoint(dailyConsumption: 0.0, leadTimeDays: 2.0).isDefined,
+        isFalse,
+      );
+      expect(
+        reorderPoint(dailyConsumption: -10.0, leadTimeDays: 2.0).isDefined,
+        isFalse,
+      );
+      expect(
+        reorderPoint(dailyConsumption: 100.0, leadTimeDays: -1.0).isDefined,
+        isFalse,
+      );
+      expect(
+        reorderPoint(
+          dailyConsumption: 100.0,
+          leadTimeDays: 2.0,
+          safetyStockDays: -0.5,
+        ).isDefined,
+        isFalse,
+      );
+    });
+
+    test('B01: EOQ (Wilson formula) calculation and boundary conditions', () {
+      // D = 10 000 ед/год, стоимость заказа S = 20 Br, затраты на хранение H = 4 Br/ед.
+      // EOQ = sqrt(2 * 10000 * 20 / 4) = sqrt(100 000) ≈ 316.227766
+      final eoq = economicOrderQuantity(
+        periodDemand: 10000.0,
+        orderCost: Money.parse('20.00'),
+        holdingCostPerUnit: Money.parse('4.00'),
+      );
+      expect(eoq.isDefined, isTrue);
+      expect(eoq.valueOrThrow, closeTo(316.227766, 0.0001));
+
+      // Граничные и недопустимые условия
+      expect(
+        economicOrderQuantity(
+          periodDemand: 0.0,
+          orderCost: Money.parse('20.00'),
+          holdingCostPerUnit: Money.parse('4.00'),
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        economicOrderQuantity(
+          periodDemand: 10000.0,
+          orderCost: Money.zero,
+          holdingCostPerUnit: Money.parse('4.00'),
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        economicOrderQuantity(
+          periodDemand: 10000.0,
+          orderCost: Money.parse('20.00'),
+          holdingCostPerUnit: Money.zero,
+        ).isDefined,
+        isFalse,
+      );
+      expect(
+        economicOrderQuantity(
+          periodDemand: -500.0,
+          orderCost: Money.parse('20.00'),
+          holdingCostPerUnit: Money.parse('4.00'),
+        ).isDefined,
+        isFalse,
+      );
+    });
+
+    test(
+      'B01: CCC (Cash Conversion Cycle) calculation and boundary conditions',
+      () {
+        // DIO = 15 дней (оборот запасов сырья и ГП), DSO = 5 дней (дебиторка/эквайринг), DPO = 14 дней (отсрочка поставщика)
+        // CCC = 15 + 5 - 14 = 6 дней
+        final ccc = cashConversionCycleDays(
+          dioDays: 15.0,
+          dsoDays: 5.0,
+          dpoDays: 14.0,
+        );
+        expect(ccc.isDefined, isTrue);
+        expect(ccc.valueOrThrow, closeTo(6.0, 0.0001));
+
+        // Отрицательный финансовый цикл (когда поставщик кредитует бизнес дольше, чем длится оборот)
+        final negCcc = cashConversionCycleDays(
+          dioDays: 10.0,
+          dsoDays: 2.0,
+          dpoDays: 20.0,
+        );
+        expect(negCcc.isDefined, isTrue);
+        expect(negCcc.valueOrThrow, closeTo(-8.0, 0.0001));
+
+        // Граничные и недопустимые условия
+        expect(
+          cashConversionCycleDays(
+            dioDays: -1.0,
+            dsoDays: 5.0,
+            dpoDays: 14.0,
+          ).isDefined,
+          isFalse,
+        );
+        expect(
+          cashConversionCycleDays(
+            dioDays: 15.0,
+            dsoDays: -0.5,
+            dpoDays: 14.0,
+          ).isDefined,
+          isFalse,
+        );
+        expect(
+          cashConversionCycleDays(
+            dioDays: 15.0,
+            dsoDays: 5.0,
+            dpoDays: -2.0,
+          ).isDefined,
+          isFalse,
+        );
+      },
+    );
   });
 }

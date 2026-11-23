@@ -47,7 +47,7 @@ ID уроков совпадают с `lessonIds` в [`lib/content/book/book_sec
 
 > **Порядок выполнения:** строго последовательно `B01 → B08`. 1 задача = 1 чистая сессия Gemini 3.8 Flash = 1 коммит.
 
-### [ ] `B01` — Инфраструктура Stage 2 и новые формулы движка
+### [x] `B01` — Инфраструктура Stage 2 и новые формулы движка
 - **Цель:** добавить чистые Dart-формулы для операционного управления (закупки, производство, факторное снижение себестоимости) и перевести `BookPage` с жёсткого списка `_mvpSectionIds` на динамическое определение доступности уроков из `kLessonsCatalog`.
 - **Новые формулы (`lib/engine/formulas/`):**
   - `working_capital.dart`: `reorderPoint` (ROP), `economicOrderQuantity` (EOQ Уилсона), `cashConversionCycleDays` (`DIO + DSO − DPO`).

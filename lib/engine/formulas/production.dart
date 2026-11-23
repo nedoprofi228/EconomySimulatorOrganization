@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../money.dart';
 import 'result.dart';
 
 /// Экономические формулы производственной программы, мощностей и ограничений выпуска.
@@ -183,4 +184,80 @@ int calculateDailyProductionLimit({
   );
 
   return bottleneck > 0 ? bottleneck : 0;
+}
+
+/// Вклад (маржинальный доход) на единицу узкого ресурса = (P_без_НДС - v) / норма_ресурса
+FormulaResult<Money> marginPerBottleneckUnit({
+  required Money unitPriceNet,
+  required Money unitVariableCost,
+  required double resourcePerUnit,
+}) {
+  if (resourcePerUnit <= 0) {
+    return const FormulaResult.undefined(
+      'Норма расхода узкого ресурса на единицу должна быть строго больше 0',
+    );
+  }
+  final marginByn = (unitPriceNet - unitVariableCost).toByn();
+  return FormulaResult.value(Money.fromByn(marginByn / resourcePerUnit));
+}
+
+/// Коэффициент использования материала = чистый расход / норма
+FormulaResult<double> materialUtilizationRatio({
+  required double netWeight,
+  required double normWeight,
+}) {
+  if (normWeight <= 0 || netWeight < 0) {
+    return const FormulaResult.undefined(
+      'Норма расхода должна быть строго больше 0, а чистый вес не может быть отрицательным',
+    );
+  }
+  return FormulaResult.value(netWeight / normWeight);
+}
+
+/// Доля отходов = 1 - K_им
+FormulaResult<double> wasteShare({
+  required double netWeight,
+  required double normWeight,
+}) {
+  return materialUtilizationRatio(
+    netWeight: netWeight,
+    normWeight: normWeight,
+  ).map((kim) => 1.0 - kim);
+}
+
+/// Материалоотдача = Выручка / Материальные затраты
+FormulaResult<double> materialProductivity({
+  required Money revenue,
+  required Money materialCosts,
+}) {
+  if (materialCosts <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Материальные затраты должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(revenue.kopecks / materialCosts.kopecks);
+}
+
+/// Материалоёмкость = Материальные затраты / Выручка
+FormulaResult<double> materialIntensity({
+  required Money materialCosts,
+  required Money revenue,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  return FormulaResult.value(materialCosts.kopecks / revenue.kopecks);
+}
+
+/// Прибыльность (рентабельность) материальных затрат, % = Прибыль / МЗ * 100
+FormulaResult<double> returnOnMaterialCosts({
+  required Money profit,
+  required Money materialCosts,
+}) {
+  if (materialCosts <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Материальные затраты должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(profit.kopecks / materialCosts.kopecks * 100.0);
 }

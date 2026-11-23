@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../content/book/book_sections.dart';
+import '../../../content/book/glossary_data.dart';
 import '../../../content/book/lessons/lessons_catalog.dart';
 import '../cubit/book_progress_cubit.dart';
 import '../models/book_models.dart';
@@ -23,18 +24,6 @@ class _BookPageState extends State<BookPage> {
   int _counter = 0;
   String _selectedCategory = 'Все темы';
   late final List<BookSection> _sections;
-
-  // MVP-уроки определены в docs/BOOK.md §3 (L01..L09). Разделы без MVP помечаются «Скоро».
-  static const Set<String> _mvpSectionIds = {
-    'sec_02', // L04
-    'sec_03', // L05
-    'sec_04', // L06
-    'sec_06', // L01
-    'sec_07', // L03
-    'sec_08', // L07, L02
-    'sec_09', // L08
-    'sec_10', // L09
-  };
 
   @override
   void initState() {
@@ -133,6 +122,7 @@ class _BookPageState extends State<BookPage> {
               builder: (context, progress) {
                 final readCount = progress.readLessonIds.length;
                 final bookmarkCount = progress.bookmarkedLessonIds.length;
+                final totalLessons = kLessonsCatalog.length;
                 return Card(
                   elevation: 0,
                   color: AppColors.primarySurface,
@@ -159,7 +149,7 @@ class _BookPageState extends State<BookPage> {
                               ),
                             ),
                             Text(
-                              '$readCount из 12',
+                              '$readCount из $totalLessons',
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.textSecondary,
                               ),
@@ -168,9 +158,14 @@ class _BookPageState extends State<BookPage> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         LinearProgressIndicator(
-                          value: readCount == 0
-                              ? 0.05
-                              : (readCount / 9).clamp(0.0, 1.0),
+                          value: totalLessons == 0
+                              ? 0.0
+                              : (readCount == 0
+                                    ? 0.05
+                                    : (readCount / totalLessons).clamp(
+                                        0.0,
+                                        1.0,
+                                      )),
                           backgroundColor: AppColors.surfaceMuted,
                           valueColor: const AlwaysStoppedAnimation<Color>(
                             AppColors.primary,
@@ -207,7 +202,9 @@ class _BookPageState extends State<BookPage> {
                             TextButton.icon(
                               onPressed: () => context.go('/book/dictionary'),
                               icon: const Icon(Icons.book_rounded, size: 16),
-                              label: const Text('Словарь (39 терминов)'),
+                              label: Text(
+                                'Словарь (${kGlossaryTerms.length} терминов)',
+                              ),
                             ),
                           ],
                         ),
@@ -259,11 +256,11 @@ class _BookPageState extends State<BookPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
             ...filtered.map((section) {
-              final isMvp = _mvpSectionIds.contains(section.id);
-              final mvpLessons = section.lessonIds
+              final availableLessons = section.lessonIds
                   .map((id) => kLessonsCatalog[id])
                   .whereType<Lesson>()
                   .toList();
+              final isAvailable = availableLessons.isNotEmpty;
 
               return Card(
                 margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -275,8 +272,10 @@ class _BookPageState extends State<BookPage> {
                 child: InkWell(
                   borderRadius: AppSpacing.borderRadiusMd,
                   onTap: () {
-                    if (isMvp && mvpLessons.isNotEmpty) {
-                      context.go('/book/lesson?id=${mvpLessons.first.id}');
+                    if (isAvailable && availableLessons.isNotEmpty) {
+                      context.go(
+                        '/book/lesson?id=${availableLessons.first.id}',
+                      );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -297,7 +296,7 @@ class _BookPageState extends State<BookPage> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: isMvp
+                            color: isAvailable
                                 ? AppColors.primaryLight
                                 : AppColors.surfaceMuted,
                             borderRadius: AppSpacing.borderRadiusSm,
@@ -305,7 +304,7 @@ class _BookPageState extends State<BookPage> {
                           alignment: Alignment.center,
                           child: Icon(
                             section.icon,
-                            color: isMvp
+                            color: isAvailable
                                 ? AppColors.primaryDark
                                 : AppColors.textSecondary,
                             size: 22,
@@ -323,13 +322,13 @@ class _BookPageState extends State<BookPage> {
                                   Text(
                                     'Раздел ${section.number}',
                                     style: AppTextStyles.labelSmall.copyWith(
-                                      color: isMvp
+                                      color: isAvailable
                                           ? AppColors.primaryDark
                                           : AppColors.textSecondary,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  if (!isMvp)
+                                  if (!isAvailable)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 6,
@@ -359,7 +358,7 @@ class _BookPageState extends State<BookPage> {
                                 section.title,
                                 style: AppTextStyles.titleMedium.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: isMvp
+                                  color: isAvailable
                                       ? AppColors.textPrimary
                                       : AppColors.textSecondary,
                                 ),
@@ -371,12 +370,12 @@ class _BookPageState extends State<BookPage> {
                                   color: AppColors.textSecondary,
                                 ),
                               ),
-                              if (mvpLessons.isNotEmpty) ...[
+                              if (availableLessons.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.sm),
                                 Wrap(
                                   spacing: AppSpacing.xs,
                                   runSpacing: AppSpacing.xs,
-                                  children: mvpLessons.map((l) {
+                                  children: availableLessons.map((l) {
                                     return ActionChip(
                                       avatar: const Icon(
                                         Icons.menu_book_outlined,
@@ -403,7 +402,7 @@ class _BookPageState extends State<BookPage> {
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 14,
-                          color: isMvp
+                          color: isAvailable
                               ? AppColors.primary
                               : AppColors.textSecondary.withValues(alpha: 0.5),
                         ),

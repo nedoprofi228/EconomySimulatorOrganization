@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../money.dart';
 import 'result.dart';
 
@@ -230,4 +232,53 @@ Money teacherStockExample({
     dailyMaterialCost: dailyCost,
     totalStockNormDays: totalDays,
   );
+}
+
+/// ROP: точка заказа = (срок поставки + страховой запас) * дневной расход
+FormulaResult<double> reorderPoint({
+  required double dailyConsumption,
+  required double leadTimeDays,
+  double safetyStockDays = 0,
+}) {
+  if (dailyConsumption <= 0 || leadTimeDays < 0 || safetyStockDays < 0) {
+    return const FormulaResult.undefined(
+      'Дневной расход должен быть строго больше 0, а сроки не могут быть отрицательными',
+    );
+  }
+  return FormulaResult.value(
+    (leadTimeDays + safetyStockDays) * dailyConsumption,
+  );
+}
+
+/// EOQ (формула Уилсона): оптимальный размер партии = sqrt(2 * D * S / H)
+FormulaResult<double> economicOrderQuantity({
+  required double periodDemand,
+  required Money orderCost,
+  required Money holdingCostPerUnit,
+}) {
+  if (periodDemand <= 0 ||
+      orderCost <= Money.zero ||
+      holdingCostPerUnit <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Потребность, стоимость размещения заказа и затраты на хранение должны быть строго больше 0',
+    );
+  }
+  final d = periodDemand;
+  final s = orderCost.toByn();
+  final h = holdingCostPerUnit.toByn();
+  return FormulaResult.value(math.sqrt(2 * d * s / h));
+}
+
+/// CCC: продолжительность финансового цикла = DIO + DSO - DPO (в днях)
+FormulaResult<double> cashConversionCycleDays({
+  required double dioDays,
+  required double dsoDays,
+  required double dpoDays,
+}) {
+  if (dioDays < 0 || dsoDays < 0 || dpoDays < 0) {
+    return const FormulaResult.undefined(
+      'Периоды оборота запасов, дебиторской и кредиторской задолженности не могут быть отрицательными',
+    );
+  }
+  return FormulaResult.value(dioDays + dsoDays - dpoDays);
 }
