@@ -9,6 +9,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/model/game_event.dart';
+import '../../../engine/money.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../models/event_forecast.dart';
@@ -29,8 +30,11 @@ class EconomicEventPage extends StatefulWidget {
 }
 
 class _EconomicEventPageState extends State<EconomicEventPage> {
+  GameEvent? _cachedEvent;
   late String _selectedChoiceId;
-  Map<String, EventChoiceForecast>? _forecasts;
+  final Map<String, EventChoiceForecast> _forecasts = {};
+  EventChoiceForecast? _beforeEventForecast;
+  bool _isSubmitting = false;
 
   static const _lessonTopicNames = {
     'L01': 'Себестоимость',
@@ -47,48 +51,79 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
   @override
   void initState() {
     super.initState();
-    final event = _resolveEvent();
-    if (event != null && event.choices.isNotEmpty) {
-      _selectedChoiceId = event.defaultChoiceId ?? event.choices.first.id;
-    } else {
-      _selectedChoiceId = '';
-    }
+    _cachedEvent = _resolveEvent();
+    _selectedChoiceId = _pickInitialChoiceId(_cachedEvent);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _computeForecasts();
     });
   }
 
+  String _pickInitialChoiceId(GameEvent? event) {
+    if (event == null || event.choices.isEmpty) return '';
+    if (event.defaultChoiceId != null) {
+      final defChoice = event.choices
+          .where((c) => c.id == event.defaultChoiceId && c.isEnabled)
+          .firstOrNull;
+      if (defChoice != null) return defChoice.id;
+    }
+    final firstEnabled = event.choices.where((c) => c.isEnabled).firstOrNull;
+    return firstEnabled?.id ?? '';
+  }
+
   GameEvent? _resolveEvent() {
     if (widget.event != null) return widget.event;
+    if (_cachedEvent != null) return _cachedEvent;
     final state = context.read<SimulationBloc>().state;
     return state.view?.activeEvent;
   }
 
-  void _computeForecasts() {
+  Future<void> _computeForecasts() async {
     final event = _resolveEvent();
     final sim = context.read<SimulationBloc>().simulation;
     if (event == null || sim == null) return;
 
+    // Считаем по одному варианту с уступкой UI-потоку, чтобы клики не зависали
+    for (final choice in event.choices) {
+      if (!mounted || _isSubmitting) return;
+      if (!choice.isEnabled) continue;
+      try {
+        final forecast = EventForecastHelper.forecastChoice(
+          simulation: sim,
+          eventId: event.id,
+          choiceId: choice.id,
+          days: 30,
+        );
+        if (!mounted || _isSubmitting) return;
+        setState(() {
+          _forecasts[choice.id] = forecast;
+        });
+      } catch (_) {
+        // Игнорируем ошибки изолированного прогноза
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    if (!mounted || _isSubmitting) return;
     try {
-      final f = EventForecastHelper.forecastAllChoices(
+      _beforeEventForecast = EventForecastHelper.forecastBeforeEvent(
         simulation: sim,
-        event: event,
         days: 30,
       );
-      if (mounted) {
-        setState(() {
-          _forecasts = f;
-        });
-      }
     } catch (_) {
-      // Игнорируем ошибки изолированного прогноза
+      // Игнорируем ошибки базового прогноза
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final event = _resolveEvent();
+    if (event != null && _cachedEvent == null) {
+      _cachedEvent = event;
+      if (_selectedChoiceId.isEmpty) {
+        _selectedChoiceId = _pickInitialChoiceId(event);
+      }
+    }
     final sim = context.watch<SimulationBloc>().simulation;
     final canPop = Navigator.of(context).canPop();
 
@@ -275,8 +310,9 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                         EventChoiceCard(
                           choice: choice,
                           isSelected: _selectedChoiceId == choice.id,
-                          forecast: _forecasts?[choice.id],
+                          forecast: _forecasts[choice.id],
                           onTap: () {
+                            if (!choice.isEnabled || _isSubmitting) return;
                             setState(() {
                               _selectedChoiceId = choice.id;
                             });
@@ -338,7 +374,10 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                       foregroundColor: AppColors.textOnPrimary,
                       elevation: 0,
                     ),
-                    onPressed: _selectedChoiceId.isNotEmpty && sim != null
+                    onPressed:
+                        !_isSubmitting &&
+                            _selectedChoiceId.isNotEmpty &&
+                            sim != null
                         ? () => _applyDecision(context, event, sim)
                         : null,
                     icon: const Icon(
@@ -466,17 +505,51 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
   }
 
   void _applyDecision(BuildContext context, GameEvent event, Simulation sim) {
-    // 1. Рассчитываем сравнительный отчёт для экрана 05
-    final comparison = EventForecastHelper.computeComparison(
-      simulation: sim,
-      event: event,
-      selectedChoiceId: _selectedChoiceId,
-      days: 30,
-    );
+    if (_isSubmitting) return;
+    final selectedChoice = event.choices
+        .where((c) => c.id == _selectedChoiceId && c.isEnabled)
+        .firstOrNull;
+    if (selectedChoice == null) return;
 
-    // 2. Отправляем действие в SimulationBloc
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    // 1. Рассчитываем сравнительный отчёт для экрана 05 (с переиспользованием готовых прогнозов)
+    EventComparisonResult comparison;
+    try {
+      comparison = EventForecastHelper.computeComparison(
+        simulation: sim,
+        event: event,
+        selectedChoiceId: _selectedChoiceId,
+        days: 30,
+        precomputedForecasts: _forecasts,
+        precomputedBeforeEvent: _beforeEventForecast,
+      );
+    } catch (_) {
+      final fallback = EventChoiceForecast(
+        choiceId: _selectedChoiceId,
+        revenueNet: Money.zero,
+        rawMaterialsCost: Money.zero,
+        otherExpenses: Money.zero,
+        incomeTax: Money.zero,
+        netProfit: Money.zero,
+        endCash: sim.enterprise.totalCash,
+        bankruptcyOccurred: false,
+      );
+      comparison = EventComparisonResult(
+        event: event,
+        selectedChoiceId: _selectedChoiceId,
+        beforeEvent: _beforeEventForecast ?? fallback,
+        withoutDecision:
+            _forecasts[event.defaultChoiceId ?? _selectedChoiceId] ?? fallback,
+        withDecision: _forecasts[_selectedChoiceId] ?? fallback,
+      );
+    }
+
+    // 2. Отправляем действие в SimulationBloc (оставляем на паузе до закрытия экрана результата)
     context.read<SimulationBloc>().add(
-      EventChoiceSelected(event.id, _selectedChoiceId),
+      EventChoiceSelected(event.id, _selectedChoiceId, pauseForReview: true),
     );
 
     // 3. Открываем экран результата решения (05_decision_result)
@@ -566,7 +639,10 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                 child: FilledButton.icon(
                   onPressed: () {
                     Navigator.of(ctx).pop();
-                    context.push('/book/lesson?id=$lessonId');
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.go('/book/lesson?id=$lessonId');
+                    }
                   },
                   icon: const Icon(Icons.menu_book_outlined),
                   label: const Text('Перейти в книгу'),

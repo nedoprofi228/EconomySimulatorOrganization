@@ -29,6 +29,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   double _accumulatedVirtualDays = 0.0;
   double _dayProgress = 0.0;
   bool _isAutosaveEnabled = true;
+  bool _isProcessingTick = false;
 
   SimulationBloc({
     SaveStorage? saveStorage,
@@ -305,6 +306,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     );
 
     final restoreSpeed =
+        !event.pauseForReview &&
         _simulation!.enterprise.settings.time.restoreSpeedAfterDecision;
     final nextStatus = restoreSpeed
         ? SimulationStatus.running
@@ -365,105 +367,122 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   }
 
   Future<void> _onTicked(Ticked event, Emitter<SimulationState> emit) async {
-    if (_simulation == null || state.status != SimulationStatus.running) {
+    if (_isProcessingTick ||
+        _simulation == null ||
+        state.status != SimulationStatus.running) {
       return;
     }
 
-    final elapsedSeconds = event.elapsed.inMicroseconds / 1000000.0;
-    final baseDaySec = _simulation!.enterprise.settings.time.dayDurationSeconds
-        .toDouble();
+    _isProcessingTick = true;
+    try {
+      final elapsedSeconds = event.elapsed.inMicroseconds / 1000000.0;
+      final baseDaySec = _simulation!
+          .enterprise
+          .settings
+          .time
+          .dayDurationSeconds
+          .toDouble();
 
-    // F190: Прошедшее виртуальное время
-    final f190 = elapsedVirtualDays(
-      elapsedRealSeconds: elapsedSeconds,
-      baseDaySeconds: baseDaySec,
-      speedMultiplier: state.speed.toDouble(),
-    );
-    if (!f190.isDefined) return;
+      // F190: Прошедшее виртуальное время
+      final f190 = elapsedVirtualDays(
+        elapsedRealSeconds: elapsedSeconds,
+        baseDaySeconds: baseDaySec,
+        speedMultiplier: state.speed.toDouble(),
+      );
+      if (!f190.isDefined) return;
 
-    _accumulatedVirtualDays += f190.valueOrThrow;
+      _accumulatedVirtualDays += f190.valueOrThrow;
 
-    // F191: Дискретные шаги симуляции
-    final f191 = discreteSimulationSteps(_accumulatedVirtualDays);
-    _accumulatedVirtualDays = f191.remainingVirtualDays;
-    _dayProgress = _accumulatedVirtualDays.clamp(0.0, 1.0);
+      // F191: Дискретные шаги симуляции
+      final f191 = discreteSimulationSteps(_accumulatedVirtualDays);
+      _accumulatedVirtualDays = f191.remainingVirtualDays;
+      _dayProgress = _accumulatedVirtualDays.clamp(0.0, 1.0);
 
-    final steps = f191.stepsToRun;
-    var nextStatus = state.status;
-    String? nextTarget = state.targetMode;
+      final steps = f191.stepsToRun;
+      var nextStatus = state.status;
+      String? nextTarget = state.targetMode;
+      var needsAutosave = false;
 
-    for (var i = 0; i < steps; i++) {
-      final prevMonth = _simulation!.currentDate.month;
-      final prevCrisisLevel = _simulation!.enterprise.crisisLevel;
-      _simulation!.step();
-      final currMonth = _simulation!.currentDate.month;
-      final currCrisisLevel = _simulation!.enterprise.crisisLevel;
-      final settings = _simulation!.enterprise.settings;
+      for (var i = 0; i < steps; i++) {
+        final prevMonth = _simulation!.currentDate.month;
+        final prevCrisisLevel = _simulation!.enterprise.crisisLevel;
+        _simulation!.step();
+        final currMonth = _simulation!.currentDate.month;
+        final currCrisisLevel = _simulation!.enterprise.crisisLevel;
+        final settings = _simulation!.enterprise.settings;
 
-      // Банкротство
-      if (currCrisisLevel == CrisisLevel.bankruptcy) {
-        nextStatus = SimulationStatus.collapsed;
-        nextTarget = null;
-        await _autosave();
-        break;
-      }
-
-      // Переход в критический кризис (просрочка)
-      if (currCrisisLevel == CrisisLevel.critical &&
-          prevCrisisLevel != CrisisLevel.critical &&
-          settings.time.pauseOnOverdue) {
-        nextStatus = SimulationStatus.paused;
-        nextTarget = null;
-        await _autosave();
-        break;
-      }
-
-      // Переход в предупреждение (кассовый разрыв)
-      if (currCrisisLevel == CrisisLevel.warning &&
-          prevCrisisLevel == CrisisLevel.none &&
-          settings.time.pauseOnCashGap) {
-        nextStatus = SimulationStatus.paused;
-        nextTarget = null;
-        await _autosave();
-        break;
-      }
-
-      // Событие (пауза посреди пачки шагов)
-      if (_simulation!.pendingEvent != null) {
-        if (settings.time.pauseOnEvents || state.targetMode == 'nextEvent') {
-          nextStatus = SimulationStatus.awaitingDecision;
+        // Банкротство
+        if (currCrisisLevel == CrisisLevel.bankruptcy) {
+          nextStatus = SimulationStatus.collapsed;
           nextTarget = null;
-          await _autosave();
+          needsAutosave = true;
           break;
         }
-      }
 
-      // Закрытие месяца / Режим «До конца месяца»
-      if (currMonth != prevMonth) {
-        await _autosave();
-        if (state.targetMode == 'monthEnd') {
+        // Переход в критический кризис (просрочка)
+        if (currCrisisLevel == CrisisLevel.critical &&
+            prevCrisisLevel != CrisisLevel.critical &&
+            settings.time.pauseOnOverdue) {
           nextStatus = SimulationStatus.paused;
           nextTarget = null;
+          needsAutosave = true;
           break;
         }
+
+        // Переход в предупреждение (кассовый разрыв)
+        if (currCrisisLevel == CrisisLevel.warning &&
+            prevCrisisLevel == CrisisLevel.none &&
+            settings.time.pauseOnCashGap) {
+          nextStatus = SimulationStatus.paused;
+          nextTarget = null;
+          needsAutosave = true;
+          break;
+        }
+
+        // Событие (пауза посреди пачки шагов)
+        if (_simulation!.pendingEvent != null) {
+          if (settings.time.pauseOnEvents || state.targetMode == 'nextEvent') {
+            nextStatus = SimulationStatus.awaitingDecision;
+            nextTarget = null;
+            needsAutosave = true;
+            break;
+          }
+        }
+
+        // Закрытие месяца / Режим «До конца месяца»
+        if (currMonth != prevMonth) {
+          needsAutosave = true;
+          if (state.targetMode == 'monthEnd') {
+            nextStatus = SimulationStatus.paused;
+            nextTarget = null;
+            break;
+          }
+        }
       }
-    }
 
-    // Автосохранение при переходе месяца
-    if (steps > 0 &&
-        _simulation!.currentDate.day == 1 &&
-        _simulation!.dayIndex > 0) {
-      await _autosave();
-    }
+      // Автосохранение при переходе месяца
+      if (steps > 0 &&
+          _simulation!.currentDate.day == 1 &&
+          _simulation!.dayIndex > 0) {
+        needsAutosave = true;
+      }
 
-    emit(
-      state.copyWith(
-        status: nextStatus,
-        targetMode: () => nextTarget,
-        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
-        revision: state.revision + 1,
-      ),
-    );
+      // Сначала синхронно обновляем статус, чтобы последующие тики не срабатывали повторно
+      emit(
+        state.copyWith(
+          status: nextStatus,
+          targetMode: () => nextTarget,
+          view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
+          revision: state.revision + 1,
+        ),
+      );
+
+      if (needsAutosave) {
+        await _autosave();
+      }
+    } finally {
+      _isProcessingTick = false;
+    }
   }
 
   Future<void> _autosave() async {

@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../engine/accounting/statements.dart';
+import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
+import '../../../engine/events/event_definition.dart';
+import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/money.dart';
 import '../../../engine/simulation.dart';
+import '../../../engine/systems/events_system.dart';
 
 /// 30-дневный прогноз финансово-хозяйственных показателей для конкретного варианта выбора.
 @immutable
@@ -90,6 +94,30 @@ class EventComparisonResult {
 
 /// Помощник для расчёта 30-дневных прогнозов вариантов игровых событий (mockups 04, 05).
 abstract final class EventForecastHelper {
+  /// Облегчённое клонирование симуляции для прогноза (без тяжёлых `monthlySnapshots` и журнала `decisions`).
+  static Simulation _cloneForForecast(
+    Simulation simulation, {
+    required List<EventDefinition> eventDefinitions,
+  }) {
+    final enterprise = Enterprise.fromJson(
+      simulation.enterprise.toJson(),
+      preset: simulation.enterprise.preset,
+    );
+    final eventsSystem = EventsSystem.fromJson(
+      simulation.eventsSystem.toJson(),
+      definitions: eventDefinitions,
+    );
+    final pendingDecisions = simulation.pendingDecisions
+        .map((d) => Decision.fromJson(d.toJson()))
+        .toList();
+    return Simulation(
+      enterprise: enterprise,
+      seed: simulation.seed,
+      eventsSystem: eventsSystem,
+      pendingDecisions: pendingDecisions,
+    );
+  }
+
   /// Рассчитывает изолированный 30-дневный прогноз для одного варианта решения [choiceId].
   ///
   /// Исходный объект [simulation] остаётся полностью неизменным.
@@ -99,8 +127,8 @@ abstract final class EventForecastHelper {
     required String choiceId,
     int days = 30,
   }) {
-    final cloned = Simulation.fromJson(
-      simulation.toJson(),
+    final cloned = _cloneForForecast(
+      simulation,
       eventDefinitions: EventsCatalog.all,
     );
 
@@ -121,10 +149,7 @@ abstract final class EventForecastHelper {
     required Simulation simulation,
     int days = 30,
   }) {
-    final cloned = Simulation.fromJson(
-      simulation.toJson(),
-      eventDefinitions: const [],
-    );
+    final cloned = _cloneForForecast(simulation, eventDefinitions: const []);
     cloned.eventsSystem.pendingEvent = null;
 
     return _runIsolatedTrajectory(cloned, 'before', days);
@@ -136,28 +161,35 @@ abstract final class EventForecastHelper {
     required GameEvent event,
     required String selectedChoiceId,
     int days = 30,
+    Map<String, EventChoiceForecast>? precomputedForecasts,
+    EventChoiceForecast? precomputedBeforeEvent,
   }) {
-    final before = forecastBeforeEvent(simulation: simulation, days: days);
+    final before =
+        precomputedBeforeEvent ??
+        forecastBeforeEvent(simulation: simulation, days: days);
 
     final defaultId =
         event.defaultChoiceId ??
         (event.choices.isNotEmpty ? event.choices.first.id : 'A');
 
-    final withoutDec = forecastChoice(
-      simulation: simulation,
-      eventId: event.id,
-      choiceId: defaultId,
-      days: days,
-    );
+    final withoutDec =
+        precomputedForecasts?[defaultId] ??
+        forecastChoice(
+          simulation: simulation,
+          eventId: event.id,
+          choiceId: defaultId,
+          days: days,
+        );
 
     final withDec = (selectedChoiceId == defaultId)
         ? withoutDec
-        : forecastChoice(
-            simulation: simulation,
-            eventId: event.id,
-            choiceId: selectedChoiceId,
-            days: days,
-          );
+        : (precomputedForecasts?[selectedChoiceId] ??
+              forecastChoice(
+                simulation: simulation,
+                eventId: event.id,
+                choiceId: selectedChoiceId,
+                days: days,
+              ));
 
     return EventComparisonResult(
       event: event,
@@ -176,12 +208,17 @@ abstract final class EventForecastHelper {
   }) {
     final result = <String, EventChoiceForecast>{};
     for (final choice in event.choices) {
-      result[choice.id] = forecastChoice(
-        simulation: simulation,
-        eventId: event.id,
-        choiceId: choice.id,
-        days: days,
-      );
+      if (!choice.isEnabled) continue;
+      try {
+        result[choice.id] = forecastChoice(
+          simulation: simulation,
+          eventId: event.id,
+          choiceId: choice.id,
+          days: days,
+        );
+      } catch (_) {
+        // Пропускаем ошибочный изолированный прогноз одного варианта
+      }
     }
     return result;
   }
@@ -196,6 +233,7 @@ abstract final class EventForecastHelper {
 
     for (var i = 0; i < days; i++) {
       cloned.step();
+      cloned.monthlySnapshots.clear();
       if (cloned.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
         bankruptcyOccurred = true;
       }

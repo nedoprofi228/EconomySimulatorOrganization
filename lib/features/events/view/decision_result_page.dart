@@ -86,229 +86,259 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
         choice?.explanation ??
         'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            final nav = Navigator.of(context);
-            if (nav.canPop()) {
-              nav.pop();
-            } else {
-              context.go(AppRoutePaths.simulator);
-            }
-          },
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Результат решения', style: AppTextStyles.titleLarge),
-            Text(
-              dateStr,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: AppSpacing.screenPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _navigateToSimulator(context);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => _navigateToSimulator(context),
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Статус-баннер «Решение применено» (макет 05)
-              StatusBanner(
-                type: StatusBannerType.success,
-                title: 'Решение применено',
-                message: choice?.description ?? choice?.title ?? 'Решение',
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // 2. Таблица сравнения за 30 дней (макет 05)
-              DecisionComparisonTable(comparison: comparison),
-              const SizedBox(height: AppSpacing.md),
-
-              // 3. Баннер финансового эффекта в сравнении с бездействием
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySurface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  border: Border.all(
-                    color: AppColors.primary.withAlpha(60),
-                    width: 1,
-                  ),
+              const Text('Результат решения', style: AppTextStyles.titleLarge),
+              Text(
+                dateStr,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      deltaVsDefault >= Money.zero
-                          ? Icons.trending_up_rounded
-                          : Icons.trending_down_rounded,
-                      color: deltaVsDefault >= Money.zero
-                          ? AppColors.primary
-                          : AppColors.warning,
-                      size: 26,
+              ),
+            ],
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: AppSpacing.screenPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Статус-баннер «Решение применено» (макет 05)
+                StatusBanner(
+                  type: StatusBannerType.success,
+                  title: 'Решение применено',
+                  message: choice?.description ?? choice?.title ?? 'Решение',
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // 2. Таблица сравнения за 30 дней (макет 05)
+                DecisionComparisonTable(comparison: comparison),
+                const SizedBox(height: AppSpacing.md),
+
+                // 3. Баннер финансового эффекта в сравнении с бездействием
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    border: Border.all(
+                      color: AppColors.primary.withAlpha(60),
+                      width: 1,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        impactText,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        deltaVsDefault >= Money.zero
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                        color: deltaVsDefault >= Money.zero
+                            ? AppColors.primary
+                            : AppColors.warning,
+                        size: 26,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          impactText,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // 4. Карточка «Краткосрочно»
+                SectionCard(
+                  title: 'Краткосрочно',
+                  leading: const Icon(
+                    Icons.schedule_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  child: Text(
+                    shortTermText,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // 4. Карточка «Краткосрочно»
-              SectionCard(
-                title: 'Краткосрочно',
-                leading: const Icon(
-                  Icons.schedule_outlined,
-                  color: AppColors.primary,
-                  size: 20,
-                ),
-                child: Text(
-                  shortTermText,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.4,
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.md),
 
-              // 5. Карточка «Долгосрочно»
-              SectionCard(
-                title: 'Долгосрочно',
-                leading: const Icon(
-                  Icons.people_outline_rounded,
-                  color: AppColors.primary,
-                  size: 20,
-                ),
-                child: Text(
-                  longTermText,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.4,
+                // 5. Карточка «Долгосрочно»
+                SectionCard(
+                  title: 'Долгосрочно',
+                  leading: const Icon(
+                    Icons.people_outline_rounded,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  child: Text(
+                    longTermText,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.md),
 
-              // 6. Аккордеон «Как посчитано» (макет 05)
-              SectionCard(
-                title: 'Как посчитано',
-                trailing: IconButton(
-                  icon: Icon(
-                    _isFormulaExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: AppColors.textSecondary,
+                // 6. Аккордеон «Как посчитано» (макет 05)
+                SectionCard(
+                  title: 'Как посчитано',
+                  trailing: IconButton(
+                    icon: Icon(
+                      _isFormulaExpanded
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _isFormulaExpanded = !_isFormulaExpanded;
+                      });
+                    },
                   ),
+                  child: _isFormulaExpanded
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.sm,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySurface,
+                                borderRadius: BorderRadius.circular(
+                                  AppSpacing.radiusSm,
+                                ),
+                              ),
+                              child: Text(
+                                '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // 7. Подпись оценки модели (AGENTS.md §5, SCREENS.md §53)
+                Center(
+                  child: Text(
+                    'Прогноз модели на 30 дней, не гарантия',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // 8. Кнопка «Управление предприятием» (переход к настройкам предприятия на паузе)
+                OutlinedButton.icon(
+                  key: const Key('decision_result_management_button'),
+                  onPressed: () => _navigateToManagement(context),
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Управление предприятием'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+
+                // 9. Кнопка «Открыть тему в книге» (вторичная)
+                OutlinedButton.icon(
                   onPressed: () {
-                    setState(() {
-                      _isFormulaExpanded = !_isFormulaExpanded;
-                    });
-                  },
-                ),
-                child: _isFormulaExpanded
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primarySurface,
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusSm,
-                              ),
-                            ),
-                            child: Text(
-                              '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // 7. Подпись оценки модели (AGENTS.md §5, SCREENS.md §53)
-              Center(
-                child: Text(
-                  'Прогноз модели на 30 дней, не гарантия',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // 8. Кнопка «Открыть тему в книге» (вторичная)
-              OutlinedButton.icon(
-                onPressed: () {
-                  final lessonId = event.lessonId ?? 'L01';
-                  context.push('/book/lesson?id=$lessonId');
-                },
-                icon: const Icon(Icons.menu_book_outlined),
-                label: const Text('Открыть тему в книге'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              // 9. Кнопка «Продолжить симуляцию ×8» (первичная)
-              FilledButton.icon(
-                onPressed: () {
-                  // Возобновляем симуляцию на скорости ×8
-                  final bloc = context.read<SimulationBloc>();
-                  bloc.add(const SpeedChanged(8));
-                  if (bloc.state.status != SimulationStatus.running) {
-                    bloc.add(const PauseToggled());
-                  }
-
-                  // Возвращаемся на панель предприятия
-                  try {
-                    context.go(AppRoutePaths.simulator);
-                  } catch (_) {
-                    final nav = Navigator.of(context);
-                    if (nav.canPop()) {
-                      nav.pop();
+                    final lessonId = event.lessonId ?? 'L01';
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.go('/book/lesson?id=$lessonId');
                     }
-                  }
-                },
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Продолжить симуляцию ×8'),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
+                  },
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('Открыть тему в книге'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+
+                // 10. Кнопка «Продолжить симуляцию ×8» (первичная)
+                FilledButton.icon(
+                  onPressed: () {
+                    // Возобновляем симуляцию на скорости ×8
+                    final bloc = context.read<SimulationBloc>();
+                    bloc.add(const SpeedChanged(8));
+                    if (bloc.state.status != SimulationStatus.running) {
+                      bloc.add(const PauseToggled());
+                    }
+
+                    // Возвращаемся на панель предприятия
+                    _navigateToSimulator(context);
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Продолжить симуляцию ×8'),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  void _navigateToSimulator(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(AppRoutePaths.simulator);
+      return;
+    }
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    }
+  }
+
+  void _navigateToManagement(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(AppRoutePaths.management);
+      return;
+    }
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    }
   }
 
   EventComparisonResult? _resolveComparison(BuildContext context) {

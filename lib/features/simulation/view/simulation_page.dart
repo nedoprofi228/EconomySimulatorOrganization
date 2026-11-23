@@ -51,16 +51,35 @@ class _SimulationPageState extends State<SimulationPage> {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<SimulationBloc, SimulationState>(
+      listenWhen: (previous, current) {
+        final enteredEvent =
+            current.status == SimulationStatus.awaitingDecision &&
+            current.view?.activeEvent != null &&
+            (previous.status != SimulationStatus.awaitingDecision ||
+                previous.view?.activeEvent?.id !=
+                    current.view?.activeEvent?.id);
+        final enteredCollapse =
+            current.status == SimulationStatus.collapsed &&
+            previous.status != SimulationStatus.collapsed;
+        return enteredEvent || enteredCollapse;
+      },
       listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        final router = GoRouter.maybeOf(context);
+        final topPath = router?.routerDelegate.currentConfiguration.uri.path;
+
         if (state.status == SimulationStatus.awaitingDecision &&
-            state.view?.activeEvent != null &&
-            ModalRoute.of(context)?.isCurrent == true) {
+            state.view?.activeEvent != null) {
+          if (topPath == AppRoutePaths.economicEvent ||
+              topPath == AppRoutePaths.decisionResult) {
+            return;
+          }
           context.push(
             AppRoutePaths.economicEvent,
             extra: state.view!.activeEvent,
           );
-        } else if (state.status == SimulationStatus.collapsed &&
-            ModalRoute.of(context)?.isCurrent == true) {
+        } else if (state.status == SimulationStatus.collapsed) {
+          if (topPath == AppRoutePaths.financialCollapse) return;
           context.push(AppRoutePaths.financialCollapse);
         }
       },

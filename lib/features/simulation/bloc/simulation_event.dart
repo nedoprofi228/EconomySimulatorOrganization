@@ -110,10 +110,18 @@ class EventChoiceSelected extends SimulationEvent {
   final String eventId;
   final String choiceId;
 
-  const EventChoiceSelected(this.eventId, this.choiceId);
+  /// Оставить симуляцию на паузе для просмотра экрана результата решения
+  /// (до нажатия «Продолжить симуляцию» или возврата на панель).
+  final bool pauseForReview;
+
+  const EventChoiceSelected(
+    this.eventId,
+    this.choiceId, {
+    this.pauseForReview = false,
+  });
 
   @override
-  List<Object?> get props => [eventId, choiceId];
+  List<Object?> get props => [eventId, choiceId, pauseForReview];
 }
 
 /// Внутренний тик таймера (50 мс).
