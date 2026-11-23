@@ -7,10 +7,13 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/forecast_badge.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/model/employee.dart';
+import '../../../engine/reports/staff_shift_forecast.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
+import 'shift_schedule_card.dart';
 
 /// Диалог увольнения сотрудника (T36, макет N06_staff).
 class FireEmployeeSheet extends StatefulWidget {
@@ -64,6 +67,18 @@ class _FireEmployeeSheetState extends State<FireEmployeeSheet> {
     final samePositionCount = employees
         .where((e) => e.position == emp.position)
         .length;
+
+    final impact = analyzeFireImpact(enterprise, emp.id);
+    final posLower = emp.position.toLowerCase();
+    final idLower = emp.id.toLowerCase();
+    final isBaker =
+        posLower.contains('пекарь') ||
+        posLower.contains('baker') ||
+        idLower.contains('baker');
+    final isCashier =
+        posLower.contains('продавец') ||
+        posLower.contains('кассир') ||
+        idLower.contains('cashier');
 
     return AppBottomSheet(
       title: 'Уволить сотрудника',
@@ -198,34 +213,287 @@ class _FireEmployeeSheetState extends State<FireEmployeeSheet> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // Предупреждение о последствиях
+          // Влияние на производство и смены (U03)
           Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: AppColors.danger.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppColors.danger.withValues(alpha: 0.3),
-              ),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.cardBorder),
             ),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: AppColors.danger,
-                  size: 20,
+                const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Влияние на производство и смены',
+                        style: AppTextStyles.titleMedium,
+                      ),
+                    ),
+                    ForecastBadge.forecast(isCompact: true),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    samePositionCount <= 1
-                        ? 'Внимание! Это единственный сотрудник на должности «${emp.position}». Его увольнение может парализовать соответствующий процесс.'
-                        : 'После увольнения на должности «${emp.position}» останется ${samePositionCount - 1} чел.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textPrimary,
+                const SizedBox(height: AppSpacing.sm),
+
+                if (isBaker) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Фонд труда пекарей',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '${impact.laborMinutesBefore.round()} → ${impact.laborMinutesAfter.round()} мин/день',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Нужно по плану',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '${impact.requiredLaborMinutes.round()} мин/день',
+                        style: AppTextStyles.bodyMedium,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Загрузка пекарей',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '${impact.utilizationBeforePct.round()}% → ${impact.utilizationAfterPct.round()}%',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: impact.utilizationAfterPct > 100
+                              ? AppColors.danger
+                              : AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Снижение выпуска',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        impact.estimatedOutputCutPct > 0
+                            ? '~${impact.estimatedOutputCutPct.toStringAsFixed(1)}%'
+                            : '0% (в норме)',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: impact.estimatedOutputCutPct > 0
+                              ? AppColors.danger
+                              : AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (impact.estimatedOutputCutPct > 0) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Оценка потери маржи',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '−${formatMoney(impact.estimatedMonthlyMarginLoss)}/мес.',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const Divider(
+                    height: AppSpacing.md,
+                    color: AppColors.divider,
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Итоговый эффект на прибыль',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '${impact.netMonthlyProfitEffect.isNegative ? '−' : '+'}${formatMoney(impact.netMonthlyProfitEffect.abs())}/мес.',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: impact.netMonthlyProfitEffect.isNegative
+                              ? AppColors.danger
+                              : AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (isCashier && samePositionCount <= 2) ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerLight,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: AppColors.danger,
+                          size: 20,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Внимание: график 2/2 будет нарушен! Из 14 дней в 7 днях смена будет пустой (простой торговой точки).',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Итоговый эффект на прибыль',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '+${formatMoney(impact.netMonthlyProfitEffect)}/мес.',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  if (samePositionCount <= 1) ...[
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.dangerLight,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.danger.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: AppColors.danger,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Внимание! Это единственный сотрудник на должности «${emp.position}».',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.danger,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Итоговый эффект на прибыль',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        '+${formatMoney(impact.netMonthlyProfitEffect)}/мес.',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: AppSpacing.md),
+
+                // Мини-шахматка смен после увольнения
+                ShiftScheduleCard(
+                  schedules: [impact.roleScheduleAfter],
+                  compact: true,
                 ),
               ],
             ),

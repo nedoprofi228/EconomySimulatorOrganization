@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -9,6 +10,7 @@ import '../../../core/format/money_format.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../engine/model/employee.dart';
 import '../../../engine/money.dart';
+import '../../../engine/reports/staff_shift_forecast.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
@@ -16,6 +18,7 @@ import '../cubit/management_state.dart';
 import 'decision_preview_card.dart';
 import 'fire_employee_sheet.dart';
 import 'hire_sheet.dart';
+import 'shift_schedule_card.dart';
 
 /// Вкладка «Персонал и оплата труда» (макет N06_staff, SCREENS.md §24).
 class StaffTab extends StatelessWidget {
@@ -86,11 +89,21 @@ class StaffTab extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
           ],
 
-          // 1. Секция «Штат» с бейджем количества сотрудников
+          // 1. Секция «Штат» с бейджем количества сотрудников и кнопкой справки
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Штат', style: AppTextStyles.headlineMedium),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                icon: const Icon(
+                  Icons.help_outline,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+                tooltip: 'Теория: персонал предприятия (урок 4.1)',
+                onPressed: () => context.push('/book/lesson?id=4.1'),
+              ),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -197,6 +210,87 @@ class StaffTab extends StatelessWidget {
               ),
             );
           }),
+
+          // Блок «Ожидают выхода на работу» (если есть pendingHires)
+          if (enterprise.pendingHires.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            const Text(
+              'Ожидают выхода на работу',
+              style: AppTextStyles.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ...enterprise.pendingHires.map((hire) {
+              final daysLeft =
+                  hire.startDate.dayIndex - enterprise.currentDate.dayIndex;
+              return Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.schedule,
+                        color: AppColors.warning,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(hire.position, style: AppTextStyles.titleMedium),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Оклад ${formatMoney(hire.monthlySalary)} · Выход: ${formatSimDate(hire.startDate)}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningLight,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.warning.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        'через $daysLeft дн.',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+
+          const SizedBox(height: AppSpacing.md),
+
+          // Шахматка смен на 14 дней
+          ShiftScheduleCard(schedules: buildStaffShiftSchedule(enterprise)),
 
           const SizedBox(height: AppSpacing.md),
 
