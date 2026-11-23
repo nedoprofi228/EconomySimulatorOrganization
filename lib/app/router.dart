@@ -57,7 +57,7 @@ abstract final class AppRoutePaths {
   static const String gameSetup = '/simulator/setup';
   static const String crisisDashboard = '/simulator/crisis-dashboard';
   static const String paymentCalendar = '/simulator/payments';
-  static const String decisionResult = '/simulator/decision-result';
+  static const String decisionResult = '/decision-result';
   static const String management = '/simulator/management';
   static const String managementPrices = '/simulator/management/prices';
   static const String managementPurchases = '/simulator/management/purchases';
@@ -204,6 +204,10 @@ GoRouter createAppRouter({
         path: '/event/result',
         redirect: (context, state) => AppRoutePaths.decisionResult,
       ),
+      GoRoute(
+        path: '/simulator/decision-result',
+        redirect: (context, state) => AppRoutePaths.decisionResult,
+      ),
 
       // Root overlays (fullscreenDialog / without bottom bar)
       GoRoute(
@@ -223,6 +227,19 @@ GoRouter createAppRouter({
           fullscreenDialog: true,
           child: EconomicEventPage(
             event: state.extra is GameEvent ? state.extra as GameEvent : null,
+          ),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootKey,
+        path: AppRoutePaths.decisionResult,
+        pageBuilder: (context, state) => MaterialPage(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: DecisionResultPage(
+            result: state.extra is EventComparisonResult
+                ? state.extra as EventComparisonResult
+                : null,
           ),
         ),
       ),
@@ -306,14 +323,6 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'payments',
                     builder: (context, state) => const PaymentCalendarPage(),
-                  ),
-                  GoRoute(
-                    path: 'decision-result',
-                    builder: (context, state) => DecisionResultPage(
-                      result: state.extra is EventComparisonResult
-                          ? state.extra as EventComparisonResult
-                          : null,
-                    ),
                   ),
                   GoRoute(
                     path: 'management',

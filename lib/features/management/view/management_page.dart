@@ -270,77 +270,78 @@ class _ManagementPageState extends State<ManagementPage> {
                     ),
                 ],
               ),
-              body: Stack(
+              body: Column(
                 children: [
-                  Column(
-                    children: [
-                      // Горизонтальные чип-табы
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xs,
-                        ),
-                        color: AppColors.surface,
-                        child: ChipTabs(
-                          items: _tabTitles,
-                          selectedIndex: state.selectedTabIndex,
-                          onSelected: cubit.selectTab,
-                        ),
-                      ),
-                      const Divider(height: 1, color: AppColors.divider),
-
-                      // Содержимое активного таба
-                      Expanded(
-                        child: _buildTabContent(context, sim, state, cubit),
-                      ),
-                    ],
+                  // Горизонтальные чип-табы
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
+                    color: AppColors.surface,
+                    child: ChipTabs(
+                      items: _tabTitles,
+                      selectedIndex: state.selectedTabIndex,
+                      onSelected: cubit.selectTab,
+                    ),
                   ),
+                  const Divider(height: 1, color: AppColors.divider),
 
-                  // Плавающая кнопка применения решений внизу
-                  Positioned(
-                    left: AppSpacing.md,
-                    right: AppSpacing.md,
-                    bottom: AppSpacing.md,
+                  // Содержимое активного таба
+                  Expanded(child: _buildTabContent(context, sim, state, cubit)),
+
+                  // Фиксированная нижняя панель с кнопкой применения решений
+                  Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      border: Border(
+                        top: BorderSide(color: AppColors.cardBorder, width: 1),
+                      ),
+                    ),
                     child: SafeArea(
-                      child: ElevatedButton(
-                        onPressed: state.hasChanges
-                            ? () {
-                                cubit.applyDecisions(simBloc);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Решения приняты и вступят в силу со следующего дня',
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: ElevatedButton(
+                          onPressed: state.hasChanges
+                              ? () {
+                                  cubit.applyDecisions(simBloc);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Решения приняты и вступят в силу со следующего дня',
+                                      ),
+                                      duration: Duration(seconds: 2),
                                     ),
-                                    duration: Duration(seconds: 2),
-                                  ),
-                                );
-                              }
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: AppColors.cardBorder,
-                          disabledForegroundColor: AppColors.textMuted,
-                          minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 4,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.check, size: 20),
-                            const SizedBox(width: AppSpacing.xs),
-                            Text(
-                              'Применить со следующего дня',
-                              style: AppTextStyles.titleMedium.copyWith(
-                                color: state.hasChanges
-                                    ? Colors.white
-                                    : AppColors.textMuted,
-                                fontWeight: FontWeight.bold,
-                              ),
+                                  );
+                                }
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.textOnPrimary,
+                            disabledBackgroundColor: AppColors.cardBorder,
+                            disabledForegroundColor: AppColors.textMuted,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ],
+                            elevation: 0,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.check, size: 20),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                'Применить со следующего дня',
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  color: state.hasChanges
+                                      ? AppColors.textOnPrimary
+                                      : AppColors.textMuted,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

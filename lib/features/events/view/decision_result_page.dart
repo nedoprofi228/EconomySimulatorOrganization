@@ -64,10 +64,12 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
         : '15 апреля 2026';
 
     final event = comparison.event;
-    final choice = event.choices.firstWhere(
-      (c) => c.id == comparison.selectedChoiceId,
-      orElse: () => event.choices.first,
-    );
+    final choice = event.choices.isEmpty
+        ? null
+        : event.choices.firstWhere(
+            (c) => c.id == comparison.selectedChoiceId,
+            orElse: () => event.choices.first,
+          );
 
     final withDec = comparison.withDecision;
     final deltaVsDefault = comparison.deltaVsDefaultNetProfit;
@@ -81,7 +83,7 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
 
     // Текст долгосрочного эффекта
     final longTermText =
-        choice.explanation ??
+        choice?.explanation ??
         'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
 
     return Scaffold(
@@ -121,7 +123,7 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
               StatusBanner(
                 type: StatusBannerType.success,
                 title: 'Решение применено',
-                message: choice.description ?? choice.title,
+                message: choice?.description ?? choice?.title ?? 'Решение',
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -288,14 +290,12 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
 
                   // Возвращаемся на панель предприятия
                   try {
+                    context.go(AppRoutePaths.simulator);
+                  } catch (_) {
                     final nav = Navigator.of(context);
                     if (nav.canPop()) {
                       nav.pop();
-                    } else {
-                      context.go(AppRoutePaths.simulator);
                     }
-                  } catch (_) {
-                    // Безопасное завершение при отсутствии роутера в тестовом окружении
                   }
                 },
                 icon: const Icon(Icons.play_arrow_rounded),

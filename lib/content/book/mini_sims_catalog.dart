@@ -1,3 +1,4 @@
+import '../../core/format/money_format.dart';
 import '../../engine/formulas/costs.dart';
 import '../../engine/formulas/fixed_assets.dart';
 import '../../engine/formulas/investments.dart';
@@ -152,8 +153,9 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         condition: (inputs, outputs) => (inputs['Q'] ?? 650) > 650,
         textBuilder: (inputs, outputs) {
           final fixedUnit = outputs['fixed_per_unit']?.valueOrNull as Money?;
+          final fixedStr = fixedUnit != null ? formatMoney(fixedUnit) : '0 Br';
           return 'Постоянные затраты распределились на большее число изделий: '
-              'постоянная часть на штуку упала до ${fixedUnit ?? '0'} Br. '
+              'постоянная часть на штуку упала до $fixedStr. '
               'Но выгода будет только при наличии спроса — непроданное уйдёт в порчу.';
         },
       ),
@@ -161,7 +163,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         condition: (inputs, outputs) => (inputs['Q'] ?? 650) < 650,
         textBuilder: (inputs, outputs) {
           final unitCost = outputs['unit_cost']?.valueOrNull as Money?;
-          return 'Те же постоянные затраты легли на меньший выпуск: себестоимость единицы выросла до ${unitCost ?? '0'} Br.';
+          final costStr = unitCost != null ? formatMoney(unitCost) : '0 Br';
+          return 'Те же постоянные затраты легли на меньший выпуск: себестоимость единицы выросла до $costStr.';
         },
       ),
       MiniSimConclusion(
@@ -345,7 +348,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
           final q0 = outputs['break_even_q']?.valueOrNull as int?;
           final q = (inputs['Q'] ?? 18800).round();
           final deficit = q0 != null ? q0 - q : 0;
-          return 'Продаж не хватает до безубыточности: нужно продать ещё $deficit шт. Текущий убыток: ${profit?.abs() ?? 0} Br.';
+          final profitStr = profit != null ? formatMoney(profit.abs()) : '0 Br';
+          return 'Продаж не хватает до безубыточности: нужно продать ещё $deficit шт. Текущий убыток: $profitStr.';
         },
       ),
       MiniSimConclusion(
@@ -530,7 +534,10 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
           final newQ = outputs['new_demand']?.valueOrNull as int?;
           final q0 = (inputs['Q0'] ?? 280).round();
           final totalMargin = outputs['total_margin']?.valueOrNull as Money?;
-          return 'Новый спрос: $newQ шт./день (было $q0 шт.). Суммарный маржинальный доход: ${totalMargin ?? '0'} Br в день.';
+          final marginStr = totalMargin != null
+              ? formatMoney(totalMargin)
+              : '0 Br';
+          return 'Новый спрос: $newQ шт./день (было $q0 шт.). Суммарный маржинальный доход: $marginStr в день.';
         },
       ),
     ],
@@ -596,19 +603,19 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         key: 'linear_annual',
         label: 'Линейная амортизация (год)',
         unit: 'Br/год',
-        formulaId: 'F060',
+        formulaId: 'F069',
       ),
       MiniSimOutput(
         key: 'linear_monthly',
         label: 'Линейная амортизация (месяц)',
         unit: 'Br/мес',
-        formulaId: 'F060',
+        formulaId: 'F072',
       ),
       MiniSimOutput(
         key: 'total_depreciable',
         label: 'Амортизируемая стоимость',
         unit: 'Br',
-        formulaId: 'F055',
+        formulaId: 'F074',
       ),
     ],
     calculate: (inputs) {
@@ -659,7 +666,9 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         textBuilder: (inputs, outputs) {
           final annual = outputs['linear_annual']?.valueOrNull as Money?;
           final monthly = outputs['linear_monthly']?.valueOrNull as Money?;
-          return 'При линейном методе амортизация списывается равными долями: ${annual ?? '0'} Br в год (${monthly ?? '0'} Br/мес.). '
+          final annualStr = annual != null ? formatMoney(annual) : '0 Br';
+          final monthlyStr = monthly != null ? formatMoney(monthly) : '0 Br';
+          return 'При линейном методе амортизация списывается равными долями: $annualStr в год ($monthlyStr/мес.). '
               'Амортизация не требует денежных выплат, но входит в себестоимость.';
         },
       ),
@@ -796,7 +805,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         condition: (inputs, outputs) => true,
         textBuilder: (inputs, outputs) {
           final money = outputs['norm_money']?.valueOrNull as Money?;
-          return 'Норматив запаса: ${money ?? '0'} Br. Столько денежных средств постоянно связано в запасе этого материала.';
+          final moneyStr = money != null ? formatMoney(money) : '0 Br';
+          return 'Норматив запаса: $moneyStr. Столько денежных средств постоянно связано в запасе этого материала.';
         },
       ),
     ],
@@ -1048,7 +1058,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         condition: (inputs, outputs) => true,
         textBuilder: (inputs, outputs) {
           final net = outputs['net_profit']?.valueOrNull as Money?;
-          return 'Чистая прибыль предприятия: ${net ?? '0'} Br. Предприятие эффективно окупает затраты.';
+          final netStr = net != null ? formatMoney(net) : '0 Br';
+          return 'Чистая прибыль предприятия: $netStr. Предприятие эффективно окупает затраты.';
         },
       ),
     ],
@@ -1157,7 +1168,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         },
         textBuilder: (inputs, outputs) {
           final maxGap = outputs['max_gap']?.valueOrNull as Money?;
-          return 'Кассовый разрыв (${maxGap ?? '0'} Br) превышает лимит овердрафта: платежи будут заблокированы.';
+          final gapStr = maxGap != null ? formatMoney(maxGap) : '0 Br';
+          return 'Кассовый разрыв ($gapStr) превышает лимит овердрафта: платежи будут заблокированы.';
         },
       ),
       MiniSimConclusion(
@@ -1167,14 +1179,16 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         },
         textBuilder: (inputs, outputs) {
           final maxGap = outputs['max_gap']?.valueOrNull as Money?;
-          return 'Разрыв ${maxGap ?? '0'} Br успешно закрывается овердрафтом. Проценты составят небольшую сумму.';
+          final gapStr = maxGap != null ? formatMoney(maxGap) : '0 Br';
+          return 'Разрыв $gapStr успешно закрывается овердрафтом. Проценты составят небольшую сумму.';
         },
       ),
       MiniSimConclusion(
         condition: (inputs, outputs) => true,
         textBuilder: (inputs, outputs) {
           final minCash = outputs['min_cash']?.valueOrNull as Money?;
-          return 'Денег хватает на все обязательства. Минимальный остаток месяца: ${minCash ?? '0'} Br.';
+          final cashStr = minCash != null ? formatMoney(minCash) : '0 Br';
+          return 'Денег хватает на все обязательства. Минимальный остаток месяца: $cashStr.';
         },
       ),
     ],
@@ -1327,7 +1341,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         textBuilder: (inputs, outputs) {
           final npv = outputs['npv']?.valueOrNull as Money?;
           final r = inputs['r'] ?? 14.0;
-          return 'Проект окупает вложения и приносит сверх требуемой ставки $r% ещё ${npv ?? '0'} Br чистой приведённой стоимости.';
+          final npvStr = npv != null ? formatMoney(npv) : '0 Br';
+          return 'Проект окупает вложения и приносит сверх требуемой ставки $r% ещё $npvStr чистой приведённой стоимости.';
         },
       ),
       MiniSimConclusion(
@@ -1338,7 +1353,8 @@ final List<MiniSimDefinition> kMiniSimsCatalog = [
         textBuilder: (inputs, outputs) {
           final npv = outputs['npv']?.valueOrNull as Money?;
           final r = inputs['r'] ?? 14.0;
-          return 'При ставке $r% проект не окупается: дисконтированные поступления меньше вложений на ${npv?.abs() ?? '0'} Br.';
+          final npvStr = npv != null ? formatMoney(npv.abs()) : '0 Br';
+          return 'При ставке $r% проект не окупается: дисконтированные поступления меньше вложений на $npvStr.';
         },
       ),
       MiniSimConclusion(

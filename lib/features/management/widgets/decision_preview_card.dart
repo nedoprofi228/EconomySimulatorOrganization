@@ -72,31 +72,29 @@ class DecisionPreviewCard extends StatelessWidget {
           if (isPricesTab) ...[
             ValueRow(
               label: 'Выручка без НДС',
-              previousValue:
-                  '${formatMoney(base.totalRevenue.netFromGross(1000))} Br',
-              newValue:
-                  '${formatMoney(draft.totalRevenue.netFromGross(1000))} Br',
+              previousValue: formatMoney(base.totalRevenue.netFromGross(1000)),
+              newValue: formatMoney(draft.totalRevenue.netFromGross(1000)),
               isPositiveDelta: draft.totalRevenue >= base.totalRevenue,
             ),
             ValueRow(
               label: 'Маржинальный доход',
-              previousValue: '${formatMoney(_calcGrossMargin(base))} Br',
-              newValue: '${formatMoney(_calcGrossMargin(draft))} Br',
+              previousValue: formatMoney(_calcGrossMargin(base)),
+              newValue: formatMoney(_calcGrossMargin(draft)),
               isPositiveDelta:
                   _calcGrossMargin(draft) >= _calcGrossMargin(base),
             ),
           ],
           ValueRow(
             label: 'Чистая прибыль',
-            previousValue: '${formatMoney(base.totalNetProfit)} Br',
-            newValue: '${formatMoney(draft.totalNetProfit)} Br',
+            previousValue: formatMoney(base.totalNetProfit),
+            newValue: formatMoney(draft.totalNetProfit),
             isPositiveDelta: profitDeltaPositive,
             isEmphasized: true,
           ),
           ValueRow(
             label: isPricesTab ? 'Деньги на конец' : 'Деньги на конец периода',
-            previousValue: '${formatMoney(base.endCash)} Br',
-            newValue: '${formatMoney(draft.endCash)} Br',
+            previousValue: formatMoney(base.endCash),
+            newValue: formatMoney(draft.endCash),
             isPositiveDelta: cashDeltaPositive,
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -121,8 +119,8 @@ class DecisionPreviewCard extends StatelessWidget {
 
     return ValueRow(
       label: product.name,
-      previousValue: '${formatMoney(curMargin)} Br',
-      newValue: '${formatMoney(curMargin)} Br',
+      previousValue: formatMoney(curMargin),
+      newValue: formatMoney(curMargin),
       padding: const EdgeInsets.symmetric(vertical: 2),
     );
   }

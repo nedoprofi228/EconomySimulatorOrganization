@@ -166,7 +166,7 @@ class PricesTab extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isModified
-                          ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} Br · с НДС'
+                          ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} · с НДС'
                           : 'Без изменений',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: isModified
@@ -186,8 +186,7 @@ class PricesTab extends StatelessWidget {
                 max: 15.0,
                 step: 0.10,
                 unit: 'Br',
-                formatter: (val) =>
-                    '${formatMoney(Money((val * 100).round()))} Br',
+                formatter: (val) => formatMoney(Money((val * 100).round())),
                 onChanged: (val) {
                   final kopecks = (val * 100).round();
                   cubit.setRetailPrice(product.id, Money(kopecks));
@@ -212,7 +211,7 @@ class PricesTab extends StatelessWidget {
 
             ValueRow(
               label: 'Новая цена без НДС',
-              value: '${formatMoney(draftNet)} Br',
+              value: formatMoney(draftNet),
               isEmphasized: true,
             ),
 
@@ -231,14 +230,14 @@ class PricesTab extends StatelessWidget {
 
             ValueRow(
               label: 'Маржа на ед.',
-              previousValue: '${formatMoney(baseUnitMargin)} Br',
-              newValue: '${formatMoney(draftUnitMargin)} Br',
+              previousValue: formatMoney(baseUnitMargin),
+              newValue: formatMoney(draftUnitMargin),
               isPositiveDelta: draftUnitMargin >= baseUnitMargin,
             ),
             ValueRow(
               label: 'Маржинальный доход в день',
-              previousValue: '${formatMoney(baseDailyMargin)} Br',
-              newValue: '${formatMoney(draftDailyMargin)} Br',
+              previousValue: formatMoney(baseDailyMargin),
+              newValue: formatMoney(draftDailyMargin),
               isPositiveDelta: draftDailyMargin >= baseDailyMargin,
             ),
           ],

@@ -333,13 +333,24 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.textOnPrimary,
+                      elevation: 0,
+                    ),
                     onPressed: _selectedChoiceId.isNotEmpty && sim != null
                         ? () => _applyDecision(context, event, sim)
                         : null,
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text(
+                    icon: const Icon(
+                      Icons.check_rounded,
+                      color: AppColors.textOnPrimary,
+                    ),
+                    label: Text(
                       'Принять решение',
-                      style: AppTextStyles.titleMedium,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: AppColors.textOnPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -420,7 +431,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                         ),
                       ),
                       child: Text(
-                        event.severity?.toUpperCase() ?? 'СОБЫТИЕ',
+                        _formatCategoryBadge(event),
                         style: AppTextStyles.labelSmall.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
@@ -469,7 +480,43 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     );
 
     // 3. Открываем экран результата решения (05_decision_result)
-    context.push(AppRoutePaths.decisionResult, extra: comparison);
+    context.pushReplacement(AppRoutePaths.decisionResult, extra: comparison);
+  }
+
+  String _formatCategoryBadge(GameEvent event) {
+    final raw = (event.category ?? event.severity ?? '').toLowerCase().trim();
+    switch (raw) {
+      case 'opportunity':
+        return 'Возможность';
+      case 'risk':
+      case 'warning':
+        return 'Риск';
+      case 'crisis':
+      case 'critical':
+        return 'Кризис';
+      case 'market':
+      case 'demand':
+        return 'Рынок';
+      case 'tax':
+      case 'taxes':
+        return 'Налоги';
+      case 'staff':
+        return 'Персонал';
+      case 'equipment':
+        return 'Оборудование';
+      case 'supply':
+        return 'Снабжение';
+      case 'finance':
+        return 'Финансы';
+      case 'tariff':
+        return 'Тарифы';
+      case 'calendar':
+        return 'Календарь';
+      case 'info':
+        return 'Информация';
+      default:
+        return raw.isNotEmpty ? raw.toUpperCase() : 'СОБЫТИЕ';
+    }
   }
 
   void _showLessonInfoSheet(

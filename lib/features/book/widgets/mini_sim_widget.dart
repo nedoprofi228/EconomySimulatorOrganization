@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/format/money_format.dart';
 import '../../../engine/formulas/result.dart';
 import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
@@ -260,7 +261,7 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
                               border: Border.all(color: AppColors.cardBorder),
                             ),
                             child: Text(
-                              '${input.step < 1 ? currentVal.toStringAsFixed(2) : currentVal.round()} ${input.unit}',
+                              _formatInputValue(currentVal, input),
                               style: AppTextStyles.labelSmall.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
@@ -529,14 +530,56 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
 
   String _formatValue(dynamic val, String unit) {
     if (val is Money) {
-      return '$val $unit'.trim();
+      final showKopecks = val.kopecks % 100 != 0;
+      final formatted = formatMoney(val, showKopecks: showKopecks, symbol: '');
+      if (unit.isEmpty) {
+        return '$formatted Br';
+      }
+      return '$formatted $unit'.trim();
     }
     if (val is double) {
-      return '${val.toStringAsFixed(2)} $unit'.trim();
+      final isWhole = (val - val.truncateToDouble()).abs() < 1e-6;
+      final formatted = isWhole
+          ? _formatInt(val.toInt())
+          : val.toStringAsFixed(2).replaceAll('.', ',');
+      return '$formatted $unit'.trim();
     }
     if (val is int) {
-      return '$val $unit'.trim();
+      return '${_formatInt(val)} $unit'.trim();
     }
     return '$val $unit'.trim();
+  }
+
+  static String _formatInt(int val) {
+    final s = val.toString();
+    if (s.length <= 3) return s;
+    final buffer = StringBuffer();
+    final offset = s.length % 3;
+    if (offset > 0) {
+      buffer.write(s.substring(0, offset));
+    }
+    for (var i = offset; i < s.length; i += 3) {
+      if (buffer.isNotEmpty) {
+        buffer.write(' ');
+      }
+      buffer.write(s.substring(i, i + 3));
+    }
+    return buffer.toString();
+  }
+
+  String _formatInputValue(double value, MiniSimInput input) {
+    if (input.unit == 'Br' ||
+        input.unit == 'Br/мес' ||
+        input.unit == 'Br/год') {
+      final showKopecks = input.step < 1 && ((value * 100).round() % 100 != 0);
+      final m = Money.fromByn(value);
+      final formatted = formatMoney(m, showKopecks: showKopecks, symbol: '');
+      return '$formatted ${input.unit}'.trim();
+    }
+    if (input.step < 1) {
+      return '${value.toStringAsFixed(2).replaceAll('.', ',')} ${input.unit}'
+          .trim();
+    }
+    return '${_formatInt(value.round())} ${input.unit}'.trim();
   }
 }

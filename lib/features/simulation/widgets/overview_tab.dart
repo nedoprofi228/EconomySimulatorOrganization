@@ -42,7 +42,7 @@ class OverviewTab extends StatelessWidget {
                   Expanded(
                     child: KpiCard(
                       title: 'Выручка без НДС',
-                      value: formatMoney(view.dailyRevenue),
+                      value: formatMoney(view.monthRevenueNet),
                       subtitle:
                           '${_monthName(view.date.month)} ${view.date.year}',
                       icon: Icons.payments_outlined,

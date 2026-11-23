@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../../engine/accounting/accounts.dart';
+import '../../../engine/accounting/statements.dart';
 import '../../../engine/calendar.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
@@ -18,6 +19,8 @@ class SimView extends Equatable {
   final Money cash;
   final Money dailyRevenue;
   final Money netProfitMonth;
+  final Money monthRevenueNet;
+  final double rosMonth;
   final CrisisLevel crisisLevel;
   final List<FeedItem> recentFeed;
   final GameEvent? activeEvent;
@@ -36,6 +39,8 @@ class SimView extends Equatable {
     required this.cash,
     required this.dailyRevenue,
     required this.netProfitMonth,
+    this.monthRevenueNet = Money.zero,
+    this.rosMonth = 0.0,
     required this.crisisLevel,
     required this.recentFeed,
     this.activeEvent,
@@ -63,8 +68,21 @@ class SimView extends Equatable {
       dRev = dRev + (price * sold);
     }
 
-    final bal99 = ent.ledger.getBalance(Account.a99);
-    final profit99 = bal99.credit - bal99.debit;
+    final startOfMonth = SimDate(
+      ent.currentDate.year,
+      ent.currentDate.month,
+      1,
+    );
+    final pnl = generateIncomeStatement(
+      ent.ledger,
+      from: startOfMonth,
+      to: ent.currentDate,
+    );
+    final monthRevenueNet = pnl.revenueNet;
+    final netProfitMonth = pnl.netProfit;
+    final rosMonth = monthRevenueNet > Money.zero
+        ? (netProfitMonth.kopecks / monthRevenueNet.kopecks * 100)
+        : 0.0;
 
     // Расчёт времени суток из dayProgress: день с 08:00 до 20:00 (12 рабочих часов)
     final totalMinutes =
@@ -97,7 +115,9 @@ class SimView extends Equatable {
       timeOfDay: timeStr,
       cash: totalCash,
       dailyRevenue: dRev,
-      netProfitMonth: profit99,
+      netProfitMonth: netProfitMonth,
+      monthRevenueNet: monthRevenueNet,
+      rosMonth: rosMonth,
       crisisLevel: ent.crisisLevel,
       recentFeed: recentFeed,
       activeEvent: sim.pendingEvent,
@@ -119,6 +139,8 @@ class SimView extends Equatable {
     cash,
     dailyRevenue,
     netProfitMonth,
+    monthRevenueNet,
+    rosMonth,
     crisisLevel,
     recentFeed.length,
     activeEvent?.id,

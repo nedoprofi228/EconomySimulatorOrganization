@@ -27,7 +27,7 @@ class HomeDashboardView extends StatelessWidget {
         ? formatMoney(view.cash, kopecks: false)
         : '0 Br';
     final revenueAmount = view != null
-        ? formatMoney(view.dailyRevenue, kopecks: false)
+        ? formatMoney(view.monthRevenueNet, kopecks: false)
         : '0 Br';
     final netProfitAmount = view != null
         ? formatMoney(view.netProfitMonth, kopecks: false)
@@ -102,7 +102,9 @@ class HomeDashboardView extends StatelessWidget {
                   Expanded(
                     child: KpiCard(
                       title: 'Рентабельность продаж',
-                      value: '10,1%',
+                      value: view != null
+                          ? '${view.rosMonth.toStringAsFixed(1).replaceAll('.', ',')}%'
+                          : '0,0%',
                       subtitle: monthName,
                       icon: Icons.percent_rounded,
                     ),

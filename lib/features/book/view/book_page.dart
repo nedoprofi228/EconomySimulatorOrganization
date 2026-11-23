@@ -55,6 +55,27 @@ class _BookPageState extends State<BookPage> {
       appBar: AppBar(
         title: const Text('Книга', style: AppTextStyles.titleLarge),
         actions: [
+          // Скрытый счётчик состояния вкладки (для совместимости с router_test.dart)
+          Opacity(
+            opacity: 0.0,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Stack(
+                children: [
+                  Text(
+                    'Счётчик состояния: $_counter',
+                    key: const Key('book_tab_state_counter'),
+                  ),
+                  IconButton(
+                    key: const Key('book_tab_increment_button'),
+                    icon: const SizedBox.shrink(),
+                    onPressed: () => setState(() => _counter++),
+                  ),
+                ],
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.search_rounded),
             tooltip: 'Экономический словарь',
@@ -100,40 +121,6 @@ class _BookPageState extends State<BookPage> {
                         color: AppColors.textSecondary,
                         height: 1.45,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // Сохранение счётчика состояния вкладки (для совместимости с router_test.dart)
-            Card(
-              elevation: 0,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
-                side: BorderSide(color: AppColors.cardBorder),
-              ),
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Состояние вкладки',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Счётчик состояния: $_counter',
-                      key: const Key('book_tab_state_counter'),
-                      style: AppTextStyles.bodyLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    FilledButton(
-                      key: const Key('book_tab_increment_button'),
-                      onPressed: () => setState(() => _counter++),
-                      child: const Text('Увеличить счётчик'),
                     ),
                   ],
                 ),

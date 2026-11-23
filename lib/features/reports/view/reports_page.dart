@@ -302,6 +302,8 @@ class _ReportsPageState extends State<ReportsPage> {
                     1 => MarginReportTab(
                       statement: margin,
                       periodName: periodLabel,
+                      ledger: enterprise?.ledger,
+                      incomeStatement: pnl,
                     ),
                     2 => CashFlowReportTab(
                       statement: cashFlow,
