@@ -16,140 +16,214 @@ class ObligationsCalendar {
   ) {
     final list = <Obligation>[];
 
-    // 1. Постоянные ежемесячные расходы (§11.6)
+    // 1. Постоянные ежемесячные расходы (§11.6, F04)
     if (enterprise.areFixedExpensesEnabled) {
-      if (date.day == 1) {
+      for (final exp in enterprise.preset.fixedExpenses) {
+        if (date.day == exp.paymentDueDay) {
+          final isMaintenance = exp.name.toLowerCase().contains('то');
+          if (isMaintenance &&
+              !(enterprise.equipmentMaintenanceEnabled['all'] ?? true)) {
+            continue;
+          }
+
+          var amountGross = exp.amountGross;
+          final isRent =
+              exp.name.toLowerCase().contains('аренда') ||
+              exp.name.toLowerCase().contains('rent');
+          final isUtilities =
+              exp.name.toLowerCase().contains('коммунал') ||
+              exp.name.toLowerCase().contains('utilities');
+
+          if (isRent) {
+            final rentMult =
+                (enterprise.tariffMultipliers['rent'] ??
+                    enterprise.tariffMultipliers['all'] ??
+                    1.0) *
+                enterprise.inflationMultiplier;
+            amountGross = amountGross.multiplyRate(rentMult);
+          } else if (isUtilities) {
+            final utilMult =
+                (enterprise.tariffMultipliers['utilities'] ??
+                    enterprise.tariffMultipliers['all'] ??
+                    1.0) *
+                enterprise.inflationMultiplier;
+            amountGross = amountGross.multiplyRate(utilMult);
+          }
+
+          final obType = isRent
+              ? ObligationType.rent
+              : (exp.name.toLowerCase().contains('маркетинг')
+                    ? ObligationType.marketing
+                    : (exp.name.toLowerCase().contains('бухгалтерия')
+                          ? ObligationType.accountingService
+                          : (isUtilities
+                                ? ObligationType.utilities
+                                : (isMaintenance
+                                      ? ObligationType.maintenance
+                                      : ObligationType.telecomAndSoftware))));
+
+          final desc = exp.name.toLowerCase().contains('маркетинг')
+              ? 'Расходы на маркетинг'
+              : exp.name;
+
+          list.add(
+            Obligation(
+              id: '${obType.name}_${date.year}_${date.month}',
+              description: desc,
+              type: obType,
+              dueDate: date,
+              originalAmount: amountGross,
+            ),
+          );
+        }
+      }
+    }
+
+    // 2. Аннуитетные платежи по кредитам 5-го числа (§11.7, F04)
+    for (final loan in enterprise.loans) {
+      if (date.day == loan.paymentDay &&
+          loan.remainingPrincipal > Money.zero &&
+          loan.remainingMonths > 0) {
+        final loanDesc = enterprise.loans.length > 1
+            ? 'Аннуитетный платёж по кредиту (${loan.id})'
+            : 'Аннуитетный платёж по кредиту';
         list.add(
           Obligation(
-            id: 'marketing_${date.year}_${date.month}',
-            description: 'Расходы на маркетинг',
-            type: ObligationType.marketing,
+            id: 'loan_annuity_${loan.id}_${date.year}_${date.month}',
+            description: loanDesc,
+            type: ObligationType.loanAnnuity,
             dueDate: date,
-            originalAmount: const Money(30000), // 300.00 Br
-          ),
-        );
-      } else if (date.day == 5) {
-        list.add(
-          Obligation(
-            id: 'rent_${date.year}_${date.month}',
-            description: 'Аренда 100 м²',
-            type: ObligationType.rent,
-            dueDate: date,
-            originalAmount: const Money(350000), // 3 500.00 Br
-          ),
-        );
-      } else if (date.day == 10) {
-        list.add(
-          Obligation(
-            id: 'accounting_${date.year}_${date.month}',
-            description: 'Бухгалтерия на аутсорсе',
-            type: ObligationType.accountingService,
-            dueDate: date,
-            originalAmount: const Money(70000), // 700.00 Br
-          ),
-        );
-        list.add(
-          Obligation(
-            id: 'telecom_${date.year}_${date.month}',
-            description: 'Связь, касса, ПО, санобработка',
-            type: ObligationType.telecomAndSoftware,
-            dueDate: date,
-            originalAmount: const Money(48000), // 480.00 Br
-          ),
-        );
-      } else if (date.day == 15) {
-        list.add(
-          Obligation(
-            id: 'utilities_${date.year}_${date.month}',
-            description: 'Коммунальные + базовая электроэнергия',
-            type: ObligationType.utilities,
-            dueDate: date,
-            originalAmount: const Money(132000), // 1 320.00 Br
-          ),
-        );
-      } else if (date.day == 20) {
-        list.add(
-          Obligation(
-            id: 'maintenance_${date.year}_${date.month}',
-            description: 'Плановое ТО оборудования',
-            type: ObligationType.maintenance,
-            dueDate: date,
-            originalAmount: const Money(20000), // 200.00 Br
+            originalAmount: loan.monthlyAnnuity,
+            metadata: {'loanId': loan.id, 'accountCode': loan.accountCode},
           ),
         );
       }
     }
 
-    // 2. Аннуитетный платёж по кредиту 5-го числа (§11.7)
-    if (date.day == 5 && enterprise.loanPrincipal > Money.zero) {
-      list.add(
-        Obligation(
-          id: 'loan_annuity_${date.year}_${date.month}',
-          description: 'Аннуитетный платёж по кредиту',
-          type: ObligationType.loanAnnuity,
-          dueDate: date,
-          originalAmount: const Money(102533), // 1 025.33 Br
-        ),
-      );
-    }
+    // 3. Выплаты по оплате труда и налогам (§5, §11.5, F04)
+    final totalFOT = enterprise.employees.fold<Money>(
+      Money.zero,
+      (sum, e) => sum + e.monthlySalary,
+    );
 
-    // 3. Выплаты по оплате труда и налогам (§5, §11.5)
     if (date.day == 20) {
-      // Аванс 40% от ФОТ (11 400 * 0.4 = 4 560 Br)
-      list.add(
-        Obligation(
-          id: 'payroll_advance_${date.year}_${date.month}',
-          description: 'Аванс по заработной плате (40%)',
-          type: ObligationType.payrollAdvance,
-          dueDate: date,
-          originalAmount: const Money(456000), // 4 560.00 Br
-        ),
-      );
+      // Аванс по заработной плате: advanceShare * ФОТ
+      final advanceShare = enterprise.settings.payroll.advanceShare;
+      final advanceAmount = totalFOT.multiplyRate(advanceShare);
+      if (advanceAmount > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'payroll_advance_${date.year}_${date.month}',
+            description:
+                'Аванс по заработной плате (${(advanceShare * 100).round()}%)',
+            type: ObligationType.payrollAdvance,
+            dueDate: date,
+            originalAmount: advanceAmount,
+          ),
+        );
+      }
     } else if (date.day == 5) {
       // Окончательный расчёт за предыдущий месяц:
-      // Зарплата на руки: 5 244 Br
-      // Подоходный: 1 482 Br
-      // ФСЗН: 3 990 Br
-      // Белгосстрах: 68.40 Br
-      list.add(
-        Obligation(
-          id: 'payroll_salary_${date.year}_${date.month}',
-          description: 'Заработная плата (окончательный расчёт)',
-          type: ObligationType.payrollSalary,
-          dueDate: date,
-          originalAmount: const Money(524400), // 5 244.00 Br
-        ),
-      );
-      list.add(
-        Obligation(
-          id: 'payroll_pit_${date.year}_${date.month}',
-          description: 'Подоходный налог с заработной платы',
-          type: ObligationType.payrollIncomeTax,
-          dueDate: date,
-          originalAmount: const Money(148200), // 1 482.00 Br
-        ),
-      );
-      list.add(
-        Obligation(
-          id: 'payroll_fszn_${date.year}_${date.month}',
-          description: 'Взносы в ФСЗН (34% + 1%)',
-          type: ObligationType.payrollFszn,
-          dueDate: date,
-          originalAmount: const Money(399000), // 3 990.00 Br
-        ),
-      );
-      list.add(
-        Obligation(
-          id: 'payroll_insurance_${date.year}_${date.month}',
-          description: 'Страховые взносы в Белгосстрах (0,6%)',
-          type: ObligationType.payrollInsurance,
-          dueDate: date,
-          originalAmount: const Money(6840), // 68.40 Br
-        ),
-      );
+      // Проверяем реальные кредитовые сальдо счетов 70, 68.Подоходный, 69, 76.Белгосстрах
+      final bal70 = enterprise.ledger.getBalance(Account.a70);
+      final net70 = bal70.credit - bal70.debit;
+      final balPit = enterprise.ledger.getBalance(Account.a68Pit);
+      final netPit = balPit.credit - balPit.debit;
+      final balFszn = enterprise.ledger.getBalance(Account.a69);
+      final netFszn = balFszn.credit - balFszn.debit;
+      final balIns = enterprise.ledger.getBalance(Account.a76Insurance);
+      final netIns = balIns.credit - balIns.debit;
+
+      final isCurrentOrPastMonth =
+          date.year == enterprise.currentDate.year &&
+          date.month == enterprise.currentDate.month;
+
+      final salaryToHand = (isCurrentOrPastMonth && net70 > Money.zero)
+          ? net70
+          : totalFOT.multiplyRate(0.46);
+      final pitAmount = (isCurrentOrPastMonth && netPit > Money.zero)
+          ? netPit
+          : totalFOT.multiplyRate(0.13);
+      final fsznAmount = (isCurrentOrPastMonth && netFszn > Money.zero)
+          ? netFszn
+          : totalFOT.multiplyRate(0.35);
+      final insAmount = (isCurrentOrPastMonth && netIns > Money.zero)
+          ? netIns
+          : totalFOT.multiplyRate(0.006);
+
+      if (salaryToHand > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'payroll_salary_${date.year}_${date.month}',
+            description: 'Заработная плата (окончательный расчёт)',
+            type: ObligationType.payrollSalary,
+            dueDate: date,
+            originalAmount: salaryToHand,
+          ),
+        );
+      }
+      if (pitAmount > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'payroll_pit_${date.year}_${date.month}',
+            description: 'Подоходный налог с заработной платы',
+            type: ObligationType.payrollIncomeTax,
+            dueDate: date,
+            originalAmount: pitAmount,
+          ),
+        );
+      }
+      if (fsznAmount > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'payroll_fszn_${date.year}_${date.month}',
+            description: 'Взносы в ФСЗН (34% + 1%)',
+            type: ObligationType.payrollFszn,
+            dueDate: date,
+            originalAmount: fsznAmount,
+          ),
+        );
+      }
+      if (insAmount > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'payroll_insurance_${date.year}_${date.month}',
+            description: 'Страховые взносы в Белгосстрах (0,6%)',
+            type: ObligationType.payrollInsurance,
+            dueDate: date,
+            originalAmount: insAmount,
+          ),
+        );
+      }
     }
 
-    // 4. Поставки сырья (заказы с наступившим сроком оплаты)
+    // 4. Налоги за закрытый период 22-го числа (§3, §4, F01, F04)
+    if (date.day == 22) {
+      if (enterprise.vatPayableForClosedPeriod > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'tax_vat_${date.year}_${date.month}',
+            description: 'Уплата НДС в бюджет за закрытый период',
+            type: ObligationType.vatTax,
+            dueDate: date,
+            originalAmount: enterprise.vatPayableForClosedPeriod,
+          ),
+        );
+      }
+      if (enterprise.incomeTaxPayableForClosedPeriod > Money.zero) {
+        list.add(
+          Obligation(
+            id: 'tax_profit_${date.year}_${date.month}',
+            description: 'Уплата налога на прибыль за закрытый квартал',
+            type: ObligationType.profitTax,
+            dueDate: date,
+            originalAmount: enterprise.incomeTaxPayableForClosedPeriod,
+          ),
+        );
+      }
+    }
+
+    // 5. Поставки сырья (заказы с наступившим сроком оплаты)
     for (final order in enterprise.orders) {
       if (!order.isPaid && order.paymentDueDate == date) {
         list.add(
@@ -182,13 +256,26 @@ class ObligationsCalendar {
     final dailyFlows = <({Money inflow, Money outflow})>[];
 
     // Оценка среднедневного чистого поступления денег
-    // (по умолчанию опорная выручка пресета за вычетом эквайринга ≈ 1 240.83 Br)
     final dailyInflow =
         expectedDailyInflow ??
-        (enterprise.dailySales.values.every((v) => v == 0) &&
-                enterprise.dayIndex == 0
-            ? const Money(124083)
-            : const Money(124083));
+        () {
+          var estGross = Money.zero;
+          for (final p in enterprise.preset.products) {
+            final price = enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
+            final baseDemand = p.baseDemandDaily;
+            final demandMult =
+                (enterprise.demandMultipliers[p.id] ??
+                    enterprise.demandMultipliers['all'] ??
+                    1.0) *
+                enterprise.reputationCoeff;
+            final units = (baseDemand * demandMult).round();
+            estGross += price * units;
+          }
+          final acquiringDeduction = estGross.percentBp(120);
+          return estGross > acquiringDeduction
+              ? estGross - acquiringDeduction
+              : estGross;
+        }();
 
     // Накопленная просроченная задолженность, подлежащая немедленному погашению
     var overdueCatchUp = Money.zero;

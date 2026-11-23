@@ -93,9 +93,9 @@ void main() {
         await tester.pumpWidget(_buildTestApp(bloc: bloc));
         await tester.pumpAndSettle();
 
-        // 1-е число: Маркетинг (300 Br)
+        // 1-е число: Маркетинг (360 Br c НДС)
         expect(find.text('Расходы на маркетинг'), findsOneWidget);
-        expect(find.text(formatMoney(const Money(30000))), findsWidgets);
+        expect(find.text(formatMoney(const Money(36000))), findsWidgets);
 
         // 5-е число: Аренда, Кредит, Зарплата, Подоходный, ФСЗН, Белгосстрах
         expect(find.text('Аренда 100 м²'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:economic_lab/engine/decisions/decision.dart';
 import 'package:economic_lab/engine/decisions/decision_applier.dart';
 import 'package:economic_lab/engine/money.dart';
 import 'package:economic_lab/engine/simulation.dart';
+import 'package:economic_lab/engine/systems/day_start_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -117,7 +118,7 @@ void main() {
         );
         expect(ent.isAutoOrderEnabled, isFalse);
 
-        // 5. HireEmployee
+        // 5. HireEmployee (7 days delay + 300 Br recruiting cost)
         final initialEmpCount = ent.employees.length;
         applier.apply(
           ent,
@@ -127,13 +128,24 @@ void main() {
             monthlySalary: Money(190000),
           ),
         );
+        expect(ent.pendingHires.length, equals(1));
+        expect(ent.pendingHires.first.position, equals('Пекарь'));
+        expect(ent.pendingHires.first.startDate, equals(testDate.addDays(7)));
+
+        // Advance 7 days and trigger DayStartSystem to activate employee
+        ent.currentDate = testDate.addDays(7);
+        const DayStartSystem().step(ent, 7, 42);
+
         expect(ent.employees.length, equals(initialEmpCount + 1));
         expect(ent.employees.last.position, equals('Пекарь'));
         expect(ent.employees.last.monthlySalary, equals(const Money(190000)));
 
-        // 6. FireEmployee
+        // 6. FireEmployee (severance paid and removed)
         final hiredId = ent.employees.last.id;
-        applier.apply(ent, FireEmployee(date: testDate, employeeId: hiredId));
+        applier.apply(
+          ent,
+          FireEmployee(date: testDate.addDays(7), employeeId: hiredId),
+        );
         expect(ent.employees.length, equals(initialEmpCount));
 
         // 7. RepairEquipment (broken)

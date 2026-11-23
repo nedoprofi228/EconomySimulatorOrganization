@@ -3,14 +3,18 @@ import '../accounting/ledger.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
 import '../events/active_contract.dart';
+import '../formulas/investments.dart';
 import '../formulas/liquidity.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
 import '../reports/monthly_report.dart';
 import '../settings/sim_settings.dart';
 import 'employee.dart';
+import 'equipment.dart';
+import 'loan.dart';
 import 'material_order.dart';
 import 'obligation.dart';
+import 'pending_hire.dart';
 
 /// Состояние предприятия (пекарни) в симуляции.
 class Enterprise {
@@ -89,8 +93,26 @@ class Enterprise {
   /// Переменная электроэнергия к оплате 15-го числа (F01).
   Money payableVariableElectricity;
 
-  /// Текущий остаток основного долга по кредиту банка (§11.7).
-  Money loanPrincipal;
+  /// Текущий остаток основного долга по активным кредитам банка (§11.7, F04).
+  Money get loanPrincipal =>
+      loans.fold(Money.zero, (sum, l) => sum + l.remainingPrincipal);
+  set loanPrincipal(Money value) {
+    if (loans.isNotEmpty) {
+      loans.first.remainingPrincipal = value;
+    }
+  }
+
+  /// Список активных кредитов предприятия (§11.7, F04).
+  final List<LoanState> loans;
+
+  /// Список заявок на наём сотрудников с отложенным выходом через 7 дней (§5.4, F04).
+  final List<PendingHire> pendingHires;
+
+  /// Счётчик ID для новых сотрудников (F04).
+  int nextEmployeeId;
+
+  /// Динамический список оборудования предприятия (§6, §11.4, F04).
+  final List<EquipmentState> equipment;
 
   /// Количество уплаченных ежемесячных платежей по кредиту (0..36).
   int loanPaymentsMade;
@@ -248,7 +270,56 @@ class Enterprise {
     this.dailyLaborLimitMinutes = 1320.0,
     this.inflationMultiplier = 1.0,
     this.laborProductivityMultiplier = 1.0,
-  }) : materialBookValue = materialBookValue ?? {},
+    List<LoanState>? loans,
+    List<PendingHire>? pendingHires,
+    int? nextEmployeeId,
+    List<EquipmentState>? equipment,
+  }) : loans =
+           loans ??
+           [
+             LoanState(
+               id: 'loan_start',
+               originalPrincipal: loanPrincipal ?? preset.loanAmount,
+               remainingPrincipal: loanPrincipal ?? preset.loanAmount,
+               annualRate: preset.loanAnnualRate,
+               totalTermMonths: preset.loanTermMonths,
+               remainingMonths: preset.loanTermMonths,
+               monthlyAnnuity:
+                   monthlyAnnuityPayment(
+                     principal: loanPrincipal ?? preset.loanAmount,
+                     annualInterestRate: preset.loanAnnualRate,
+                     termMonths: preset.loanTermMonths,
+                   ).isDefined
+                   ? monthlyAnnuityPayment(
+                       principal: loanPrincipal ?? preset.loanAmount,
+                       annualInterestRate: preset.loanAnnualRate,
+                       termMonths: preset.loanTermMonths,
+                     ).valueOrThrow
+                   : const Money(102533),
+               paymentDay: 5,
+               accountCode: preset.loanTermMonths > 12 ? '67' : '66',
+             ),
+           ],
+       pendingHires = pendingHires ?? [],
+       nextEmployeeId = nextEmployeeId ?? 1,
+       equipment =
+           equipment ??
+           preset.equipment
+               .map(
+                 (e) => EquipmentState(
+                   id: e.id,
+                   name: e.name,
+                   cost: e.cost,
+                   usefulLifeYears: e.usefulLifeYears,
+                   commissionedDate: const SimDate(2025, 12, 1),
+                   method: 'linear',
+                   monthlyDepreciation: e.monthlyDepreciation,
+                   residualValue: e.cost,
+                   debitAccountCode: e.id == 'fridge' ? '44' : '26',
+                 ),
+               )
+               .toList(),
+       materialBookValue = materialBookValue ?? {},
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
        equipmentRepairDays = equipmentRepairDays ?? {},
@@ -268,7 +339,6 @@ class Enterprise {
            incomeTaxPayableForClosedPeriod ?? Money.zero,
        accruedVariableElectricity = accruedVariableElectricity ?? Money.zero,
        payableVariableElectricity = payableVariableElectricity ?? Money.zero,
-       loanPrincipal = loanPrincipal ?? preset.loanAmount,
        dailyLoanInterest = dailyLoanInterest ?? Money.zero,
        accumulatedLoanInterest = accumulatedLoanInterest ?? Money.zero,
        accumulatedLoanPrincipalRepaid =
@@ -404,15 +474,30 @@ class Enterprise {
     );
 
     if (material.isPrepayment) {
-      // Предоплата перечисляется поставщику в день заказа
-      ledger.post(
-        date: currentDate,
-        debit: Account.a60,
-        credit: Account.a51,
-        amount: gross,
-        description: 'Предоплата поставщику: ${material.name}',
-      );
-      order.isPaid = true;
+      if (availableCash >= gross || isOverdraftEnabled) {
+        // Предоплата перечисляется поставщику в день заказа
+        ledger.post(
+          date: currentDate,
+          debit: Account.a60,
+          credit: Account.a51,
+          amount: gross,
+          description: 'Предоплата поставщику: ${material.name}',
+          tags: ['payment', 'supplier', materialId],
+        );
+        order.isPaid = true;
+      } else {
+        // Недостаточно денег без овердрафта — регистрируем обязательство
+        order.isPaid = false;
+        obligations.add(
+          Obligation(
+            id: 'order_${order.id}',
+            description: 'Предоплата поставщику: ${material.name}',
+            type: ObligationType.supplierOrder,
+            dueDate: currentDate,
+            originalAmount: gross,
+          ),
+        );
+      }
     }
 
     orders.add(order);
@@ -668,6 +753,10 @@ class Enterprise {
     'crisisLevel': crisisLevel.name,
     'isOverdraftEnabled': isOverdraftEnabled,
     'forceNoAvailableFinancing': forceNoAvailableFinancing,
+    'loans': loans.map((l) => l.toJson()).toList(),
+    'pendingHires': pendingHires.map((h) => h.toJson()).toList(),
+    'nextEmployeeId': nextEmployeeId,
+    'equipment': equipment.map((e) => e.toJson()).toList(),
     'monthlyReports': monthlyReports.map((r) => r.toJson()).toList(),
     'monthlyProduced': monthlyProduced,
     'monthlySold': monthlySold,
@@ -940,6 +1029,28 @@ class Enterprise {
       }
     }
 
+    final loansList = json.containsKey('loans')
+        ? (json['loans'] as List<dynamic>)
+              .map((item) => LoanState.fromJson(item as Map<String, dynamic>))
+              .toList()
+        : null;
+
+    final pendingHiresList = json.containsKey('pendingHires')
+        ? (json['pendingHires'] as List<dynamic>)
+              .map((item) => PendingHire.fromJson(item as Map<String, dynamic>))
+              .toList()
+        : null;
+
+    final equipmentList = json.containsKey('equipment')
+        ? (json['equipment'] as List<dynamic>)
+              .map(
+                (item) => EquipmentState.fromJson(item as Map<String, dynamic>),
+              )
+              .toList()
+        : null;
+
+    final nextEmpId = json['nextEmployeeId'] as int? ?? 1;
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -963,6 +1074,10 @@ class Enterprise {
       orders: orderList,
       isAutoOrderEnabled: json['isAutoOrderEnabled'] as bool? ?? true,
       employees: empList,
+      loans: loansList,
+      pendingHires: pendingHiresList,
+      nextEmployeeId: nextEmpId,
+      equipment: equipmentList,
       cumulativeYearlyIncomeTaxAccrued: Money(
         json['cumulativeYearlyIncomeTaxAccrued'] as int? ?? 0,
       ),

@@ -1,10 +1,11 @@
 import 'dart:math' as math;
+import '../model/employee.dart';
 import '../model/enterprise.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
 import 'tax_system.dart';
 
-/// Подсистема 1: Начало дня (применение решений, отложенных эффектов, инфляция и автозаказ сырья).
+/// Подсистема 1: Начало дня (применение решений, отложенных эффектов, инфляция, наём и автозаказ сырья).
 class DayStartSystem implements SimulationSubsystem {
   const DayStartSystem();
 
@@ -34,6 +35,25 @@ class DayStartSystem implements SimulationSubsystem {
             .pow(1.0 + rate, monthsElapsed / 12.0)
             .toDouble();
       }
+    }
+
+    // 3. Активация отложенного найма сотрудников (выход на работу через 7 дней, §5.4, F04)
+    if (enterprise.pendingHires.isNotEmpty) {
+      final ready = enterprise.pendingHires
+          .where((h) => h.startDate.compareTo(enterprise.currentDate) <= 0)
+          .toList();
+      for (final h in ready) {
+        enterprise.employees.add(
+          EmployeeState(
+            id: 'emp_${enterprise.nextEmployeeId++}',
+            position: h.position,
+            monthlySalary: h.monthlySalary,
+            schedule: h.schedule,
+            departmentAccountCode: h.departmentAccountCode,
+          ),
+        );
+      }
+      enterprise.pendingHires.removeWhere((h) => ready.contains(h));
     }
 
     if (enterprise.isAutoOrderEnabled) {

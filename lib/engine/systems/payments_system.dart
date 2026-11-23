@@ -1,5 +1,4 @@
 import '../accounting/accounts.dart';
-import '../formulas/investments.dart';
 import '../model/enterprise.dart';
 import '../model/obligation.dart';
 import '../money.dart';
@@ -51,7 +50,64 @@ class PaymentsSystem implements SimulationSubsystem {
           : enterprise.availableCash;
 
       if (toPay > Money.zero) {
-        final debit = ob.id.startsWith('electricity_')
+        if (ob.type == ObligationType.loanAnnuity) {
+          final loanId = ob.metadata?['loanId'] as String?;
+          final interest = Money(ob.metadata?['interest'] as int? ?? 0);
+          final accCode = ob.metadata?['accountCode'] as String? ?? '67';
+          final creditAccount = accCode == '66' ? Account.a66 : Account.a67;
+
+          final interestToPay = toPay >= interest ? interest : toPay;
+          final principalToPay = toPay - interestToPay;
+
+          if (interestToPay > Money.zero) {
+            enterprise.ledger.post(
+              date: enterprise.currentDate,
+              debit: Account.a91Interest,
+              credit: Account.a51,
+              amount: interestToPay,
+              description:
+                  'Погашение просроченных процентов по кредиту (${ob.id})',
+              tags: ['loan', 'interest', 'overdue_payment', ob.id],
+            );
+          }
+          if (principalToPay > Money.zero) {
+            enterprise.ledger.post(
+              date: enterprise.currentDate,
+              debit: creditAccount,
+              credit: Account.a51,
+              amount: principalToPay,
+              description:
+                  'Погашение просроченного основного долга по кредиту (${ob.id})',
+              tags: ['loan', 'principal', 'overdue_payment', ob.id],
+            );
+          }
+
+          // Обновляем остаток кредита
+          for (final loan in enterprise.loans) {
+            if (loan.id == loanId || enterprise.loans.length == 1) {
+              loan.remainingPrincipal -= principalToPay;
+              if (loan.remainingPrincipal <= Money.zero) {
+                loan.remainingPrincipal = Money.zero;
+                loan.remainingMonths = 0;
+                loan.monthlyAnnuity = Money.zero;
+              }
+              break;
+            }
+          }
+          enterprise.accumulatedLoanPrincipalRepaid += principalToPay;
+          enterprise.accumulatedLoanInterest += interestToPay;
+
+          ob.paidAmount = ob.paidAmount + toPay;
+          if (ob.isFullyPaid) {
+            ob.isOverdue = false;
+            ob.daysOverdue = 0;
+          }
+          continue;
+        }
+
+        final debit =
+            (ob.id.startsWith('electricity_') ||
+                ob.id.startsWith('hire_recruitment_'))
             ? Account.a76
             : switch (ob.type) {
                 ObligationType.payrollSalary ||
@@ -78,6 +134,14 @@ class PaymentsSystem implements SimulationSubsystem {
         if (ob.isFullyPaid) {
           ob.isOverdue = false;
           ob.daysOverdue = 0;
+          if (ob.type == ObligationType.supplierOrder) {
+            for (final order in enterprise.orders) {
+              if ('order_${order.id}' == ob.id) {
+                order.isPaid = true;
+                break;
+              }
+            }
+          }
         }
       }
     }
@@ -88,6 +152,10 @@ class PaymentsSystem implements SimulationSubsystem {
     for (final order in enterprise.orders) {
       if (!order.isPaid &&
           order.paymentDueDate.compareTo(enterprise.currentDate) <= 0) {
+        if (enterprise.obligations.any((o) => o.id == 'order_${order.id}')) {
+          continue;
+        }
+
         final material = enterprise.preset.materials.firstWhere(
           (m) => m.id == order.materialId,
         );
@@ -267,73 +335,96 @@ class PaymentsSystem implements SimulationSubsystem {
     }
   }
 
-  /// Погашение кредита аннуитетными платежами 5-го числа (§11.7, T27).
+  /// Погашение кредитов аннуитетными платежами 5-го числа (§11.7, T27, F04).
   void _processLoanPayment(Enterprise enterprise) {
     if (enterprise.currentDate.day != 5) return;
 
-    final scheduleResult = annuityLoanSchedule(
-      principal: enterprise.preset.loanAmount,
-      annualInterestRate: enterprise.preset.loanAnnualRate,
-      termMonths: enterprise.preset.loanTermMonths,
-    );
-    if (scheduleResult.isUndefined) return;
-    final schedule = scheduleResult.valueOrThrow;
-
-    if (enterprise.loanPaymentsMade >= schedule.length) return;
-
-    final item = schedule[enterprise.loanPaymentsMade];
-    final totalPayment = item.interest + item.principalPaid;
-
-    if (enterprise.availableCash >= totalPayment) {
-      enterprise.loanPaymentsMade++;
-      enterprise.loanPrincipal = item.remainingDebt;
-      enterprise.accumulatedLoanPrincipalRepaid += item.principalPaid;
-      enterprise.accumulatedLoanInterest += item.interest;
-
-      // Проводки платежа по кредиту (§11.7):
-      // 1. Уплата процентов (Дт 91.Проценты Кт 51)
-      // 2. Погашение основного долга (Дт 67 Кт 51)
-      if (item.interest > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a91Interest,
-          credit: Account.a51,
-          amount: item.interest,
-          description:
-              'Уплата процентов по кредиту (платёж #${enterprise.loanPaymentsMade})',
-          tags: ['loan', 'interest', 'annuity'],
-        );
+    for (final loan in enterprise.loans) {
+      if (loan.remainingPrincipal <= Money.zero || loan.remainingMonths <= 0) {
+        continue;
       }
-      if (item.principalPaid > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a67,
-          credit: Account.a51,
-          amount: item.principalPaid,
-          description:
-              'Погашение основного долга по кредиту (платёж #${enterprise.loanPaymentsMade})',
-          tags: ['loan', 'principal', 'annuity'],
-        );
+
+      final monthlyRate = loan.annualRate / 12.0;
+      final interest = loan.remainingPrincipal.multiplyRate(monthlyRate);
+
+      final Money principalPaid;
+      final Money totalPayment;
+
+      if (loan.remainingMonths == 1) {
+        principalPaid = loan.remainingPrincipal;
+        totalPayment = principalPaid + interest;
+      } else {
+        final maxPrincipal = loan.monthlyAnnuity > interest
+            ? loan.monthlyAnnuity - interest
+            : Money.zero;
+        principalPaid = loan.remainingPrincipal > maxPrincipal
+            ? maxPrincipal
+            : loan.remainingPrincipal;
+        totalPayment = principalPaid + interest;
       }
-    } else {
-      // Недостаточно денег для аннуитета — регистрируем обязательство
-      final obId =
-          'loan_annuity_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
-      if (!enterprise.obligations.any((o) => o.id == obId)) {
-        enterprise.obligations.add(
-          Obligation(
-            id: obId,
+
+      final debitAccount = loan.accountCode == '66' ? Account.a66 : Account.a67;
+
+      if (enterprise.availableCash >= totalPayment) {
+        enterprise.loanPaymentsMade++;
+        loan.remainingPrincipal -= principalPaid;
+        loan.remainingMonths--;
+        if (loan.remainingMonths <= 0 ||
+            loan.remainingPrincipal <= Money.zero) {
+          loan.remainingPrincipal = Money.zero;
+          loan.remainingMonths = 0;
+          loan.monthlyAnnuity = Money.zero;
+        }
+        enterprise.accumulatedLoanPrincipalRepaid += principalPaid;
+        enterprise.accumulatedLoanInterest += interest;
+
+        // Проводки платежа по кредиту (§11.7):
+        // 1. Уплата процентов (Дт 91.Проценты Кт 51)
+        // 2. Погашение основного долга (Дт 66/67 Кт 51)
+        if (interest > Money.zero) {
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: Account.a91Interest,
+            credit: Account.a51,
+            amount: interest,
             description:
-                'Аннуитетный платёж по кредиту #${enterprise.loanPaymentsMade + 1}',
-            type: ObligationType.loanAnnuity,
-            dueDate: enterprise.currentDate,
-            originalAmount: totalPayment,
-            metadata: {
-              'interest': item.interest.kopecks,
-              'principal': item.principalPaid.kopecks,
-            },
-          ),
-        );
+                'Уплата процентов по кредиту (${loan.id}, платёж #${enterprise.loanPaymentsMade})',
+            tags: ['loan', 'interest', 'annuity', loan.id],
+          );
+        }
+        if (principalPaid > Money.zero) {
+          enterprise.ledger.post(
+            date: enterprise.currentDate,
+            debit: debitAccount,
+            credit: Account.a51,
+            amount: principalPaid,
+            description:
+                'Погашение основного долга по кредиту (${loan.id}, платёж #${enterprise.loanPaymentsMade})',
+            tags: ['loan', 'principal', 'annuity', loan.id],
+          );
+        }
+      } else {
+        // Недостаточно денег для аннуитета — регистрируем обязательство
+        final obId =
+            'loan_annuity_${loan.id}_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+        if (!enterprise.obligations.any((o) => o.id == obId)) {
+          enterprise.obligations.add(
+            Obligation(
+              id: obId,
+              description:
+                  'Аннуитетный платёж по кредиту (${loan.id}) #${enterprise.loanPaymentsMade + 1}',
+              type: ObligationType.loanAnnuity,
+              dueDate: enterprise.currentDate,
+              originalAmount: totalPayment,
+              metadata: {
+                'loanId': loan.id,
+                'interest': interest.kopecks,
+                'principal': principalPaid.kopecks,
+                'accountCode': loan.accountCode,
+              },
+            ),
+          );
+        }
       }
     }
   }

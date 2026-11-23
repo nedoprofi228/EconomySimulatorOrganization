@@ -1,6 +1,9 @@
 import '../accounting/accounts.dart';
-import '../model/employee.dart';
+import '../formulas/investments.dart';
 import '../model/enterprise.dart';
+import '../model/loan.dart';
+import '../model/obligation.dart';
+import '../model/pending_hire.dart';
 import '../money.dart';
 import '../settings/sim_settings.dart';
 import 'decision.dart';
@@ -69,26 +72,100 @@ class DecisionApplier {
       }
     }
 
-    final count =
-        enterprise.employees
-            .where((e) => e.position == decision.position)
-            .length +
-        1;
-    final id = '${decision.position.toLowerCase()}_$count';
+    const recruitmentCost = Money(30000); // 300 Br затраты на подбор (§5.4)
+    if (enterprise.availableCash >= recruitmentCost) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a51,
+        amount: recruitmentCost,
+        description: 'Затраты на подбор персонала: ${decision.position}',
+        tags: ['hire', 'recruitment', decision.position],
+      );
+    } else {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a76,
+        amount: recruitmentCost,
+        description: 'Затраты на подбор персонала: ${decision.position}',
+        tags: ['hire', 'recruitment', decision.position],
+      );
+      final obId =
+          'hire_recruitment_${enterprise.currentDate.year}_${enterprise.currentDate.month}_${enterprise.currentDate.day}_${enterprise.pendingHires.length + 1}';
+      enterprise.obligations.add(
+        Obligation(
+          id: obId,
+          description: 'Оплата подбора персонала: ${decision.position}',
+          type: ObligationType.custom,
+          dueDate: enterprise.currentDate,
+          originalAmount: recruitmentCost,
+        ),
+      );
+    }
 
-    enterprise.employees.add(
-      EmployeeState(
+    final effectiveDate = decision.date.compareTo(enterprise.currentDate) > 0
+        ? decision.date
+        : enterprise.currentDate;
+    final id = 'pending_hire_${enterprise.pendingHires.length + 1}';
+    enterprise.pendingHires.add(
+      PendingHire(
         id: id,
         position: decision.position,
         monthlySalary: decision.monthlySalary,
         schedule: schedule,
         departmentAccountCode: dept,
+        startDate: effectiveDate.addDays(7),
       ),
     );
   }
 
   void _applyFire(Enterprise enterprise, FireEmployee decision) {
-    enterprise.employees.removeWhere((e) => e.id == decision.employeeId);
+    final empIndex = enterprise.employees.indexWhere(
+      (e) => e.id == decision.employeeId,
+    );
+    if (empIndex == -1) return;
+
+    final emp = enterprise.employees[empIndex];
+    final debitAccount = emp.departmentAccountCode == '20'
+        ? Account.a20
+        : (emp.departmentAccountCode == '44' ? Account.a44 : Account.a26);
+    final severance = emp.monthlySalary; // 1 оклад выходного пособия (§5.4)
+
+    if (severance > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: debitAccount,
+        credit: Account.a70,
+        amount: severance,
+        description: 'Выходное пособие при увольнении: ${emp.position}',
+        tags: ['payroll', 'severance', emp.id],
+      );
+
+      if (enterprise.availableCash >= severance) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a70,
+          credit: Account.a51,
+          amount: severance,
+          description: 'Выплата выходного пособия: ${emp.position}',
+          tags: ['payroll', 'payment', 'severance', emp.id],
+        );
+      } else {
+        final obId = 'severance_${emp.id}';
+        enterprise.obligations.add(
+          Obligation(
+            id: obId,
+            description: 'Выходное пособие: ${emp.position}',
+            type: ObligationType.payrollSalary,
+            dueDate: enterprise.currentDate,
+            originalAmount: severance,
+          ),
+        );
+      }
+    }
+
+    enterprise.employees.removeAt(empIndex);
   }
 
   void _applyRepair(Enterprise enterprise, RepairEquipment decision) {
@@ -153,6 +230,32 @@ class DecisionApplier {
       description: 'Получение кредита в банке',
       tags: ['loan', 'credit_received'],
     );
+
+    final annualRate = decision.annualRateBp > 0
+        ? decision.annualRateBp / 10000.0
+        : enterprise.preset.loanAnnualRate;
+
+    final annuityRes = monthlyAnnuityPayment(
+      principal: decision.amount,
+      annualInterestRate: annualRate,
+      termMonths: decision.termMonths,
+    );
+    final annuity = annuityRes.isDefined ? annuityRes.valueOrThrow : Money.zero;
+
+    final loanId = 'loan_${enterprise.loans.length + 1}';
+    enterprise.loans.add(
+      LoanState(
+        id: loanId,
+        originalPrincipal: decision.amount,
+        remainingPrincipal: decision.amount,
+        annualRate: annualRate,
+        totalTermMonths: decision.termMonths,
+        remainingMonths: decision.termMonths,
+        monthlyAnnuity: annuity,
+        paymentDay: 5,
+        accountCode: decision.termMonths <= 12 ? '66' : '67',
+      ),
+    );
   }
 
   void _applyRepayLoan(Enterprise enterprise, RepayLoanEarly decision) {
@@ -184,6 +287,33 @@ class DecisionApplier {
         description: 'Досрочное погашение долгосрочного кредита',
         tags: ['loan', 'early_repayment'],
       );
+    }
+
+    var toReduce = decision.amount;
+    for (final loan in enterprise.loans) {
+      if (toReduce <= Money.zero) break;
+      if (loan.remainingPrincipal <= Money.zero) continue;
+
+      final reduce = toReduce >= loan.remainingPrincipal
+          ? loan.remainingPrincipal
+          : toReduce;
+      loan.remainingPrincipal -= reduce;
+      toReduce -= reduce;
+
+      if (loan.remainingPrincipal <= Money.zero) {
+        loan.remainingPrincipal = Money.zero;
+        loan.remainingMonths = 0;
+        loan.monthlyAnnuity = Money.zero;
+      } else if (loan.remainingMonths > 0) {
+        final newAnnuity = monthlyAnnuityPayment(
+          principal: loan.remainingPrincipal,
+          annualInterestRate: loan.annualRate,
+          termMonths: loan.remainingMonths,
+        );
+        if (newAnnuity.isDefined) {
+          loan.monthlyAnnuity = newAnnuity.valueOrThrow;
+        }
+      }
     }
   }
 

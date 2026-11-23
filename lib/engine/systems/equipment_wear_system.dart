@@ -1,6 +1,7 @@
 import '../accounting/accounts.dart';
 import '../formulas/fixed_assets.dart';
 import '../model/enterprise.dart';
+import '../model/obligation.dart';
 import '../money.dart';
 import '../rng.dart';
 import 'base_system.dart';
@@ -27,7 +28,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
     final isMaintenanceDay = enterprise.currentDate.day == 20;
 
     // 2. Обновление износа оборудования (F215)
-    for (final eq in enterprise.preset.equipment) {
+    for (final eq in enterprise.equipment) {
       final loadRatio = (eq.id == 'oven') ? ovenLoadRatio : 0.8;
       final dailyWear = calculateDailyEquipmentWear(loadRatio: loadRatio);
       final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
@@ -48,7 +49,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
     // 3. Обработка текущих ремонтов и проверка поломок (F216) из потока breakdowns
     final rng = Rng.forDay(seed, dayIndex, 'breakdowns');
 
-    for (final eq in enterprise.preset.equipment) {
+    for (final eq in enterprise.equipment) {
       if (enterprise.brokenEquipment.contains(eq.id)) {
         // Оборудование уже на ремонте: уменьшаем оставшиеся дни
         final daysLeft = enterprise.equipmentRepairDays[eq.id] ?? 1;
@@ -79,7 +80,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
           final repairCostKopecks = 50000 + rng.nextInt(150001);
           final repairCost = Money(repairCostKopecks);
 
-          // Проводки расходов на ремонт (§6: ремонт — расход периода): Дт 26 Кт 76, оплата Дт 76 Кт 51
+          // Проводки расходов на ремонт (§6: ремонт — расход периода): Дт 26 Кт 76
           enterprise.ledger.post(
             date: enterprise.currentDate,
             debit: Account.a26,
@@ -88,14 +89,26 @@ class EquipmentWearSystem implements SimulationSubsystem {
             description: 'Ремонт оборудования (${eq.name}): затраты',
             tags: ['repair', eq.id],
           );
-          enterprise.ledger.post(
-            date: enterprise.currentDate,
-            debit: Account.a76,
-            credit: Account.a51,
-            amount: repairCost,
-            description: 'Оплата ремонта оборудования (${eq.name})',
-            tags: ['repair', 'payment', eq.id],
-          );
+          if (enterprise.availableCash >= repairCost) {
+            enterprise.ledger.post(
+              date: enterprise.currentDate,
+              debit: Account.a76,
+              credit: Account.a51,
+              amount: repairCost,
+              description: 'Оплата ремонта оборудования (${eq.name})',
+              tags: ['repair', 'payment', eq.id],
+            );
+          } else {
+            enterprise.obligations.add(
+              Obligation(
+                id: 'repair_${eq.id}_${enterprise.currentDate.year}_${enterprise.currentDate.month}_${enterprise.currentDate.day}',
+                description: 'Оплата ремонта оборудования (${eq.name})',
+                type: ObligationType.maintenance,
+                dueDate: enterprise.currentDate,
+                originalAmount: repairCost,
+              ),
+            );
+          }
         }
       }
     }

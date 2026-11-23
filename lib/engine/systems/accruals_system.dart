@@ -27,14 +27,19 @@ class AccrualsSystem implements SimulationSubsystem {
     // 2. Начисление амортизации основных средств (§6, §11.4, T26)
     depreciationSystem.processDepreciation(enterprise);
 
-    // 3. Расчёт суточных процентов по кредиту (F207, база 365, §11.7, T27)
-    final dailyInterest = interestForPeriod(
-      remainingPrincipal: enterprise.loanPrincipal,
-      annualInterestRate: enterprise.preset.loanAnnualRate,
-      daysInPeriod: 1,
-      baseDays: 365,
-    );
-    enterprise.dailyLoanInterest = dailyInterest;
+    // 3. Расчёт суточных процентов по кредитам (F207, база 365, §11.7, T27, F04)
+    var totalDailyInterest = Money.zero;
+    for (final loan in enterprise.loans) {
+      if (loan.remainingPrincipal > Money.zero && loan.remainingMonths > 0) {
+        totalDailyInterest += interestForPeriod(
+          remainingPrincipal: loan.remainingPrincipal,
+          annualInterestRate: loan.annualRate,
+          daysInPeriod: 1,
+          baseDays: 365,
+        );
+      }
+    }
+    enterprise.dailyLoanInterest = totalDailyInterest;
 
     // 4. Начисление процентов по овердрафту при отрицательном остатке денег (§9, §10, T27)
     final cashBalance = enterprise.ledger.getBalance(Account.a51).netAmount;
