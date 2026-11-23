@@ -12,9 +12,9 @@ const Lesson kLesson41 = Lesson(
   minutes: 10,
   isMvp: false,
   glossaryTermIds: [
-    'term_headcount',
     'term_churn_rate',
-    'term_staff_stability',
+    'term_labor_productivity',
+    'term_payroll_fund',
   ],
   relatedLessonIds: ['L06_labor_payroll', '5.2', '11.1'],
   relatedEventIds: ['EVT_06_BAKER_ILLNESS'],

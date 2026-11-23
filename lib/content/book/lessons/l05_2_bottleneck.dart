@@ -12,7 +12,6 @@ const Lesson kLesson52 = Lesson(
   minutes: 12,
   isMvp: false,
   glossaryTermIds: [
-    'term_prod_capacity',
     'term_bottleneck',
     'term_capacity_util',
     'term_margin_per_constraint',

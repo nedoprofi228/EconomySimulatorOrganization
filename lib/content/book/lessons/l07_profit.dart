@@ -14,9 +14,9 @@ const Lesson kLessonL07 = Lesson(
   isMvp: true,
   glossaryTermIds: [
     'term_gross_profit',
-    'term_operating_profit',
+    'term_sales_profit',
     'term_net_profit',
-    'term_return_on_sales',
+    'term_ros',
     'term_vat',
   ],
   relatedLessonIds: ['L01_cost_price', 'L02_break_even', 'L08_liquidity'],

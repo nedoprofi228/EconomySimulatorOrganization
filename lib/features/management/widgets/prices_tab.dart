@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:go_router/go_router.dart';
 
-import '../../../app/router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
@@ -66,6 +65,29 @@ class PricesTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Отпускные цены', style: AppTextStyles.titleLarge),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.help_outline_rounded,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                    tooltip: 'Теория: Методы ценообразования',
+                    onPressed: () => context.push('/book/lesson?id=7.1'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
           // Карточки продуктов с ценами
           for (final product in preset.products) ...[
             _buildProductPriceCard(context, product),
@@ -95,7 +117,7 @@ class PricesTab extends StatelessWidget {
           // Ссылка на теорию в книге
           Center(
             child: TextButton.icon(
-              onPressed: () => context.push(AppRoutePaths.book),
+              onPressed: () => context.push('/book/lesson?id=7.1'),
               icon: const Icon(Icons.school_outlined, size: 18),
               label: const Text(
                 'Разобраться в теме: Ценообразование и эластичность >',

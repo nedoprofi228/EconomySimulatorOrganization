@@ -15,7 +15,7 @@ const Lesson kLessonL04 = Lesson(
     'term_fixed_assets',
     'term_depreciation',
     'term_residual_value',
-    'term_wear_and_tear',
+    'term_wear',
     'term_capital_productivity',
   ],
   relatedLessonIds: ['L01_cost_price', 'L07_profit', 'L09_investments'],

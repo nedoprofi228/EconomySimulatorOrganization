@@ -13,8 +13,8 @@ const Lesson kLesson111 = Lesson(
   isMvp: false,
   glossaryTermIds: [
     'term_business_risk',
-    'term_risk_matrix',
     'term_downtime_cost',
+    'term_insolvency',
   ],
   relatedLessonIds: ['11.2', '2.3', '3.3', 'L02_break_even'],
   relatedEventIds: [

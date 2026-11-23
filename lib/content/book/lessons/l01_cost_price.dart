@@ -11,7 +11,11 @@ const Lesson kLessonL01 = Lesson(
       'Понять, из чего складывается себестоимость и почему себестоимость единицы падает при росте выпуска — и где этот эффект заканчивается.',
   minutes: 10,
   isMvp: true,
-  glossaryTermIds: ['term_cost_price', 'term_fixed_costs', 'term_var_costs'],
+  glossaryTermIds: [
+    'term_cost_price',
+    'term_fixed_costs',
+    'term_variable_costs',
+  ],
   relatedLessonIds: ['L02_break_even', 'L03_price_elasticity', 'L07_profit'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE'],
   applyAction: 'Рассчитать текущую себестоимость на данных пекарни',

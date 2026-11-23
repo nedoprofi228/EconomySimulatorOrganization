@@ -93,8 +93,16 @@ class _AnticrisisMeasuresPageState extends State<AnticrisisMeasuresPage> {
                 ),
               ],
             ),
-            actions: const [
-              Opacity(
+            actions: [
+              IconButton(
+                icon: const Icon(
+                  Icons.help_outline_rounded,
+                  color: AppColors.primary,
+                ),
+                tooltip: 'Теория: Неплатёжеспособность и антикризис',
+                onPressed: () => context.push('/book/lesson?id=11.2'),
+              ),
+              const Opacity(
                 opacity: 0.0,
                 child: SizedBox(
                   width: 0,

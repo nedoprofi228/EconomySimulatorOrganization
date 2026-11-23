@@ -12,9 +12,9 @@ const Lesson kLessonL02 = Lesson(
   minutes: 12,
   isMvp: true,
   glossaryTermIds: [
-    'term_break_even_point',
-    'term_margin_income',
-    'term_margin_ratio',
+    'term_break_even',
+    'term_contribution_margin',
+    'term_contribution_ratio',
     'term_safety_margin',
     'term_operating_leverage',
   ],

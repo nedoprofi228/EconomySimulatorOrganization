@@ -13,10 +13,8 @@ const Lesson kLessonL05 = Lesson(
   isMvp: true,
   glossaryTermIds: [
     'term_working_capital',
-    'term_stock_norm',
-    'term_turnover_ratio',
-    'term_turnover_period',
-    'term_capital_release',
+    'term_working_capital_norm',
+    'term_turnover',
   ],
   relatedLessonIds: ['L01_cost_price', 'L08_liquidity'],
   relatedEventIds: ['EVT_05_SUPPLIER_DELAY', 'EVT_01_RAW_MATERIAL_PRICE'],

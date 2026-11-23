@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Simulation;
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -39,9 +40,31 @@ class ProductionTab extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'План выпуска на день',
-                style: AppTextStyles.titleLarge,
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        'План выпуска на день',
+                        style: AppTextStyles.titleLarge,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.help_outline_rounded,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Теория: Мощность и узкие места',
+                      onPressed: () => context.push('/book/lesson?id=5.2'),
+                    ),
+                  ],
+                ),
               ),
               if (state.draftPlans.isNotEmpty)
                 Container(

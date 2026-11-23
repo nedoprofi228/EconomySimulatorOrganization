@@ -12,10 +12,9 @@ const Lesson kLesson51 = Lesson(
   minutes: 10,
   isMvp: false,
   glossaryTermIds: [
-    'term_prod_program',
-    'term_spoilage',
     'term_assortment',
-    'term_margin_income',
+    'term_capacity_util',
+    'term_contribution_margin',
   ],
   relatedLessonIds: ['5.2', 'L01_cost_price', 'L03_price_elasticity'],
   relatedEventIds: ['EVT_02_COMPETITOR', 'EVT_07_CORPORATE_ORDER'],

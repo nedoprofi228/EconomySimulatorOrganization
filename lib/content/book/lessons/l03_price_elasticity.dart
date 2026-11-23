@@ -13,9 +13,9 @@ const Lesson kLessonL03 = Lesson(
   isMvp: true,
   glossaryTermIds: [
     'term_price_elasticity',
-    'term_arc_elasticity',
-    'term_cost_plus_pricing',
-    'term_margin_income',
+    'term_markup',
+    'term_revenue',
+    'term_contribution_margin',
   ],
   relatedLessonIds: ['L01_cost_price', 'L02_break_even'],
   relatedEventIds: ['EVT_02_COMPETITOR_PRICE_WAR', 'EVT_01_RAW_MATERIAL_PRICE'],

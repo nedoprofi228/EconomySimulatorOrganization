@@ -14,9 +14,8 @@ const Lesson kLesson112 = Lesson(
   isMvp: false,
   glossaryTermIds: [
     'term_insolvency',
-    'term_sanation',
     'term_anticrisis_measures',
-    'term_runway',
+    'term_cash_gap',
   ],
   relatedLessonIds: ['11.1', 'L08_liquidity', '9.2', '10.2'],
   relatedEventIds: ['EVT_08_RENT_INCREASE', 'EVT_02_COMPETITOR'],

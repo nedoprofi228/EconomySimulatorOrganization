@@ -14,8 +14,8 @@ const Lesson kLesson123 = Lesson(
   isMvp: false,
   glossaryTermIds: [
     'term_scenario_analysis',
-    'term_sensitivity_analysis',
-    'term_stress_test',
+    'term_factor_analysis',
+    'term_economic_index',
   ],
   relatedLessonIds: ['12.2', 'L02_break_even', '11.1'],
   relatedEventIds: [

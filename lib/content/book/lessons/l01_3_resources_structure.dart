@@ -12,7 +12,11 @@ const Lesson kLesson13 = Lesson(
       'Классифицировать ресурсы предприятия (ОС, ОбС, персонал, финансы) и понять состав основного, вспомогательного и обслуживающего производства.',
   minutes: 8,
   isMvp: false,
-  glossaryTermIds: ['term_prod_structure', 'term_prod_cycle'],
+  glossaryTermIds: [
+    'term_fixed_assets',
+    'term_working_capital',
+    'term_direct_costs',
+  ],
   relatedLessonIds: ['2.1', '3.1', '4.1', '5.2'],
   relatedEventIds: [],
   applyAction: 'Перейти в раздел Производство',

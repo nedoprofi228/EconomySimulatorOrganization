@@ -13,10 +13,9 @@ const Lesson kLesson53 = Lesson(
   minutes: 10,
   isMvp: false,
   glossaryTermIds: [
-    'term_material_norm',
     'term_material_intensity',
     'term_material_productivity',
-    'term_waste_share',
+    'term_direct_costs',
   ],
   relatedLessonIds: ['5.1', '3.3', 'L01_cost_price'],
   relatedEventIds: ['EVT_01_RAW_MATERIAL_PRICE'],

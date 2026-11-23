@@ -13,10 +13,10 @@ const Lesson kLessonL06 = Lesson(
   isMvp: true,
   glossaryTermIds: [
     'term_labor_productivity',
-    'term_output_per_worker',
+    'term_output_rate',
     'term_labor_intensity',
-    'term_payroll',
-    'term_income_tax',
+    'term_payroll_fund',
+    'term_pit',
   ],
   relatedLessonIds: ['L01_cost_price', 'L07_profit', 'L08_liquidity'],
   relatedEventIds: ['EVT_06_KEY_EMPLOYEE_RESIGNATION'],

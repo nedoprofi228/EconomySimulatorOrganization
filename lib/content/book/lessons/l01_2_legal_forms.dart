@@ -11,7 +11,7 @@ const Lesson kLesson12 = Lesson(
       'Разобраться в основных ОПФ Республики Беларусь, различиях по ответственности учредителей, уставному фонду и распределению прибыли.',
   minutes: 8,
   isMvp: false,
-  glossaryTermIds: ['term_opf', 'term_charter_capital'],
+  glossaryTermIds: ['term_charter_capital', 'term_double_entry'],
   relatedLessonIds: ['1.1', '8.3', '9.2'],
   relatedEventIds: [],
   applyAction: 'Посмотреть уставный капитал в балансе',

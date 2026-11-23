@@ -14,7 +14,7 @@ const Lesson kLesson21 = Lesson(
   glossaryTermIds: [
     'term_fixed_assets',
     'term_residual_value',
-    'term_renewal_ratio',
+    'term_depreciation',
   ],
   relatedLessonIds: ['L04_fixed_assets', '2.3', '9.2'],
   relatedEventIds: ['EVT_04_OVEN_BREAKDOWN'],

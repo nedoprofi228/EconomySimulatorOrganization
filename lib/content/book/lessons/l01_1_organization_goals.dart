@@ -11,7 +11,11 @@ const Lesson kLesson11 = Lesson(
       'Понять признаки юридического лица, иерархию целей (миссия, прибыль, устойчивость) и научиться применять PEST- и SWOT-анализ к пекарне.',
   minutes: 8,
   isMvp: false,
-  glossaryTermIds: ['term_enterprise', 'term_swot', 'term_pest'],
+  glossaryTermIds: [
+    'term_business_risk',
+    'term_charter_capital',
+    'term_operating_leverage',
+  ],
   relatedLessonIds: ['1.2', '1.3', '11.1'],
   relatedEventIds: ['EVT_02_COMPETITOR', 'EVT_12_REFINANCING_RATE'],
   applyAction: 'Посмотреть профиль предприятия на главном экране',

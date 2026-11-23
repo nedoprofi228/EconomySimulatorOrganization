@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
@@ -83,8 +84,16 @@ class _ScenarioAnalysisView extends StatelessWidget {
             ),
           ],
         ),
-        actions: const [
-          Opacity(
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.help_outline_rounded,
+              color: AppColors.primary,
+            ),
+            tooltip: 'Теория: Сценарный анализ',
+            onPressed: () => context.push('/book/lesson?id=12.3'),
+          ),
+          const Opacity(
             opacity: 0.0,
             child: SizedBox(
               width: 0,
