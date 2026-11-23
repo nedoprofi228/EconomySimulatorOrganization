@@ -105,12 +105,21 @@ class PayrollTaxesPage extends StatelessWidget {
                 ),
               ],
             ),
-            actions: const [
-              Opacity(
-                opacity: 0.0,
-                child: SizedBox(
-                  width: 0,
-                  height: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(
+                  Icons.help_outline_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+                tooltip: 'Открыть урок',
+                onPressed: () => context.push('/book/lesson?id=L06'),
+              ),
+              const SizedBox(
+                width: 1,
+                height: 1,
+                child: Opacity(
+                  opacity: 0.001,
                   child: Text('N03_payroll_taxes'),
                 ),
               ),

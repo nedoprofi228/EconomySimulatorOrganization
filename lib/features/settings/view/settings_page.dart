@@ -299,11 +299,18 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildTimeSection(SimSettings settings) {
     return Column(
       children: [
-        _buildRow(
+        _buildEditableRow(
           label: 'Длительность дня при ×1',
-          valueWidget: Text(
-            '${settings.time.dayDurationSeconds} с',
-            style: AppTextStyles.labelMedium,
+          value: '${settings.time.dayDurationSeconds} с',
+          onTap: () => _showNumberEditDialog(
+            title: 'Длительность дня',
+            path: 'time.dayDurationSeconds',
+            initialDisplayValue: settings.time.dayDurationSeconds,
+            min: 1,
+            max: 30,
+            isInteger: true,
+            suffix: 'с',
+            onSaveValue: (val) => val.toInt(),
           ),
         ),
         const Divider(height: AppSpacing.lg),
@@ -344,27 +351,51 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Шум спроса',
-          valueWidget: Text(
-            '${(settings.simulation.demandNoise * 100).round()}%',
-            style: AppTextStyles.labelMedium,
+          value: '${(settings.simulation.demandNoise * 100).round()}%',
+          onTap: () => _showNumberEditDialog(
+            title: 'Шум спроса',
+            path: 'simulation.demandNoise',
+            initialDisplayValue: (settings.simulation.demandNoise * 100)
+                .round(),
+            min: 0,
+            max: 20,
+            isInteger: true,
+            suffix: '%',
+            onSaveValue: (val) => (val / 100.0),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Частота событий',
-          valueWidget: Text(
-            '×${settings.simulation.eventFrequency.toStringAsFixed(1)}',
-            style: AppTextStyles.labelMedium,
+          value: '×${settings.simulation.eventFrequency.toStringAsFixed(1)}',
+          onTap: () => _showNumberEditDialog(
+            title: 'Частота событий',
+            path: 'simulation.eventFrequency',
+            initialDisplayValue: settings.simulation.eventFrequency,
+            min: 0.0,
+            max: 3.0,
+            isInteger: false,
+            suffix: '×',
+            onSaveValue: (val) => val.toDouble(),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Инфляция закупочных цен',
-          valueWidget: Text(
-            '${(settings.simulation.purchaseInflationYearly * 100).toStringAsFixed(1)}% / год',
-            style: AppTextStyles.labelMedium,
+          value:
+              '${(settings.simulation.purchaseInflationYearly * 100).toStringAsFixed(1)}% / год',
+          onTap: () => _showNumberEditDialog(
+            title: 'Инфляция закупочных цен',
+            path: 'simulation.purchaseInflationYearly',
+            initialDisplayValue:
+                settings.simulation.purchaseInflationYearly * 100,
+            min: 0.0,
+            max: 25.0,
+            isInteger: false,
+            suffix: '%',
+            onSaveValue: (val) => (val / 100.0),
           ),
         ),
       ],
@@ -386,6 +417,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
           selected: {current},
           onSelectionChanged: (set) {
+            defaultCurrencySymbol = set.first;
             _onSettingChanged('currency.symbol', set.first);
           },
         ),
@@ -404,7 +436,9 @@ class _SettingsPageState extends State<SettingsPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('НДС', style: AppTextStyles.titleMedium),
+            const Expanded(
+              child: Text('НДС', style: AppTextStyles.titleMedium),
+            ),
             Row(
               children: [
                 Text(
@@ -431,7 +465,9 @@ class _SettingsPageState extends State<SettingsPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Ставки НДС', style: AppTextStyles.bodyMedium),
+            const Expanded(
+              child: Text('Ставки НДС', style: AppTextStyles.bodyMedium),
+            ),
             Row(
               children: [
                 _buildRateChip(
@@ -508,19 +544,40 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   const Text('День уплаты', style: AppTextStyles.labelSmall),
                   const SizedBox(height: AppSpacing.xs),
-                  Container(
-                    height: 48,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                  InkWell(
+                    onTap: () => _showNumberEditDialog(
+                      title: 'День уплаты НДС',
+                      path: 'tax.vatPaymentDay',
+                      initialDisplayValue: settings.tax.vatPaymentDay,
+                      min: 1,
+                      max: 28,
+                      isInteger: true,
+                      onSaveValue: (val) => val.toInt(),
                     ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.cardBorder),
-                      borderRadius: AppSpacing.borderRadiusSm,
-                    ),
-                    child: Text(
-                      '${settings.tax.vatPaymentDay}',
-                      style: AppTextStyles.bodyMedium,
+                    borderRadius: AppSpacing.borderRadiusSm,
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.cardBorder),
+                        borderRadius: AppSpacing.borderRadiusSm,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${settings.tax.vatPaymentDay}',
+                            style: AppTextStyles.bodyMedium,
+                          ),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -531,15 +588,53 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: AppSpacing.md),
 
         // Налог на прибыль
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Налог на прибыль', style: AppTextStyles.bodyMedium),
-            _buildRateChip(
-              '${(settings.tax.incomeTaxRateBp / 100).round()}%',
-              isSelected: true,
+        InkWell(
+          onTap: () => _showNumberEditDialog(
+            title: 'Ставка налога на прибыль',
+            path: 'tax.incomeTaxRateBp',
+            initialDisplayValue: (settings.tax.incomeTaxRateBp / 100).round(),
+            min: 0,
+            max: 50,
+            isInteger: true,
+            suffix: '%',
+            onSaveValue: (val) => (val * 100).round(),
+          ),
+          borderRadius: AppSpacing.borderRadiusSm,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Налог на прибыль',
+                    style: AppTextStyles.bodyMedium,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildRateChip(
+                      '${(settings.tax.incomeTaxRateBp / 100).round()}%',
+                      isSelected: true,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    const Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _buildSwitchRow(
+          label: 'Перенос убытков прошлых лет',
+          value: settings.tax.lossCarryforward,
+          onChanged: (val) => _onSettingChanged('tax.lossCarryforward', val),
         ),
       ],
     );
@@ -549,19 +644,46 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildPayrollSection(SimSettings settings) {
     return Column(
       children: [
-        _buildRow(
-          label: 'Выплата аванса',
-          valueWidget: Text(
-            '${settings.payroll.advanceDay}-е число (${(settings.payroll.advanceShare * 100).round()}%)',
-            style: AppTextStyles.labelMedium,
+        _buildEditableRow(
+          label: 'День аванса',
+          value: '${settings.payroll.advanceDay}-е число',
+          onTap: () => _showNumberEditDialog(
+            title: 'День выплаты аванса',
+            path: 'payroll.advanceDay',
+            initialDisplayValue: settings.payroll.advanceDay,
+            min: 1,
+            max: 28,
+            isInteger: true,
+            onSaveValue: (val) => val.toInt(),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
-          label: 'Окончательный расчёт',
-          valueWidget: Text(
-            '${settings.payroll.settlementDay}-е число',
-            style: AppTextStyles.labelMedium,
+        _buildEditableRow(
+          label: 'Доля аванса',
+          value: '${(settings.payroll.advanceShare * 100).round()}%',
+          onTap: () => _showNumberEditDialog(
+            title: 'Доля аванса от оклада',
+            path: 'payroll.advanceShare',
+            initialDisplayValue: (settings.payroll.advanceShare * 100).round(),
+            min: 10,
+            max: 60,
+            isInteger: true,
+            suffix: '%',
+            onSaveValue: (val) => (val / 100.0),
+          ),
+        ),
+        const Divider(height: AppSpacing.lg),
+        _buildEditableRow(
+          label: 'День окончательного расчёта',
+          value: '${settings.payroll.settlementDay}-е число',
+          onTap: () => _showNumberEditDialog(
+            title: 'День расчёта по зарплате',
+            path: 'payroll.settlementDay',
+            initialDisplayValue: settings.payroll.settlementDay,
+            min: 1,
+            max: 28,
+            isInteger: true,
+            onSaveValue: (val) => val.toInt(),
           ),
         ),
         const Divider(height: AppSpacing.lg),
@@ -589,11 +711,18 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
-          label: 'Минимальная зарплата',
-          valueWidget: Text(
-            formatMoney(settings.payroll.minSalary),
-            style: AppTextStyles.labelMedium,
+        _buildEditableRow(
+          label: 'Минимальная зарплата (МЗП)',
+          value: formatMoney(settings.payroll.minSalary),
+          onTap: () => _showNumberEditDialog(
+            title: 'Минимальная заработная плата',
+            path: 'payroll.minSalary',
+            initialDisplayValue: settings.payroll.minSalary.kopecks ~/ 100,
+            min: 100,
+            max: 5000,
+            isInteger: true,
+            suffix: 'Br',
+            onSaveValue: (val) => Money((val * 100).round()),
           ),
         ),
       ],
@@ -602,6 +731,21 @@ class _SettingsPageState extends State<SettingsPage> {
 
   // 6. Амортизация
   Widget _buildDepreciationSection(SimSettings settings) {
+    String methodLabel(String m) {
+      switch (m) {
+        case 'linear':
+          return 'Линейный';
+        case 'syd':
+          return 'Сумма чисел лет (СЧЛ)';
+        case 'declining_balance':
+          return 'Уменьшаемого остатка';
+        case 'productive':
+          return 'Производительный';
+        default:
+          return m;
+      }
+    }
+
     return Column(
       children: [
         _buildRow(
@@ -612,16 +756,35 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Метод по умолчанию',
-          valueWidget: const Text('Линейный', style: AppTextStyles.labelMedium),
+          value: methodLabel(settings.depreciation.defaultMethod),
+          onTap: () => _showChoiceDialog<String>(
+            title: 'Метод амортизации',
+            path: 'depreciation.defaultMethod',
+            currentValue: settings.depreciation.defaultMethod,
+            options: const [
+              ('linear', 'Линейный'),
+              ('syd', 'Сумма чисел лет (СЧЛ)'),
+              ('declining_balance', 'Уменьшаемого остатка'),
+              ('productive', 'Производительный'),
+            ],
+          ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Коэффициент ускорения (Куск)',
-          valueWidget: Text(
-            settings.depreciation.acceleratedCoefficient.toStringAsFixed(1),
-            style: AppTextStyles.labelMedium,
+          value: settings.depreciation.acceleratedCoefficient.toStringAsFixed(
+            1,
+          ),
+          onTap: () => _showNumberEditDialog(
+            title: 'Коэффициент ускорения (Куск)',
+            path: 'depreciation.acceleratedCoefficient',
+            initialDisplayValue: settings.depreciation.acceleratedCoefficient,
+            min: 1.0,
+            max: 3.0,
+            isInteger: false,
+            onSaveValue: (val) => val.toDouble(),
           ),
         ),
       ],
@@ -649,27 +812,49 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildFinanceSection(SimSettings settings) {
     return Column(
       children: [
-        _buildRow(
+        _buildEditableRow(
           label: 'Ставка рефинансирования НБ РБ',
-          valueWidget: Text(
-            '${(settings.finance.refinancingRate * 100).toStringAsFixed(2)}%',
-            style: AppTextStyles.labelMedium,
+          value:
+              '${(settings.finance.refinancingRate * 100).toStringAsFixed(2)}%',
+          onTap: () => _showNumberEditDialog(
+            title: 'Ставка рефинансирования',
+            path: 'finance.refinancingRate',
+            initialDisplayValue: settings.finance.refinancingRate * 100,
+            min: 1.0,
+            max: 50.0,
+            isInteger: false,
+            suffix: '%',
+            onSaveValue: (val) => (val / 100.0),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Лимит овердрафта',
-          valueWidget: Text(
-            formatMoney(settings.finance.overdraftLimit),
-            style: AppTextStyles.labelMedium,
+          value: formatMoney(settings.finance.overdraftLimit),
+          onTap: () => _showNumberEditDialog(
+            title: 'Лимит овердрафта',
+            path: 'finance.overdraftLimit',
+            initialDisplayValue: settings.finance.overdraftLimit.kopecks ~/ 100,
+            min: 0,
+            max: 100000,
+            isInteger: true,
+            suffix: 'Br',
+            onSaveValue: (val) => Money((val * 100).round()),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Ставка по овердрафту',
-          valueWidget: Text(
-            '${(settings.finance.overdraftRate * 100).round()}% годовых',
-            style: AppTextStyles.labelMedium,
+          value: '${(settings.finance.overdraftRate * 100).round()}% годовых',
+          onTap: () => _showNumberEditDialog(
+            title: 'Ставка по овердрафту',
+            path: 'finance.overdraftRate',
+            initialDisplayValue: (settings.finance.overdraftRate * 100).round(),
+            min: 0,
+            max: 60,
+            isInteger: true,
+            suffix: '%',
+            onSaveValue: (val) => (val / 100.0),
           ),
         ),
       ],
@@ -680,19 +865,34 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildCrisisSection(SimSettings settings) {
     return Column(
       children: [
-        _buildRow(
+        _buildEditableRow(
           label: 'Дней просрочки до краха',
-          valueWidget: Text(
-            '${settings.crisis.daysOverdueBeforeCrash} дней',
-            style: AppTextStyles.labelMedium,
+          value: '${settings.crisis.daysOverdueBeforeCrash} дней',
+          onTap: () => _showNumberEditDialog(
+            title: 'Дней просрочки до краха',
+            path: 'crisis.daysOverdueBeforeCrash',
+            initialDisplayValue: settings.crisis.daysOverdueBeforeCrash,
+            min: 1,
+            max: 365,
+            isInteger: true,
+            suffix: 'дн',
+            onSaveValue: (val) => val.toInt(),
           ),
         ),
         const Divider(height: AppSpacing.lg),
-        _buildRow(
+        _buildEditableRow(
           label: 'Порог суммы неплатёжеспособности',
-          valueWidget: Text(
-            formatMoney(settings.crisis.overdueThresholdAmount),
-            style: AppTextStyles.labelMedium,
+          value: formatMoney(settings.crisis.overdueThresholdAmount),
+          onTap: () => _showNumberEditDialog(
+            title: 'Порог неплатёжеспособности',
+            path: 'crisis.overdueThresholdAmount',
+            initialDisplayValue:
+                settings.crisis.overdueThresholdAmount.kopecks ~/ 100,
+            min: 1000,
+            max: 1000000,
+            isInteger: true,
+            suffix: 'Br',
+            onSaveValue: (val) => Money((val * 100).round()),
           ),
         ),
         const Divider(height: AppSpacing.lg),
@@ -704,6 +904,158 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildEditableRow({
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppSpacing.borderRadiusSm,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: Text(label, style: AppTextStyles.bodyMedium)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showNumberEditDialog({
+    required String title,
+    required String path,
+    required num initialDisplayValue,
+    required dynamic Function(num enteredValue) onSaveValue,
+    num? min,
+    num? max,
+    bool isInteger = false,
+    String? suffix,
+  }) async {
+    final controller = TextEditingController(
+      text: isInteger
+          ? initialDisplayValue.round().toString()
+          : (initialDisplayValue == initialDisplayValue.roundToDouble()
+                ? initialDisplayValue.round().toString()
+                : initialDisplayValue.toString()),
+    );
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(title, style: AppTextStyles.titleMedium),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.numberWithOptions(
+                  decimal: !isInteger,
+                ),
+                autofocus: true,
+                decoration: InputDecoration(
+                  suffixText: suffix,
+                  errorText: errorText,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = controller.text.trim().replaceAll(',', '.');
+                final parsed = isInteger
+                    ? int.tryParse(text)
+                    : double.tryParse(text);
+                if (parsed == null) {
+                  setDialogState(() => errorText = 'Введите корректное число');
+                  return;
+                }
+                if (min != null && parsed < min) {
+                  setDialogState(() => errorText = 'Минимум: $min');
+                  return;
+                }
+                if (max != null && parsed > max) {
+                  setDialogState(() => errorText = 'Максимум: $max');
+                  return;
+                }
+                Navigator.of(ctx).pop();
+                _onSettingChanged(path, onSaveValue(parsed));
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showChoiceDialog<T>({
+    required String title,
+    required String path,
+    required T currentValue,
+    required List<(T, String)> options,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(title, style: AppTextStyles.titleMedium),
+        children: options.map((opt) {
+          final isSelected = opt.$1 == currentValue;
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _onSettingChanged(path, opt.$1);
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  opt.$2,
+                  style: isSelected
+                      ? AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        )
+                      : AppTextStyles.bodyMedium,
+                ),
+                if (isSelected)
+                  const Icon(Icons.check, color: AppColors.primary, size: 18),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -733,7 +1085,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildRateChip(String text, {required bool isSelected}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isSelected ? AppColors.primaryLight : AppColors.cardBorder,
         borderRadius: AppSpacing.borderRadiusSm,

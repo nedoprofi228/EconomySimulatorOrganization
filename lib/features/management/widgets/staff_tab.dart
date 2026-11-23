@@ -6,6 +6,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/widgets/status_banner.dart';
 import '../../../engine/model/employee.dart';
 import '../../../engine/money.dart';
 import '../../../engine/simulation.dart';
@@ -66,6 +67,21 @@ class StaffTab extends StatelessWidget {
               preset: enterprise.preset,
               draftPlans: state.draftPlans,
               draftPrices: state.draftPrices,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // Предупреждение о МЗП (ECONOMIC_MODEL.md §5.1)
+          if (employees.any(
+            (e) =>
+                !e.position.contains('0,5') &&
+                e.monthlySalary < enterprise.settings.payroll.minSalary,
+          )) ...[
+            StatusBanner(
+              type: StatusBannerType.warning,
+              title: 'Предупреждение о МЗП',
+              message:
+                  'Оклад сотрудников на полную ставку ниже минимальной заработной платы в РБ (${formatMoney(enterprise.settings.payroll.minSalary)}). По законодательству требуется доплата до МЗП.',
             ),
             const SizedBox(height: AppSpacing.md),
           ],

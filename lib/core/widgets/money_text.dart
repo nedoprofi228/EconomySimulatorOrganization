@@ -15,7 +15,7 @@ class MoneyText extends StatelessWidget {
     this.showKopecks = true,
     this.kopecks,
     this.showSign = false,
-    this.symbol = 'Br',
+    this.symbol,
     this.style,
     this.color,
     this.colorize = false,
@@ -32,7 +32,7 @@ class MoneyText extends StatelessWidget {
     bool showKopecks = true,
     bool? kopecks,
     bool showSign = false,
-    String symbol = 'Br',
+    String? symbol,
     TextStyle? style,
     Color? color,
     bool colorize = false,
@@ -95,8 +95,8 @@ class MoneyText extends StatelessWidget {
   /// Whether to prepend a plus sign for positive numbers («+250,00 Br»).
   final bool showSign;
 
-  /// Currency symbol (defaults to 'Br').
-  final String symbol;
+  /// Currency symbol (defaults to formatMoney's defaultCurrencySymbol).
+  final String? symbol;
 
   /// Text style for typography.
   final TextStyle? style;

@@ -9,6 +9,7 @@ import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../engine/money.dart';
+import '../../../engine/settings/sim_settings.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/new_game_cubit.dart';
 
@@ -224,12 +225,27 @@ class _GameSetupView extends StatelessWidget {
                   flex: 3,
                   child: FilledButton.icon(
                     key: const Key('game_setup_start_button'),
-                    onPressed: () {
+                    onPressed: () async {
                       final preset = cubit.buildPreset();
-                      context.read<SimulationBloc>().add(
-                        GameStarted(preset: preset, seed: state.seed),
+                      final simBloc = context.read<SimulationBloc>();
+                      SimSettings? savedSettings;
+                      try {
+                        final json = await simBloc.saveStorage.loadSettings();
+                        if (json != null) {
+                          savedSettings = SimSettings.fromJson(json);
+                        }
+                      } catch (_) {}
+
+                      simBloc.add(
+                        GameStarted(
+                          preset: preset,
+                          settings: savedSettings,
+                          seed: state.seed,
+                        ),
                       );
-                      context.go(AppRoutePaths.simulator);
+                      if (context.mounted) {
+                        context.go(AppRoutePaths.simulator);
+                      }
                     },
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Начать симуляцию'),

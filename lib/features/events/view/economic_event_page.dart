@@ -519,7 +519,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                 child: FilledButton.icon(
                   onPressed: () {
                     Navigator.of(ctx).pop();
-                    context.go(AppRoutePaths.book);
+                    context.push('/book/lesson?id=$lessonId');
                   },
                   icon: const Icon(Icons.menu_book_outlined),
                   label: const Text('Перейти в книгу'),

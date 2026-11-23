@@ -9,6 +9,7 @@ import '../../../core/format/money_format.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/forecast_badge.dart';
 import '../../../core/widgets/segmented_tabs.dart';
+import '../../../core/widgets/status_banner.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/forecast.dart';
@@ -236,7 +237,7 @@ class _HireSheetState extends State<HireSheet> {
                     const SizedBox(height: AppSpacing.xs),
                     StepperField(
                       value: _monthlySalary,
-                      min: 600,
+                      min: 300,
                       max: 10000,
                       step: 50,
                       unit: 'Br',
@@ -278,6 +279,17 @@ class _HireSheetState extends State<HireSheet> {
               ),
             ],
           ),
+          // Предупреждение о МЗП (ECONOMIC_MODEL.md §5.1)
+          if (!_selectedPosition.contains('0,5') &&
+              salary < enterprise.settings.payroll.minSalary) ...[
+            const SizedBox(height: AppSpacing.sm),
+            StatusBanner(
+              type: StatusBannerType.warning,
+              title: 'Ниже МЗП',
+              message:
+                  'Оклад на полную ставку меньше минимальной зарплаты в РБ (${formatMoney(enterprise.settings.payroll.minSalary)}). По законодательству требуется доплата до МЗП.',
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
 
           // Выход на работу

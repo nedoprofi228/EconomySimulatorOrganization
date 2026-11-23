@@ -269,7 +269,10 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
 
               // 8. Кнопка «Открыть тему в книге» (вторичная)
               OutlinedButton.icon(
-                onPressed: () => context.go(AppRoutePaths.book),
+                onPressed: () {
+                  final lessonId = event.lessonId ?? 'L01';
+                  context.push('/book/lesson?id=$lessonId');
+                },
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text('Открыть тему в книге'),
               ),

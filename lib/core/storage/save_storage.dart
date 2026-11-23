@@ -114,7 +114,9 @@ class SaveStorage {
       return dir;
     }
     try {
-      final appDir = await getApplicationDocumentsDirectory();
+      final appDir = await getApplicationDocumentsDirectory().timeout(
+        const Duration(milliseconds: 500),
+      );
       final savesDir = Directory('${appDir.path}/saves');
       if (!await savesDir.exists()) {
         await savesDir.create(recursive: true);

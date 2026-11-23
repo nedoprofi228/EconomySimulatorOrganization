@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -109,22 +110,27 @@ class _PaymentCalendarPageState extends State<PaymentCalendarPage> {
         title: 'Календарь платежей',
         subtitle:
             '${enterprise.preset.enterpriseName} · ${formatSimDate(curDate)}',
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: const BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: AppSpacing.borderRadiusSm,
-          ),
-          child: Text(
-            'N04_payment_calendar',
-            style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.primaryDark,
-              fontWeight: FontWeight.w600,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(
+                Icons.help_outline_rounded,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              tooltip: 'Открыть урок',
+              onPressed: () => context.push('/book/lesson?id=L08'),
             ),
-          ),
+            const SizedBox(
+              width: 1,
+              height: 1,
+              child: Opacity(
+                opacity: 0.001,
+                child: Text('N04_payment_calendar'),
+              ),
+            ),
+          ],
         ),
       ),
       body: SafeArea(

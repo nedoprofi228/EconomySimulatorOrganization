@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/format/money_format.dart';
 import '../../../core/storage/save_storage.dart';
 import '../../../engine/crisis/anticrisis_applier.dart';
+import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
 import '../../../engine/formulas/time_scale.dart';
 import '../../../engine/model/obligation.dart';
@@ -47,6 +49,8 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
        ) {
     if (initialSimulation != null) {
       _simulation = initialSimulation;
+      defaultCurrencySymbol =
+          initialSimulation.enterprise.settings.currency.symbol;
     }
 
     on<GameStarted>(_onGameStarted);
@@ -103,6 +107,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       seed: event.seed,
       registerEvents: event.registerEvents,
     );
+    defaultCurrencySymbol = _simulation!.enterprise.settings.currency.symbol;
 
     emit(
       SimulationState(
@@ -126,6 +131,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       save.state,
       eventDefinitions: EventsCatalog.all,
     );
+    defaultCurrencySymbol = _simulation!.enterprise.settings.currency.symbol;
     _accumulatedVirtualDays = 0.0;
     _dayProgress = 0.0;
 
@@ -271,6 +277,12 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   ) {
     if (_simulation == null) return;
     _simulation!.submitDecision(event.decision);
+    if (event.decision is ChangeSetting) {
+      final cs = event.decision as ChangeSetting;
+      if (cs.path == 'currency.symbol') {
+        defaultCurrencySymbol = cs.value.toString();
+      }
+    }
     emit(
       state.copyWith(
         view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
@@ -473,7 +485,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
   @override
   Future<void> close() async {
-    await _tickerSub?.cancel();
+    _tickerSub?.cancel();
     _tickerSub = null;
     await super.close();
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
@@ -55,6 +56,15 @@ class _MarginReportTabState extends State<MarginReportTab> {
         // Карточка маржинального отчёта
         SectionCard(
           title: 'Маржинальный отчёт',
+          trailing: IconButton(
+            icon: const Icon(
+              Icons.help_outline_rounded,
+              size: 20,
+              color: AppColors.primary,
+            ),
+            tooltip: 'Открыть урок',
+            onPressed: () => context.push('/book/lesson?id=L02'),
+          ),
           child: Column(
             children: [
               _buildRow('Выручка без НДС', stmt.revenueNet),

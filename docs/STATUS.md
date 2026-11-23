@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: F08
-- Следующая задача: F09 (настройки, символ валюты Br/BYN/руб., контекстные ссылки '?' в уроки книги)
+- Последняя готовая задача: F09
+- Следующая задача: F10 (интеграционный аудит месяца и релизная сборка)
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 546 тестов прошло, 0 упало (All tests passed!)
+- `flutter test`: 552 теста прошло, 0 упало (All tests passed!)
 - Release APK: собран успешно (build\app\outputs\flutter-apk\app-release.apk, 56.8 MB)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| F09 | готово | 2026-11-23 | format ok, analyze 0, test 552/552 pass | — | Редактирование ключевых параметров в SettingsPage (время, шум спроса, инфляция, налоги, аванс/расчёт, МЗП, амортизация, рефинансирование, овердрафт, кризис), загрузка сохранённых настроек при новой игре в GameSetupPage, динамический символ валюты defaultCurrencySymbol (Br/BYN/руб.) в MoneyFormat/MoneyText и синхронизация в SimulationBloc, контекстные переходы '?' в уроки из отчётов (PnlReportTab -> L07, MarginReportTab -> L02, BalanceReportTab/PaymentCalendarPage -> L08, PayrollTaxesPage -> L06, EquipmentTab -> L04, PurchasesTab -> L05), предупреждение о МЗП (858 Br) в StaffTab и HireSheet, 6 новых widget-тестов |
 | F08 | готово | 2026-11-23 | format ok, analyze 0, test 546/546 pass | — | Удаление видимых debug-бейджей макетов (замена на невидимые маркеры), скрытие инструментов разработчика в MorePage вне debug-режима, вынос захардкоженных цветов в AppColors (0 вызовов Color(0x в lib/features/), DecisionHistoryPage с нормальным русским описанием всех 10 подтипов Decision и историей событий, динамический заголовок в ReportsPage, замена 4 StubScreen в AppRouter на AboutPage, DecisionDetailPage, LessonSummaryPage и SimulationPage (StubScreen остался только для 404_not_found), 7 новых widget-тестов |
 | F07 | готово | 2026-11-23 | format ok, analyze 0, test 539/539 pass | — | Маршрутизация книги с передачей параметров (?id, fromEnterprise), открытие всех уроков MVP включая L02 из Раздела 8, динамический разбор формул в LessonBreakdownPage по урокам с сохранением эталона L01, рабочие вкладки/чипы и динамический прогресс в LessonTheoryPage, подстановка данных предприятия в мини-симуляции (useEnterpriseData), персистентность BookProgressCubit через SaveStorage с сохранением ошибочных тем (mistakeTopics) |
 | F06 | готово | 2026-11-23 | format ok, analyze 0, test 534/534 pass | — | Перенос антикризисных мер в чистый Dart-модуль lib/engine/crisis/anticrisis_applier.dart, 0 вызовов ledger.post в lib/features/, EquipmentDisposal списания 01/02 с балансировкой счетов, проверка cut_cleaner с выходным пособием 600 Br и запретом повторного списания, динамический clearance_sale остатков со скидкой 30%, ApplyAnticrisisDecision в decisions симуляции, SimulationBloc автопаузы critical/warning при pauseOnOverdue/pauseOnCashGap, restoreSpeedAfterDecision, pendingEvent в awaitingDecision при загрузке, сохранение SimSettings при AutosaveToggled, AppLifecyclePaused автосохранение |

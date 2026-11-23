@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
@@ -46,6 +47,15 @@ class PnlReportTab extends StatelessWidget {
       children: [
         SectionCard(
           title: 'Отчёт о прибылях и убытках',
+          trailing: IconButton(
+            icon: const Icon(
+              Icons.help_outline_rounded,
+              size: 20,
+              color: AppColors.primary,
+            ),
+            tooltip: 'Открыть урок',
+            onPressed: () => context.push('/book/lesson?id=L07'),
+          ),
           child: Column(
             children: [
               _buildTableHeader(),

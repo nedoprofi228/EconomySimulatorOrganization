@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -140,7 +141,22 @@ class PurchasesTab extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Материалы', style: AppTextStyles.headlineMedium),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Материалы', style: AppTextStyles.headlineMedium),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.help_outline_rounded,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                    tooltip: 'Открыть урок',
+                    onPressed: () => context.push('/book/lesson?id=L05'),
+                  ),
+                ],
+              ),
               Text(
                 formatSimDate(enterprise.currentDate),
                 style: AppTextStyles.bodySmall.copyWith(
