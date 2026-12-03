@@ -11,7 +11,7 @@
 ## Чеклист задач
 
 - [x] `E01` — Новые чистые формулы движка (`costs`, `labor`, `working_capital`, `fixed_assets`, `liquidity`) + полная JSON-сериализация `MonthlyReport` и месячные счётчики по продуктам
-- [ ] `E02` — Чистый движок сводного отчёта эффективности (`lib/engine/reports/efficiency_report.dart`) + unit-тесты на реальном прогоне пекарни
+- [x] `E02` — Чистый движок сводного отчёта эффективности (`lib/engine/reports/efficiency_report.dart`) + unit-тесты на реальном прогоне пекарни
 - [ ] `E03` — Новый экран «Экономическая эффективность» (`EfficiencyPage` + `DupontCard` + `ProductEfficiencyCard`) и точечное усиление `AnalyticsPage`, `PnlReportTab`, `BalanceReportTab`
 - [ ] `E04` — Учебная книга (часть 1): урок `8.4`, мини-симуляция `ms_profitability_dupont`, квиз/задачи + дополнение уроков `L04`, `L05`, `L06`, `9.2`
 - [ ] `E05` — Учебная книга (часть 2): мини-симуляции `ms_wc_turnover` и `ms_resource_productivity`, словарь (+16 терминов → 91), контекстные ссылки `?` и регрессия целостности

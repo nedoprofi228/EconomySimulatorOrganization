@@ -62,7 +62,7 @@
   - `lib/engine/reports/monthly_report.dart` (полная сериализация `BalanceSheet` + операционных итогов месяца: `headcount`, `bakersCount`, `payrollGross`, `payrollTotalWithContributions`, `materialCosts`, `depreciation`, `productStats`, `beginningBalance` с fallback на 0 для старых сохранений)
   - Unit-тесты в `test/engine/formulas/` и `test/engine/monthly_report_serialization_test.dart`.
 
-### [ ] `E02` — Чистый движок отчёта эффективности (`efficiency_report.dart`)
+### [x] `E02` — Чистый движок отчёта эффективности (`efficiency_report.dart`)
 - **Цель:** создать чистый Dart-модуль `lib/engine/reports/efficiency_report.dart`, вычисляющий единую структуру `EfficiencyReport` по реальным данным `Enterprise` (для любого закрытого месяца или текущего MTD + сравнение с предыдущим периодом).
 - **6 групп показателей в `EfficiencyReport`:**
   1. `ProfitabilityMetrics`: `rosOperating`, `rosNet`, `grossMargin`, `productProfitability`, `roaPeriod`, `roaAnnualized`, `roePeriod`, `roeAnnualized`, `returnOnFixedAssetsAnnual`, `returnOnWorkingCapitalAnnual`, `returnOnProductiveFundsAnnual`, `roicAnnual`, `returnOnMaterialCosts`, `returnOnPayroll`, `returnOnDepreciation`, `dupont` (`DupontBreakdown`).
