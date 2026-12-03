@@ -14,9 +14,13 @@ const Lesson kLesson84 = Lesson(
   isMvp: false,
   glossaryTermIds: [
     'term_ros',
-    'term_sales_profit',
-    'term_net_profit',
-    'term_assets',
+    'term_product_profitability',
+    'term_roa',
+    'term_roe',
+    'term_return_on_working_capital',
+    'term_return_on_fixed_assets',
+    'term_return_on_productive_funds',
+    'term_dupont_model',
   ],
   relatedLessonIds: [
     'L07_profit',

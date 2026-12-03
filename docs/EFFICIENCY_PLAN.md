@@ -93,7 +93,7 @@
   - Дополнить существующие уроки в `lib/content/book/lessons/` (`l04_fixed_assets.dart`, `l05_working_capital.dart`, `l06_labor_payroll.dart`, `l09_2_financial_stability.dart`) блоками теории/формул по `Фо = ПТ / Фв`, `Фо.акт`, `Аотд`, `Кз`, `Rобс`, `СОС`, зарплатоотдаче, `Iпт / Iзп`, `К1/К2/К3` РБ и `ЭФР` (НЕ трогая защищённые файлы в `docs/book/**`!).
   - Тесты `test/features/book/e04_profitability_lesson_test.dart`.
 
-### [ ] `E05` — Учебная книга (часть 2): 2 новые мини-симуляции, словарь (+16 терминов) и целостность книги
+### [x] `E05` — Учебная книга (часть 2): 2 новые мини-симуляции, словарь (+16 терминов) и целостность книги
 - **Спецификация контента:** [`docs/efficiency_content/E04_E05_book_content.md`](efficiency_content/E04_E05_book_content.md).
 - **Цель:**
   - Добавить 2 новые интерактивные мини-симуляции в `lib/content/book/mini_sims_catalog.dart` (итого 20 мини-симуляций):

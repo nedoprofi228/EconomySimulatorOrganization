@@ -181,7 +181,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       DupontCard(
         dupont: p.dupont,
-        onHelpTap: () => _openLesson(context, 'L07'),
+        onHelpTap: () => _openLesson(context, '8.4'),
       ),
       const SizedBox(height: AppSpacing.md),
       SectionCard(
@@ -189,7 +189,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
         subtitle: report.isClosedMonth
             ? 'Закрытый месяц (${report.periodDays} дн.)'
             : 'С начала месяца · годовой эквивалент приведён (×${_comma(report.annualizationFactor, 1)})',
-        trailing: _helpButton(context, 'L07'),
+        trailing: _helpButton(context, '8.4'),
         child: Column(
           children: [
             _metricRow(
@@ -470,6 +470,17 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
                   : null,
             ),
             const Divider(height: AppSpacing.md),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Операционный и финансовый цикл',
+                    style: AppTextStyles.titleSmall,
+                  ),
+                ),
+                _helpButton(context, '3.1'),
+              ],
+            ),
             _metricRow(
               label: 'Оборачиваемость запасов (DIO)',
               result: wc.dioDays,
@@ -572,6 +583,17 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
               result: l.netProfitPerEmployee,
             ),
             const Divider(height: AppSpacing.md),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Индексы и правило опережения',
+                    style: AppTextStyles.titleSmall,
+                  ),
+                ),
+                _helpButton(context, '4.1'),
+              ],
+            ),
             _metricRow(
               label: 'Индекс производительности (Iпт)',
               result: l.productivityIndexVsPrev,
@@ -754,7 +776,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       ProductEfficiencyCard(
         products: report.products,
-        onHelpTap: () => _openLesson(context, '5.3'),
+        onHelpTap: () => _openLesson(context, '5.2'),
       ),
     ];
   }

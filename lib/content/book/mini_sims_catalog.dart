@@ -2,6 +2,7 @@ import '../../core/format/money_format.dart';
 import '../../engine/formulas/costs.dart';
 import '../../engine/formulas/fixed_assets.dart';
 import '../../engine/formulas/investments.dart';
+import '../../engine/formulas/labor.dart';
 import '../../engine/formulas/liquidity.dart';
 import '../../engine/formulas/pricing.dart';
 import '../../engine/formulas/production.dart';
@@ -2826,6 +2827,410 @@ final List<MiniSimDefinition> kStage2MiniSims = [
             (inputs['full_cost'] ?? 0) >= (inputs['revenue'] ?? 0),
         message:
             'Полная себестоимость не ниже выручки: предприятие работает с нулевой или отрицательной операционной прибылью.',
+      ),
+    ],
+  ),
+
+  // 19. Урок 3.1: Оборачиваемость, высвобождение ОбС и цикл CCC (ms_wc_turnover)
+  MiniSimDefinition(
+    id: 'ms_wc_turnover',
+    lessonId: '3.1',
+    title: 'Оборачиваемость, высвобождение ОбС и цикл CCC',
+    subtitle:
+        'Исследуйте скорость оборота оборотных средств, эффект высвобождения денег и финансовый цикл',
+    inputs: const [
+      MiniSimInput(
+        key: 'revenue',
+        label: 'Годовая выручка (РП)',
+        unit: 'Br',
+        min: 100000,
+        max: 900000,
+        step: 10000,
+        defaultValue: 438420,
+      ),
+      MiniSimInput(
+        key: 'profit',
+        label: 'Годовая операционная прибыль',
+        unit: 'Br',
+        min: 0,
+        max: 120000,
+        step: 2000,
+        defaultValue: 44244,
+      ),
+      MiniSimInput(
+        key: 'wc_base',
+        label: 'Базовые средние ОбС (период 1)',
+        unit: 'Br',
+        min: 5000,
+        max: 80000,
+        step: 1000,
+        defaultValue: 20000,
+      ),
+      MiniSimInput(
+        key: 'wc_plan',
+        label: 'Плановые средние ОбС (период 2)',
+        unit: 'Br',
+        min: 5000,
+        max: 80000,
+        step: 1000,
+        defaultValue: 15000,
+      ),
+      MiniSimInput(
+        key: 'dio',
+        label: 'Дни оборота запасов (DIO)',
+        unit: 'дн.',
+        min: 1,
+        max: 30,
+        step: 1,
+        defaultValue: 5,
+      ),
+      MiniSimInput(
+        key: 'dso',
+        label: 'Дни дебиторки (DSO)',
+        unit: 'дн.',
+        min: 0,
+        max: 30,
+        step: 1,
+        defaultValue: 1,
+      ),
+      MiniSimInput(
+        key: 'dpo',
+        label: 'Дни отсрочки поставщиков (DPO)',
+        unit: 'дн.',
+        min: 0,
+        max: 30,
+        step: 1,
+        defaultValue: 10,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'k_ob',
+        label: 'Коэффициент оборачиваемости Коб (план)',
+        unit: 'об.',
+        formulaId: 'F126',
+      ),
+      MiniSimOutput(
+        key: 't_ob',
+        label: 'Длительность 1 оборота Тоб (план)',
+        unit: 'дн.',
+        formulaId: 'F128',
+      ),
+      MiniSimOutput(
+        key: 'k_z',
+        label: 'Коэффициент закрепления Кз',
+        unit: 'Br/Br',
+        formulaId: 'F127',
+      ),
+      MiniSimOutput(
+        key: 'release',
+        label: 'Относительное высвобождение Эотн',
+        unit: 'Br',
+        formulaId: 'F131',
+      ),
+      MiniSimOutput(
+        key: 'r_obs',
+        label: 'Рентабельность ОбС (Rобс)',
+        unit: '%',
+        formulaId: 'F129',
+      ),
+      MiniSimOutput(
+        key: 'ccc',
+        label: 'Финансовый цикл (CCC)',
+        unit: 'дн.',
+        formulaId: 'F_ccc',
+      ),
+    ],
+    calculate: (inputs) {
+      final revMoney = Money.fromByn(inputs['revenue'] ?? 438420);
+      final profitMoney = Money.fromByn(inputs['profit'] ?? 44244);
+      final wcBaseMoney = Money.fromByn(inputs['wc_base'] ?? 20000);
+      final wcPlanMoney = Money.fromByn(inputs['wc_plan'] ?? 15000);
+      final dio = inputs['dio'] ?? 5.0;
+      final dso = inputs['dso'] ?? 1.0;
+      final dpo = inputs['dpo'] ?? 10.0;
+
+      final kOb = turnoverRatio(
+        salesRevenue: revMoney,
+        averageWorkingCapital: wcPlanMoney,
+      );
+      final tOb = turnoverDurationDays(
+        averageWorkingCapital: wcPlanMoney,
+        salesRevenue: revMoney,
+        daysInPeriod: 360,
+      );
+      final tObBase = turnoverDurationDays(
+        averageWorkingCapital: wcBaseMoney,
+        salesRevenue: revMoney,
+        daysInPeriod: 360,
+      );
+      final kZ = capitalFixingRatio(
+        averageWorkingCapital: wcPlanMoney,
+        salesRevenue: revMoney,
+      );
+      final release = switch (tObBase) {
+        FormulaValue(value: final t1) => switch (tOb) {
+          FormulaValue(value: final t2) => relativeCapitalRelease(
+            salesPeriod2: revMoney,
+            daysPeriod2: 360,
+            turnoverDaysPeriod1: t1,
+            turnoverDaysPeriod2: t2,
+          ),
+          FormulaUndefined(:final reason) => FormulaResult<Money>.undefined(
+            reason,
+          ),
+        },
+        FormulaUndefined(:final reason) => FormulaResult<Money>.undefined(
+          reason,
+        ),
+      };
+      final rObs = returnOnWorkingCapital(
+        profit: profitMoney,
+        averageWorkingCapital: wcPlanMoney,
+      );
+      final ccc = cashConversionCycleDays(
+        dioDays: dio,
+        dsoDays: dso,
+        dpoDays: dpo,
+      );
+
+      return {
+        'k_ob': kOb,
+        't_ob': tOb,
+        'k_z': kZ,
+        'release': release,
+        'r_obs': rObs,
+        'ccc': ccc,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final rel = outputs['release']?.valueOrNull as Money?;
+          return rel != null && rel > Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final rel = (outputs['release']?.valueOrNull as Money?)?.toByn() ?? 0;
+          final ccc = (outputs['ccc']?.valueOrNull as double?) ?? 0;
+          return 'Ускорение оборачиваемости высвобождает ${rel.toStringAsFixed(0)} Br на расчётный счёт. Финансовый цикл CCC = ${ccc.toStringAsFixed(0)} дн.${ccc < 0 ? " (бизнес финансируется за счёт отсрочки поставщиков)" : ""}.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final rel = outputs['release']?.valueOrNull as Money?;
+          return rel != null && rel <= Money.zero;
+        },
+        textBuilder: (inputs, outputs) {
+          final rel = (outputs['release']?.valueOrNull as Money?)?.toByn() ?? 0;
+          final ccc = (outputs['ccc']?.valueOrNull as double?) ?? 0;
+          return rel < 0
+              ? 'Замедление оборота заморозило дополнительно ${(-rel).toStringAsFixed(0)} Br капитала. Текущий цикл CCC = ${ccc.toStringAsFixed(0)} дн.'
+              : 'Оборачиваемость осталась на базовом уровне (высвобождение 0 Br). Финансовый цикл CCC = ${ccc.toStringAsFixed(0)} дн.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['wc_plan'] ?? 0) <= 0 || (inputs['revenue'] ?? 0) <= 0,
+        message:
+            'Выручка и остатки оборотных средств должны быть строго больше нуля.',
+      ),
+    ],
+  ),
+
+  // 20. Урок 4.1: Выработка, фондоотдача и правило опережения ПТ над ЗП (ms_resource_productivity)
+  MiniSimDefinition(
+    id: 'ms_resource_productivity',
+    lessonId: '4.1',
+    title: 'Выработка, фондоотдача и правило опережения ПТ над ЗП',
+    subtitle:
+        'Проверьте тождество Фо = ПТ / Фв, зарплатоотдачу и экономию ФОТ при росте производительности',
+    inputs: const [
+      MiniSimInput(
+        key: 'revenue',
+        label: 'Годовая выручка без НДС',
+        unit: 'Br',
+        min: 100000,
+        max: 900000,
+        step: 10000,
+        defaultValue: 438420,
+      ),
+      MiniSimInput(
+        key: 'headcount',
+        label: 'Численность персонала',
+        unit: 'чел.',
+        min: 2,
+        max: 25,
+        step: 1,
+        defaultValue: 8,
+      ),
+      MiniSimInput(
+        key: 'fixed_assets',
+        label: 'Среднегодовые ОС (Фср)',
+        unit: 'Br',
+        min: 20000,
+        max: 200000,
+        step: 5000,
+        defaultValue: 65000,
+      ),
+      MiniSimInput(
+        key: 'monthly_payroll',
+        label: 'Месячный ФОТ (без взносов)',
+        unit: 'Br',
+        min: 3000,
+        max: 40000,
+        step: 500,
+        defaultValue: 11400,
+      ),
+      MiniSimInput(
+        key: 'pt_growth_pct',
+        label: 'Прирост производительности труда (ΔПТ)',
+        unit: '%',
+        min: -20,
+        max: 40,
+        step: 1,
+        defaultValue: 10,
+      ),
+      MiniSimInput(
+        key: 'wage_growth_pct',
+        label: 'Прирост средней зарплаты (ΔЗП)',
+        unit: '%',
+        min: -10,
+        max: 40,
+        step: 1,
+        defaultValue: 5,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'pt_money',
+        label: 'Годовая выработка ПТ',
+        unit: 'Br/чел.',
+        formulaId: 'F086',
+      ),
+      MiniSimOutput(
+        key: 'fv',
+        label: 'Фондовооружённость Фв',
+        unit: 'Br/чел.',
+        formulaId: 'F079',
+      ),
+      MiniSimOutput(
+        key: 'fo',
+        label: 'Фондоотдача Фо = ПТ / Фв',
+        unit: 'Br/Br',
+        formulaId: 'F080',
+      ),
+      MiniSimOutput(
+        key: 'wage_prod',
+        label: 'Зарплатоотдача (с взносами 34,6%)',
+        unit: 'Br/Br',
+        formulaId: 'F_wage_prod',
+      ),
+      MiniSimOutput(
+        key: 'advance_ratio',
+        label: 'Коэффициент опережения Iпт / Iзп',
+        unit: 'коэфф.',
+        formulaId: 'F125',
+      ),
+      MiniSimOutput(
+        key: 'fot_saving',
+        label: 'Относит. экономия ФОТ (F125)',
+        unit: 'Br/год',
+        formulaId: 'F125',
+      ),
+    ],
+    calculate: (inputs) {
+      final revMoney = Money.fromByn(inputs['revenue'] ?? 438420);
+      final headcount = (inputs['headcount'] ?? 8).round();
+      final faMoney = Money.fromByn(inputs['fixed_assets'] ?? 65000);
+      final monthlyPayroll = inputs['monthly_payroll'] ?? 11400.0;
+      final ptGrowthPct = inputs['pt_growth_pct'] ?? 10.0;
+      final wageGrowthPct = inputs['wage_growth_pct'] ?? 5.0;
+
+      final ptMoney = laborProductivityMoney(
+        grossOutput: revMoney,
+        averageHeadcount: headcount,
+      );
+      final fvMoney = capitalLaborRatio(
+        averageFixedAssets: faMoney,
+        workerCount: headcount,
+      );
+      final fo = switch (ptMoney) {
+        FormulaValue(value: final pt) => switch (fvMoney) {
+          FormulaValue(value: final fv) => capitalProductivityFromLabor(
+            laborProductivity: pt,
+            capitalLaborRatio: fv,
+          ),
+          FormulaUndefined(:final reason) => FormulaResult<double>.undefined(
+            reason,
+          ),
+        },
+        FormulaUndefined(:final reason) => FormulaResult<double>.undefined(
+          reason,
+        ),
+      };
+
+      final annualPayrollTotal = Money.fromByn(monthlyPayroll * 12.0 * 1.346);
+      final wageProd = wageProductivity(
+        revenue: revMoney,
+        payrollCosts: annualPayrollTotal,
+      );
+
+      final iPt = 1.0 + ptGrowthPct / 100.0;
+      final iWage = 1.0 + wageGrowthPct / 100.0;
+      final advance = productivityWageAdvanceRatio(
+        productivityIndex: iPt,
+        wageIndex: iWage,
+      );
+      final saving = relativePayrollSaving(
+        plannedPayroll: annualPayrollTotal,
+        wageIndex: iWage,
+        productivityIndex: iPt,
+      );
+
+      return {
+        'pt_money': ptMoney,
+        'fv': fvMoney,
+        'fo': fo,
+        'wage_prod': wageProd,
+        'advance_ratio': advance,
+        'fot_saving': saving,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final adv = outputs['advance_ratio']?.valueOrNull as double?;
+          return adv != null && adv >= 1.0;
+        },
+        textBuilder: (inputs, outputs) {
+          final adv = (outputs['advance_ratio']?.valueOrNull as double?) ?? 1.0;
+          final saving =
+              (outputs['fot_saving']?.valueOrNull as Money?)?.toByn() ?? 0.0;
+          return 'Правило опережения выполняется (Коп = ${adv.toStringAsFixed(2)} ≥ 1,0): выработка растёт быстрее зарплаты, что даёт относительную экономию ФОТ ${saving.toStringAsFixed(0)} Br/год и снижает себестоимость.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final adv = outputs['advance_ratio']?.valueOrNull as double?;
+          return adv == null || adv < 1.0;
+        },
+        textBuilder: (inputs, outputs) {
+          final adv = (outputs['advance_ratio']?.valueOrNull as double?) ?? 0.0;
+          final saving =
+              (outputs['fot_saving']?.valueOrNull as Money?)?.toByn() ?? 0.0;
+          return 'Зарплата опережает производительность (Коп = ${adv.toStringAsFixed(2)} < 1,0): возникает относительный перерасход ФОТ ${(-saving).toStringAsFixed(0)} Br/год, что удорожает единицу продукции.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['pt_growth_pct'] ?? 0) <= -100 ||
+            (inputs['wage_growth_pct'] ?? 0) <= -100,
+        message:
+            'Падение производительности или зарплаты на 100% и более экономически невозможно.',
       ),
     ],
   ),

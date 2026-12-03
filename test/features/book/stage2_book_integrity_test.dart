@@ -137,11 +137,11 @@ void main() {
       },
     );
 
-    test('3) Все 75 терминов словаря ссылаются на существующие lessonId', () {
+    test('3) Все 91 термин словаря ссылаются на существующие lessonId', () {
       expect(
         kGlossaryTerms.length,
-        75,
-        reason: 'Словарь должен содержать ровно 75 терминов (Stage 2 B08)',
+        91,
+        reason: 'Словарь должен содержать ровно 91 термин (Stage 2 B08 + E05)',
       );
 
       final termIds = <String>{};
@@ -289,12 +289,12 @@ void main() {
     );
 
     test(
-      '7) Каждая из 18 мини-симуляций в kMiniSimsCatalog подключена через MiniSimBlock в своём уроке',
+      '7) Каждая из 20 мини-симуляций в kMiniSimsCatalog подключена через MiniSimBlock в своём уроке',
       () {
         expect(
           kMiniSimsCatalog.length,
-          18,
-          reason: 'В каталоге должно быть ровно 18 мини-симуляций (E04)',
+          20,
+          reason: 'В каталоге должно быть ровно 20 мини-симуляций (E05)',
         );
 
         for (final sim in kMiniSimsCatalog) {

@@ -1,6 +1,6 @@
 import '../../features/book/models/book_models.dart';
 
-/// 75 канонических терминов экономического словаря (Stage 2 B08, docs/book_stage2/B08_glossary_and_links.md).
+/// 91 канонический термин экономического словаря (Stage 2 B08 + E05).
 const List<GlossaryTerm> kGlossaryTerms = [
   GlossaryTerm(
     id: 'term_assets',
@@ -15,6 +15,14 @@ const List<GlossaryTerm> kGlossaryTerms = [
     term: 'Амортизация',
     definition:
         'Постепенное перенесение стоимости основных средств на затраты в течение срока полезного использования. Денежным платежом не является.',
+    lessonId: 'L04_fixed_assets',
+    category: 'Ресурсы',
+  ),
+  GlossaryTerm(
+    id: 'term_amortization_productivity',
+    term: 'Амортоотдача',
+    definition:
+        'Выручка или выпуск продукции, приходящиеся на 1 рубль начисленных амортизационных отчислений (ВП / АО).',
     lessonId: 'L04_fixed_assets',
     category: 'Ресурсы',
   ),
@@ -122,6 +130,22 @@ const List<GlossaryTerm> kGlossaryTerms = [
     category: 'Финансы',
   ),
   GlossaryTerm(
+    id: 'term_wage_intensity',
+    term: 'Зарплатоёмкость',
+    definition:
+        'Затраты на оплату труда, приходящиеся на 1 рубль выручки (ФОТ / В); обратна зарплатоотдаче.',
+    lessonId: 'L06_labor_payroll',
+    category: 'Ресурсы',
+  ),
+  GlossaryTerm(
+    id: 'term_wage_productivity',
+    term: 'Зарплатоотдача',
+    definition:
+        'Объём выручки или выпуска продукции на 1 рубль фонда оплаты труда (В / ФОТ).',
+    lessonId: 'L06_labor_payroll',
+    category: 'Ресурсы',
+  ),
+  GlossaryTerm(
     id: 'term_cost_per_ruble',
     term: 'Затраты на 1 рубль продукции',
     definition:
@@ -170,6 +194,14 @@ const List<GlossaryTerm> kGlossaryTerms = [
     category: 'Финансы',
   ),
   GlossaryTerm(
+    id: 'term_capital_fixing_ratio',
+    term: 'Коэффициент закрепления ОбС',
+    definition:
+        'Сумма оборотных средств на 1 рубль реализованной продукции (ОбСср / РП = 1 / Коб).',
+    lessonId: 'L05_working_capital',
+    category: 'Ресурсы',
+  ),
+  GlossaryTerm(
     id: 'term_capacity_util',
     term: 'Коэффициент использования мощности',
     definition:
@@ -183,6 +215,30 @@ const List<GlossaryTerm> kGlossaryTerms = [
     definition: 'Доля маржинального дохода в выручке.',
     lessonId: 'L02_break_even',
     category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_k3_liabilities_assets',
+    term: 'Коэффициент обеспеченности обязательств активами (К3)',
+    definition:
+        'Официальный коэффициент платёжеспособности в РБ: отношение всех обязательств к совокупным активам (ДО + КО) / Активы.',
+    lessonId: '9.2',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_k2_own_wc',
+    term: 'Коэффициент обеспеченности СОС (К2)',
+    definition:
+        'Официальный коэффициент платёжеспособности в РБ: доля собственных оборотных средств в оборотных активах (СК − ДА) / ОА.',
+    lessonId: '9.2',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_productivity_advance',
+    term: 'Коэффициент опережения ПТ над ЗП',
+    definition:
+        'Отношение индекса производительности труда к индексу средней зарплаты (Iпт / Iзп); для снижения себестоимости должен быть выше 1.',
+    lessonId: 'L06_labor_payroll',
+    category: 'Ресурсы',
   ),
   GlossaryTerm(
     id: 'term_churn_rate',
@@ -247,6 +303,14 @@ const List<GlossaryTerm> kGlossaryTerms = [
         'Способ факторного анализа путём поочерёдной замены базовых значений факторов на фактические.',
     lessonId: '12.2',
     category: 'Анализ',
+  ),
+  GlossaryTerm(
+    id: 'term_dupont_model',
+    term: 'Модель Дюпона (DuPont)',
+    definition:
+        'Факторное разложение рентабельности капитала: ROE = Чистая ROS × Оборачиваемость активов × Мультипликатор капитала.',
+    lessonId: '8.4',
+    category: 'Финансы',
   ),
   GlossaryTerm(
     id: 'term_cashflow_bridge',
@@ -422,10 +486,58 @@ const List<GlossaryTerm> kGlossaryTerms = [
     category: 'Производство',
   ),
   GlossaryTerm(
+    id: 'term_roa',
+    term: 'Рентабельность активов (ROA)',
+    definition:
+        'Отношение чистой прибыли к средней стоимости всех активов организации (Пч / Аср × 100%).',
+    lessonId: '8.4',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_return_on_working_capital',
+    term: 'Рентабельность оборотных средств',
+    definition:
+        'Отношение прибыли к средней величине оборотных средств (П / ОбСср × 100%).',
+    lessonId: '8.4',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_return_on_fixed_assets',
+    term: 'Рентабельность основных фондов',
+    definition:
+        'Отношение прибыли к среднегодовой стоимости основных средств (П / Фср × 100%).',
+    lessonId: '8.4',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
     id: 'term_ros',
     term: 'Рентабельность продаж',
     definition: 'Прибыль от реализации в процентах от выручки.',
     lessonId: 'L07_profit',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_product_profitability',
+    term: 'Рентабельность продукции',
+    definition:
+        'Отношение прибыли от реализации к полной себестоимости реализованной продукции (Преал / Сполн × 100%).',
+    lessonId: '8.4',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_return_on_productive_funds',
+    term: 'Рентабельность производственных фондов',
+    definition:
+        'Общая рентабельность производства: отношение прибыли к сумме средних основных и оборотных фондов П / (Фср + ОбСср) × 100%.',
+    lessonId: '8.4',
+    category: 'Финансы',
+  ),
+  GlossaryTerm(
+    id: 'term_roe',
+    term: 'Рентабельность собственного капитала (ROE)',
+    definition:
+        'Доходность вложений собственников: отношение чистой прибыли к среднему собственному капиталу (Пч / СКср × 100%).',
+    lessonId: '8.4',
     category: 'Финансы',
   ),
   GlossaryTerm(
@@ -435,6 +547,14 @@ const List<GlossaryTerm> kGlossaryTerms = [
         'Затраты организации на производство и реализацию продукции в денежном выражении.',
     lessonId: 'L01_cost_price',
     category: 'Производство',
+  ),
+  GlossaryTerm(
+    id: 'term_net_working_capital',
+    term: 'Собственные оборотные средства (СОС / NWC)',
+    definition:
+        'Часть оборотных активов, профинансированная за счёт собственных и долгосрочных источников (ОА − КО либо СК − ДА).',
+    lessonId: 'L05_working_capital',
+    category: 'Финансы',
   ),
   GlossaryTerm(
     id: 'term_lead_time',
@@ -591,5 +711,13 @@ const List<GlossaryTerm> kGlossaryTerms = [
     definition: 'На сколько процентов меняется спрос при изменении цены на 1%.',
     lessonId: 'L03_price_elasticity',
     category: 'Производство',
+  ),
+  GlossaryTerm(
+    id: 'term_financial_leverage_effect',
+    term: 'Эффект финансового рычага (ЭФР)',
+    definition:
+        'Прирост или снижение ROE за счёт привлечения заёмных средств: (1 − t) × (ROA_EBIT − r) × (ЗК / СК).',
+    lessonId: '9.2',
+    category: 'Финансы',
   ),
 ];

@@ -121,8 +121,8 @@ void main() {
         expect(find.text('12_economic_dictionary'), findsOneWidget);
         expect(find.text('Экономический словарь'), findsOneWidget);
 
-        // Verify 75 canonical terms (Stage 2 B08)
-        expect(kGlossaryTerms.length, 75);
+        // Verify 91 canonical terms (Stage 2 B08 + E05)
+        expect(kGlossaryTerms.length, 91);
 
         // Verify alphabetical headers exist (e.g. 'А', 'Б', 'В')
         expect(find.text('А'), findsWidgets); // chip + header
