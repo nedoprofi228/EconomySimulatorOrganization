@@ -73,7 +73,7 @@
   6. `List<ProductEfficiencyItem>`: для каждого продукта (Батон, Булочка, Круассан) — `soldQty`, `revenueNet`, `variableCosts`, `contributionMargin`, `marginPercent`, `unitProfitabilityApprox`, `revenueSharePercent`, `marginPerBakerMinute`, `marginPerOvenUnit`.
 - **Тесты:** `test/engine/efficiency_report_test.dart` (ручная сверка на 65-дневном прогоне пекарни без шума, проверка тождеств Дюпона и `Фо = ПТ / Фв`, проверка граничных случаев при нулевых продажах/обязательствах).
 
-### [ ] `E03` — Экран «Экономическая эффективность» и усиление существующих отчётов (`UI`)
+### [x] `E03` — Экран «Экономическая эффективность» и усиление существующих отчётов (`UI`)
 - **Цель:** вывести живые показатели `EfficiencyReport` в интерфейс приложения в единой дизайн-системе (`AppColors`, `SectionCard`, `KpiCard`, `ValueRow`, `ChipTabs`, `PeriodSelectorCard`), без захардкоженных цветов и без расчётов экономики в виджетах.
 - **Файлы:**
   - `lib/app/router.dart` (маршрут `AppRoutePaths.efficiency = '/analytics/efficiency'` + добавление в `allScreenPaths`)

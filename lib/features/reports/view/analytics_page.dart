@@ -10,6 +10,7 @@ import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/calendar.dart';
+import '../../../engine/formulas/costs.dart';
 import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 
@@ -51,15 +52,21 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             currentPnl?.revenueNet ??
             lastReport?.incomeStatement.revenueNet ??
             Money.zero;
+        final opProfit =
+            currentPnl?.operatingProfit ??
+            lastReport?.incomeStatement.operatingProfit ??
+            Money.zero;
         final netProfit =
             currentPnl?.netProfit ??
             lastReport?.incomeStatement.netProfit ??
             Money.zero;
-        final rosPct = revenue.isPositive
-            ? (netProfit.kopecks / revenue.kopecks * 100)
-                  .toStringAsFixed(1)
-                  .replaceAll('.', ',')
-            : '0,0';
+        final rosResult = returnOnSales(
+          operatingProfit: opProfit,
+          revenue: revenue,
+        );
+        final rosDisplay = rosResult.isDefined
+            ? '${rosResult.valueOrThrow.toStringAsFixed(1).replaceAll('.', ',')}%'
+            : '—';
 
         return Scaffold(
           appBar: AppBar(
@@ -171,7 +178,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     Expanded(
                       child: KpiCard(
                         title: 'Рентабельность (ROS)',
-                        value: '$rosPct%',
+                        value: rosDisplay,
+                        subtitle: 'По прибыли от реализации',
                         icon: Icons.pie_chart_outline,
                       ),
                     ),
@@ -210,6 +218,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                         title: 'Бухгалтерский баланс',
                         subtitle: 'Активы, пассивы и ликвидность',
                         onTap: () => context.push(AppRoutePaths.reportBalance),
+                      ),
+                      const Divider(height: 1),
+                      _buildNavigationTile(
+                        icon: Icons.analytics_rounded,
+                        title: 'Экономическая эффективность',
+                        subtitle:
+                            'Рентабельность (ROA, ROE, Rпрод), фондоотдача, труд и К1–К3 РБ',
+                        onTap: () => context.push(AppRoutePaths.efficiency),
                       ),
                     ],
                   ),

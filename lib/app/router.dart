@@ -20,6 +20,7 @@ import '../features/new_game/view/game_setup_page.dart';
 import '../features/reports/view/analytics_page.dart';
 import '../features/reports/view/decision_detail_page.dart';
 import '../features/reports/view/decision_history_page.dart';
+import '../features/reports/view/efficiency_page.dart';
 import '../features/reports/view/payment_calendar_page.dart';
 import '../features/reports/view/payroll_taxes_page.dart';
 import '../features/reports/view/reports_page.dart';
@@ -90,6 +91,7 @@ abstract final class AppRoutePaths {
   static const String decisionHistory = '/analytics/history';
   static const String decisionHistoryDetail = '/analytics/history/detail';
   static const String scenarioAnalysis = '/analytics/scenarios';
+  static const String efficiency = '/analytics/efficiency';
 
   // More branch
   static const String settings = '/more/settings';
@@ -145,6 +147,7 @@ abstract final class AppRoutePaths {
     decisionHistory,
     decisionHistoryDetail,
     scenarioAnalysis,
+    efficiency,
     more,
     settings,
     saves,
@@ -549,6 +552,10 @@ GoRouter createAppRouter({
                   GoRoute(
                     path: 'scenarios',
                     builder: (context, state) => const ScenarioAnalysisPage(),
+                  ),
+                  GoRoute(
+                    path: 'efficiency',
+                    builder: (context, state) => const EfficiencyPage(),
                   ),
                 ],
               ),

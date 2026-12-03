@@ -6,8 +6,10 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../../core/widgets/value_row.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/formulas/liquidity.dart';
+import '../../../engine/formulas/result.dart';
 import '../../../engine/money.dart';
 
 /// Вкладка "Бухгалтерский баланс" (макет N17_report_balance).
@@ -40,6 +42,29 @@ class BalanceReportTab extends StatelessWidget {
       totalAssets: s.totalAssets,
     );
     final autoRatio = autoResult.valueOrNull ?? 0.6;
+    final quickResult = quickLiquidityRatio(
+      currentAssets: s.currentAssets,
+      inventory: s.totalInventories,
+      shortTermLiabilities: s.currentLiabilities,
+    );
+    final absResult = absoluteLiquidityRatio(
+      cashAndEquivalents: s.totalCash,
+      shortTermLiabilities: s.currentLiabilities,
+    );
+    final k2Result = ownWorkingCapitalRatio(
+      equity: s.totalEquity,
+      nonCurrentAssets: s.nonCurrentAssets,
+      currentAssets: s.currentAssets,
+    );
+    final deResult = debtToEquityRatio(
+      totalDebt: s.longTermLiabilities + s.shortTermLoans,
+      equity: s.totalEquity,
+    );
+
+    String fmtRatio(FormulaResult<double> r) {
+      if (!r.isDefined) return '—';
+      return r.valueOrThrow.toStringAsFixed(2).replaceAll('.', ',');
+    }
 
     final isBalanced = s.isBalanced;
 
@@ -169,6 +194,46 @@ class BalanceReportTab extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SectionCard(
+          title: 'Дополнительные показатели устойчивости',
+          child: Column(
+            children: [
+              ValueRow(
+                label: 'Быстрая ликвидность',
+                value: fmtRatio(quickResult),
+                subtitle: switch (quickResult) {
+                  FormulaValue() => '(Оборотные активы − Запасы) / КО',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+              ValueRow(
+                label: 'Абсолютная ликвидность',
+                value: fmtRatio(absResult),
+                subtitle: switch (absResult) {
+                  FormulaValue() => 'Денежные средства / КО',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+              ValueRow(
+                label: 'Обеспеченность СОС (К2 РБ)',
+                value: fmtRatio(k2Result),
+                subtitle: switch (k2Result) {
+                  FormulaValue() => 'Ориентир ≥ 0,20 · (СК − ДА) / ОА',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+              ValueRow(
+                label: 'Долговая нагрузка (D/E)',
+                value: fmtRatio(deResult),
+                subtitle: switch (deResult) {
+                  FormulaValue() => 'Общий долг / Собственный капитал',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.xxl),
       ],

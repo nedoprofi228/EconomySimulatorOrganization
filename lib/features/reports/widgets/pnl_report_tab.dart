@@ -6,7 +6,10 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../../core/widgets/value_row.dart';
 import '../../../engine/accounting/statements.dart';
+import '../../../engine/formulas/costs.dart';
+import '../../../engine/formulas/result.dart';
 import '../../../engine/money.dart';
 
 /// Вкладка "Прибыли и убытки" (макет N02_reports).
@@ -41,6 +44,27 @@ class PnlReportTab extends StatelessWidget {
     final safetyMarginPct = (revenue > breakEvenRev && revenue.isPositive)
         ? ((revenue.kopecks - breakEvenRev.kopecks) / revenue.kopecks * 100)
         : 0.0;
+    final fullCost =
+        statement.costOfGoodsSold +
+        statement.administrativeExpenses +
+        statement.sellingExpenses;
+    final rosResult = returnOnSales(
+      operatingProfit: statement.operatingProfit,
+      revenue: statement.revenueNet,
+    );
+    final rProdResult = productProfitability(
+      operatingProfit: statement.operatingProfit,
+      fullCost: fullCost,
+    );
+    final z1rResult = costPerRubleOfOutput(
+      totalCost: fullCost,
+      grossOutput: statement.revenueNet,
+    );
+
+    String fmtFormula(FormulaResult<double> r, int decimals, String suffix) {
+      if (!r.isDefined) return '—';
+      return '${r.valueOrThrow.toStringAsFixed(decimals).replaceAll('.', ',')}$suffix';
+    }
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -104,6 +128,39 @@ class PnlReportTab extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SectionCard(
+          title: 'Коэффициенты отчёта (ОПиУ)',
+          child: Column(
+            children: [
+              ValueRow(
+                label: 'Рентабельность продаж (ROS, опер.)',
+                value: fmtFormula(rosResult, 1, '%'),
+                subtitle: switch (rosResult) {
+                  FormulaValue() => 'Прибыль от реализации / Выручка без НДС',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+              ValueRow(
+                label: 'Рентабельность продукции (Rпрод)',
+                value: fmtFormula(rProdResult, 1, '%'),
+                subtitle: switch (rProdResult) {
+                  FormulaValue() =>
+                    'Прибыль от реализации / Полная себестоимость',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+              ValueRow(
+                label: 'Затраты на 1 рубль выручки (З₁р)',
+                value: fmtFormula(z1rResult, 2, ' Br'),
+                subtitle: switch (z1rResult) {
+                  FormulaValue() => 'Полная себестоимость / Выручка без НДС',
+                  FormulaUndefined(:final reason) => reason,
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.xxl),
       ],

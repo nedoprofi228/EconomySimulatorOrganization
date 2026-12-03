@@ -4,17 +4,18 @@
 
 ## Текущее состояние
 
-- Последняя готовая задача: E02 — Чистый движок сводного отчёта эффективности (`lib/engine/reports/efficiency_report.dart`)
-- Следующая задача: E03 — Экран «Экономическая эффективность» и усиление существующих отчётов (`UI`)
+- Последняя готовая задача: E03 — Экран «Экономическая эффективность» (`EfficiencyPage`), пирамида Дюпона (`DupontCard`), анализ продуктов (`ProductEfficiencyCard`) и усиление отчётов (`AnalyticsPage`, `PnlReportTab`, `BalanceReportTab`)
+- Следующая задача: E04 — Учебная книга (часть 1): урок `8.4`, мини-симуляция `ms_profitability_dupont`, квиз/задачи + дополнение уроков `L04`, `L05`, `L06`, `9.2`
 - `flutter analyze`: 0 замечаний (No issues found!)
-- `flutter test`: 653 теста прошло, 0 упало (All tests passed!)
-- Release APK: собран успешно на этапе U04 (после E02 не пересобирался)
-- Проверка на эмуляторе: после E02 на устройстве не перепроверялось
+- `flutter test`: 657 тестов прошло, 0 упало (All tests passed!)
+- Release APK: собран успешно на этапе U04 (после E03 не пересобирался)
+- Проверка на эмуляторе: на физическом устройстве не проверялось (проверено widget-тестами включая viewport `1080×2340@3x`)
 
 ## Журнал задач
 
 | Задача | Статус | Дата | Проверки | Ревью | Комментарий |
 |---|---|---|---|---|---|
+| E03 | готово | 2026-12-03 | format ok, analyze 0, test 657/657 pass | — | UI экрана «Экономическая эффективность» (`EfficiencyPage`, маршрут `AppRoutePaths.efficiency = '/analytics/efficiency'` в `router.dart` и `allScreenPaths`) с селектором периодов `PeriodSelectorCard`, 6 категориями `ChipTabs`, пирамидой Дюпона `DupontCard`, карточкой продуктов `ProductEfficiencyCard`, ориентирами РБ (`К1 ≥ 1,50`, `К2 ≥ 0,20`, `К3 ≤ 0,85`, `Автономия ≥ 0,50`), дельтами и безопасным рендерингом `FormulaResult.undefined`; усилены `AnalyticsPage` (плитка перехода + операционный ROS по `F163` с подписью), `PnlReportTab` (коэффициенты ОПиУ `ROS`, `Rпрод`, `З1р`) и `BalanceReportTab` (быстрая/абсолютная ликвидность, `К2 РБ`, `D/E`); 4 новых widget-теста в `test/features/reports/efficiency_page_test.dart` |
 | E02 | готово | 2026-12-03 | format ok, analyze 0, test 653/653 pass | — | Чистый Dart-модуль lib/engine/reports/efficiency_report.dart: модели EfficiencyReport, ProfitabilityMetrics, ResourceReturnMetrics, WorkingCapitalMetrics, LaborMetrics, SolvencyRbMetrics, ProductEfficiencyItem, EfficiencyDelta; функция buildEfficiencyReport для закрытых MonthlyReport и текущего MTD с годовым эквивалентом, средними остатками баланса, средневзвешенной ставкой долга для ЭФР, налоговой нагрузкой по проводкам за период, всеми вызовами строго через lib/engine/formulas/; 2 комплексных unit-теста в test/engine/efficiency_report_test.dart (65-дневный прогон пекарни, сверка Дюпона и F080, Дельта к январю, День 0 с FormulaResult.undefined) |
 | E01 | готово | 2026-12-03 | format ok, analyze 0, test 651/651 pass | — | Новые чистые формулы движка (costs: DupontBreakdown, dupontRoe, grossMarginPercent, netReturnOnSales, returnOnInvestedCapital, assetTurnover, costProductivity, productUnitProfitability; labor: wageProductivity, wageIntensity, profitPerEmployee, returnOnPayroll, productivityWageAdvanceRatio, relativePayrollSaving; working_capital: netWorkingCapital, inventoryTurnoverDays, receivablesTurnoverDays, payablesTurnoverDays, operatingCycleDays; fixed_assets: activeFixedAssetsProductivity; liquidity: ownWorkingCapitalRatio, liabilitiesToAssetsRatio, equityManeuverabilityRatio, financialLeverageEffect, interestCoverageRatio), месячные счётчики по продуктам в Enterprise/ProductionSystem/SalesSystem (сброс 1-го числа в advanceDay), полная сериализация BalanceSheet/CashFlowStatement и 11 полей операционной сводки в MonthlyReport с 100% обратной совместимостью, 7 новых unit-тестов (формулы + test/engine/monthly_report_serialization_test.dart) |
 | U04 | готово | 2026-11-23 | format ok, analyze 0, test 637/637 pass | — | «Слепые зоны» производства и оборудования: 1) Вкладка ProductionTab: в карточку мощностей добавлен блок «Сырьё и упаковка (узкое место)» на базе buildSupplyForecast, отображение критичного материала и запаса в днях, цветной статус (Риск остановки / Ниже точки заказа / В норме), кнопка быстрого перехода «В закупки →» в 1 клик; 2) Вкладка EquipmentTab: отображение актуального enterprise.equipment (с исключением проданного в кризисе оборудования), информативная строка роли и последствия поломки по ECONOMIC_MODEL.md §11.4 (печь, тестомес, расстойка, холод/витрины, мебель), расчёт вероятности поломки за 30 дней по F216 с бейджем риска и пометкой «Прогноз · Оценка модели, не гарантия», кнопка-ссылка на теорию ТО к уроку 2.3; 3) 4 новых widget-теста в test/features/management/u04_production_equipment_ux_test.dart |
