@@ -1,6 +1,13 @@
+import 'accounting/accounts.dart';
 import 'accounting/statements.dart';
 import 'calendar.dart';
 import 'decisions/decision.dart';
+import 'formulas/costs.dart';
+import 'formulas/fixed_assets.dart';
+import 'formulas/investments.dart';
+import 'formulas/labor.dart';
+import 'model/equipment.dart';
+import 'model/loan.dart';
 import 'model/obligation.dart';
 import 'money.dart';
 import 'presets/bakery_preset.dart';
@@ -95,6 +102,24 @@ class ForecastReport {
   /// Максимальный достигнутый уровень кризиса за период.
   final CrisisLevel maxCrisisLevel;
 
+  /// Операционная рентабельность продаж (Преал / ВбезНДС × 100%, E06).
+  final double? operatingRosPct;
+
+  /// Рентабельность продукции (Преал / Полная себестоимость × 100%, E06).
+  final double? productProfitabilityPct;
+
+  /// Годовая рентабельность активов (ROA, %, E06).
+  final double? roaAnnualizedPct;
+
+  /// Годовая рентабельность собственного капитала (ROE, %, E06).
+  final double? roeAnnualizedPct;
+
+  /// Годовая фондоотдача (Фо, Br/Br, E06).
+  final double? capitalProductivityAnnual;
+
+  /// Зарплатоотдача с учётом взносов 34,6% (В / ФОТобщ, Br/Br, E06).
+  final double? wageProductivityTotal;
+
   const ForecastReport({
     required this.forecastDays,
     required this.startDate,
@@ -108,6 +133,12 @@ class ForecastReport {
     required this.bankruptcyOccurred,
     this.bankruptcyDate,
     required this.maxCrisisLevel,
+    this.operatingRosPct,
+    this.productProfitabilityPct,
+    this.roaAnnualizedPct,
+    this.roeAnnualizedPct,
+    this.capitalProductivityAnnual,
+    this.wageProductivityTotal,
   }) : totalRevenueNet = totalRevenueNet ?? totalRevenue;
 
   /// Изменение остатка денег за период прогноза.
@@ -145,6 +176,15 @@ class ForecastReport {
     'bankruptcyOccurred': bankruptcyOccurred,
     if (bankruptcyDate != null) 'bankruptcyDate': bankruptcyDate!.toJson(),
     'maxCrisisLevel': maxCrisisLevel.name,
+    if (operatingRosPct != null) 'operatingRosPct': operatingRosPct,
+    if (productProfitabilityPct != null)
+      'productProfitabilityPct': productProfitabilityPct,
+    if (roaAnnualizedPct != null) 'roaAnnualizedPct': roaAnnualizedPct,
+    if (roeAnnualizedPct != null) 'roeAnnualizedPct': roeAnnualizedPct,
+    if (capitalProductivityAnnual != null)
+      'capitalProductivityAnnual': capitalProductivityAnnual,
+    if (wageProductivityTotal != null)
+      'wageProductivityTotal': wageProductivityTotal,
   };
 
   factory ForecastReport.fromJson(Map<String, dynamic> json) => ForecastReport(
@@ -168,10 +208,18 @@ class ForecastReport {
     maxCrisisLevel: json['maxCrisisLevel'] != null
         ? CrisisLevel.values.firstWhere((c) => c.name == json['maxCrisisLevel'])
         : CrisisLevel.none,
+    operatingRosPct: (json['operatingRosPct'] as num?)?.toDouble(),
+    productProfitabilityPct: (json['productProfitabilityPct'] as num?)
+        ?.toDouble(),
+    roaAnnualizedPct: (json['roaAnnualizedPct'] as num?)?.toDouble(),
+    roeAnnualizedPct: (json['roeAnnualizedPct'] as num?)?.toDouble(),
+    capitalProductivityAnnual: (json['capitalProductivityAnnual'] as num?)
+        ?.toDouble(),
+    wageProductivityTotal: (json['wageProductivityTotal'] as num?)?.toDouble(),
   );
 }
 
-/// Параметры чувствительности и внешних условий для сценарного анализа (T45, макет 10).
+/// Параметры чувствительности и внешних условий для сценарного анализа (T45, E06, макет 10).
 class ScenarioModifiers {
   /// Процент изменения спроса (например: +0.15 для +15%, -0.15 для -15%).
   final double demandChange;
@@ -185,18 +233,33 @@ class ScenarioModifiers {
   /// Процент изменения постоянных расходов (например: +0.10 для +10%).
   final double fixedCostsChange;
 
+  /// Процент изменения окладов сотрудников без изменения выработки (например: +0.15 для +15%, E06).
+  final double payrollChange;
+
+  /// Множитель отсрочки оплаты поставщикам (например: 0.5 — сокращение вдвое, E06).
+  final double supplierDeferralMultiplier;
+
+  /// Дополнительная покупка оборудования в кредит 14% на 36 мес. (E06).
+  final Money extraEquipmentLoanAmount;
+
   const ScenarioModifiers({
     this.demandChange = 0.0,
     this.rawMaterialPriceChange = 0.0,
     this.retailPriceChange = 0.0,
     this.fixedCostsChange = 0.0,
+    this.payrollChange = 0.0,
+    this.supplierDeferralMultiplier = 1.0,
+    this.extraEquipmentLoanAmount = Money.zero,
   });
 
   bool get isDefault =>
       demandChange == 0.0 &&
       rawMaterialPriceChange == 0.0 &&
       retailPriceChange == 0.0 &&
-      fixedCostsChange == 0.0;
+      fixedCostsChange == 0.0 &&
+      payrollChange == 0.0 &&
+      supplierDeferralMultiplier == 1.0 &&
+      extraEquipmentLoanAmount == Money.zero;
 }
 
 /// Результат сравнительного анализа «до / после» управленческих решений (ARCHITECTURE.md §5).
@@ -288,10 +351,91 @@ ForecastReport runForecast({
         fixedExpenses: updatedExpenses,
       );
     }
+    if (modifiers.payrollChange != 0.0) {
+      final salaryMult = 1.0 + modifiers.payrollChange;
+      for (final emp in cloned.enterprise.employees) {
+        emp.monthlySalary = emp.monthlySalary.multiplyRate(salaryMult);
+      }
+    }
+    if (modifiers.supplierDeferralMultiplier != 1.0) {
+      final updatedMaterials = cloned.enterprise.preset.materials
+          .map<MaterialConfig>((mat) {
+            final newDeferral =
+                (mat.deferredPaymentDays * modifiers.supplierDeferralMultiplier)
+                    .round()
+                    .clamp(0, 365);
+            return MaterialConfig(
+              id: mat.id,
+              name: mat.name,
+              priceNet: mat.priceNet,
+              vatRateBp: mat.vatRateBp,
+              unit: mat.unit,
+              deliveryDays: mat.deliveryDays,
+              isPrepayment: mat.isPrepayment,
+              deferredPaymentDays: newDeferral,
+              minBatch: mat.minBatch,
+              initialStock: mat.initialStock,
+            );
+          })
+          .toList();
+      cloned.enterprise.preset = cloned.enterprise.preset.copyWith(
+        materials: updatedMaterials,
+      );
+    }
+    if (modifiers.extraEquipmentLoanAmount > Money.zero) {
+      final extraAmount = modifiers.extraEquipmentLoanAmount;
+      final monthlyDepr = Money((extraAmount.kopecks / (7 * 12)).round());
+      final eqId = 'extra_oven_${cloned.enterprise.equipment.length + 1}';
+      cloned.enterprise.equipment.add(
+        EquipmentState(
+          id: eqId,
+          name: 'Дополнительная печь',
+          cost: extraAmount,
+          usefulLifeYears: 7,
+          commissionedDate: cloned.currentDate,
+          method: 'linear',
+          monthlyDepreciation: monthlyDepr,
+          residualValue: extraAmount,
+          debitAccountCode: '26',
+        ),
+      );
+      final annuityRes = monthlyAnnuityPayment(
+        principal: extraAmount,
+        annualInterestRate: 0.14,
+        termMonths: 36,
+      );
+      cloned.enterprise.loans.add(
+        LoanState(
+          id: 'extra_loan_${cloned.enterprise.loans.length + 1}',
+          originalPrincipal: extraAmount,
+          remainingPrincipal: extraAmount,
+          annualRate: 0.14,
+          totalTermMonths: 36,
+          remainingMonths: 36,
+          monthlyAnnuity: annuityRes.isDefined
+              ? annuityRes.valueOrThrow
+              : Money.zero,
+          paymentDay: 5,
+          accountCode: '67',
+        ),
+      );
+      cloned.enterprise.ledger.post(
+        date: cloned.currentDate,
+        debit: Account.a01,
+        credit: Account.a67,
+        amount: extraAmount,
+        description: 'Дополнительная печь в кредит (сценарный анализ)',
+        tags: ['capex', 'loan', 'scenario'],
+      );
+    }
   }
 
   final startDate = cloned.currentDate;
   final startCash = cloned.enterprise.totalCash;
+  final startBalance = generateBalanceSheet(
+    cloned.enterprise.ledger,
+    asOf: startDate,
+  );
   final trajectory = <ForecastDayPoint>[];
 
   var totalRevenue = Money.zero;
@@ -353,13 +497,97 @@ ForecastReport runForecast({
 
   final endCash = cloned.enterprise.totalCash;
   final lastStepDate = days > 0 ? cloned.currentDate.addDays(-1) : startDate;
-  final netProfitForPeriod = days > 0
+  final pnl = days > 0
       ? generateIncomeStatement(
           cloned.enterprise.ledger,
           from: startDate,
           to: lastStepDate,
-        ).netProfit
-      : Money.zero;
+        )
+      : null;
+  final netProfitForPeriod = pnl?.netProfit ?? Money.zero;
+
+  double? operatingRosPct;
+  double? productProfitabilityPct;
+  double? roaAnnualizedPct;
+  double? roeAnnualizedPct;
+  double? capitalProductivityAnnual;
+  double? wageProductivityTotal;
+
+  if (days > 0 && pnl != null) {
+    final endBalance = generateBalanceSheet(
+      cloned.enterprise.ledger,
+      asOf: lastStepDate,
+    );
+    final avgAssets = Money(
+      (startBalance.totalAssets.kopecks + endBalance.totalAssets.kopecks) ~/ 2,
+    );
+    final avgEquity = Money(
+      (startBalance.totalEquity.kopecks + endBalance.totalEquity.kopecks) ~/ 2,
+    );
+    final avgFaGross = Money(
+      (startBalance.fixedAssetsGross.kopecks +
+              endBalance.fixedAssetsGross.kopecks) ~/
+          2,
+    );
+    final fullCost =
+        pnl.costOfGoodsSold + pnl.administrativeExpenses + pnl.sellingExpenses;
+    final annualFactor = 365.0 / days;
+    final annualNetProfit = pnl.netProfit.multiplyRate(annualFactor);
+    final annualRevenue = pnl.revenueNet.multiplyRate(annualFactor);
+
+    operatingRosPct = returnOnSales(
+      operatingProfit: pnl.operatingProfit,
+      revenue: pnl.revenueNet,
+    ).valueOrNull;
+    productProfitabilityPct = productProfitability(
+      operatingProfit: pnl.operatingProfit,
+      fullCost: fullCost,
+    ).valueOrNull;
+    roaAnnualizedPct = returnOnAssets(
+      netProfit: annualNetProfit,
+      averageAssets: avgAssets,
+    ).valueOrNull;
+    roeAnnualizedPct = returnOnEquity(
+      netProfit: annualNetProfit,
+      averageEquity: avgEquity,
+    ).valueOrNull;
+    capitalProductivityAnnual = capitalProductivity(
+      outputOrRevenue: annualRevenue,
+      averageFixedAssets: avgFaGross,
+    ).valueOrNull;
+
+    var payrollCostKopecks = 0;
+    for (final p in cloned.enterprise.ledger.postings) {
+      if (p.date.compareTo(startDate) < 0 ||
+          p.date.compareTo(lastStepDate) > 0) {
+        continue;
+      }
+      if (p.credit == Account.a70) {
+        payrollCostKopecks += p.amount.kopecks;
+      }
+      if ((p.credit == Account.a69 && p.debit != Account.a70) ||
+          p.credit == Account.a76Insurance) {
+        payrollCostKopecks += p.amount.kopecks;
+      }
+    }
+    var periodPayrollTotal = Money(payrollCostKopecks);
+    if (periodPayrollTotal <= Money.zero) {
+      final monthlyGross = cloned.enterprise.employees.fold<Money>(
+        Money.zero,
+        (sum, e) => sum + e.monthlySalary,
+      );
+      final contribBp =
+          cloned.enterprise.settings.payroll.fsznEmployerPensionBp +
+          cloned.enterprise.settings.payroll.fsznEmployerSocialBp +
+          cloned.enterprise.settings.payroll.belgosstrakhBp;
+      final monthlyTotal = monthlyGross + monthlyGross.percentBp(contribBp);
+      periodPayrollTotal = monthlyTotal.multiplyRate(days / 30.0);
+    }
+    wageProductivityTotal = wageProductivity(
+      revenue: pnl.revenueNet,
+      payrollCosts: periodPayrollTotal,
+    ).valueOrNull;
+  }
 
   return ForecastReport(
     forecastDays: days,
@@ -374,6 +602,12 @@ ForecastReport runForecast({
     bankruptcyOccurred: bankruptcyOccurred,
     bankruptcyDate: bankruptcyDate,
     maxCrisisLevel: maxCrisis,
+    operatingRosPct: operatingRosPct,
+    productProfitabilityPct: productProfitabilityPct,
+    roaAnnualizedPct: roaAnnualizedPct,
+    roeAnnualizedPct: roeAnnualizedPct,
+    capitalProductivityAnnual: capitalProductivityAnnual,
+    wageProductivityTotal: wageProductivityTotal,
   );
 }
 

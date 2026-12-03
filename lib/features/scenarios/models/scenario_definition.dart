@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../core/format/money_format.dart';
 import '../../../engine/forecast.dart';
 import '../../../engine/money.dart';
 
@@ -81,6 +82,37 @@ class ScenarioDefinition {
     tags: ['Спрос −15%', 'Сырьё +10%'],
   );
 
+  /// Учебный кейс 1 (E06): Зарплаты +15% без роста выработки.
+  static const ScenarioDefinition eduPayrollPlus15 = ScenarioDefinition(
+    type: ScenarioType.custom,
+    name: 'Зарплаты +15% без роста выработки',
+    modifiers: ScenarioModifiers(payrollChange: 0.15),
+    tags: ['ФОТ +15%'],
+  );
+
+  /// Учебный кейс 2 (E06): Отсрочка поставщиков ×0,5.
+  static const ScenarioDefinition eduSupplierDeferralHalf = ScenarioDefinition(
+    type: ScenarioType.custom,
+    name: 'Отсрочка поставщиков ×0,5',
+    modifiers: ScenarioModifiers(supplierDeferralMultiplier: 0.5),
+    tags: ['Отсрочка ×0,5'],
+  );
+
+  /// Учебный кейс 3 (E06): Кредит 28 000 Br на 2-ю печь при неизменном спросе.
+  static const ScenarioDefinition eduExtraOvenLoan = ScenarioDefinition(
+    type: ScenarioType.custom,
+    name: 'Кредит 28 000 Br на 2-ю печь',
+    modifiers: ScenarioModifiers(extraEquipmentLoanAmount: Money(2800000)),
+    tags: ['Кредит +28 000 Br'],
+  );
+
+  /// Список 3 учебных кейсов E06 для быстрого выбора в CustomScenarioSheet.
+  static const List<ScenarioDefinition> educationalPresets = [
+    eduPayrollPlus15,
+    eduSupplierDeferralHalf,
+    eduExtraOvenLoan,
+  ];
+
   /// Создаёт определение пользовательского сценария на основе модификаторов.
   factory ScenarioDefinition.custom(ScenarioModifiers modifiers) {
     final tags = <String>[];
@@ -103,6 +135,22 @@ class ScenarioDefinition {
       tags.add(
         'Пост. расходы $sign${(modifiers.fixedCostsChange * 100).round()}%',
       );
+    }
+    if (modifiers.payrollChange != 0.0) {
+      final sign = modifiers.payrollChange > 0 ? '+' : '';
+      tags.add('ФОТ $sign${(modifiers.payrollChange * 100).round()}%');
+    }
+    if (modifiers.supplierDeferralMultiplier != 1.0) {
+      tags.add(
+        'Отсрочка ×${modifiers.supplierDeferralMultiplier.toStringAsFixed(1).replaceAll('.', ',')}',
+      );
+    }
+    if (modifiers.extraEquipmentLoanAmount > Money.zero) {
+      final formatted = formatMoney(
+        modifiers.extraEquipmentLoanAmount,
+        showKopecks: false,
+      ).replaceAll('\u00A0', ' ');
+      tags.add('Кредит +$formatted');
     }
     if (tags.isEmpty) {
       tags.add('Без изменений');

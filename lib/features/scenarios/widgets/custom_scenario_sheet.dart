@@ -4,6 +4,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../engine/forecast.dart';
+import '../../../engine/money.dart';
+import '../models/scenario_definition.dart';
 
 /// Модальный экран настройки параметров «Своего» сценария (макет 10_scenario_analysis).
 class CustomScenarioSheet extends StatefulWidget {
@@ -27,6 +29,9 @@ class _CustomScenarioSheetState extends State<CustomScenarioSheet> {
   late double _rawMaterialPct;
   late double _retailPricePct;
   late double _fixedCostsPct;
+  late double _payrollChange;
+  late double _supplierDeferralMultiplier;
+  late Money _extraEquipmentLoanAmount;
 
   @override
   void initState() {
@@ -38,6 +43,11 @@ class _CustomScenarioSheetState extends State<CustomScenarioSheet> {
         .roundToDouble();
     _fixedCostsPct = (widget.initialModifiers.fixedCostsChange * 100)
         .roundToDouble();
+    _payrollChange = widget.initialModifiers.payrollChange;
+    _supplierDeferralMultiplier =
+        widget.initialModifiers.supplierDeferralMultiplier;
+    _extraEquipmentLoanAmount =
+        widget.initialModifiers.extraEquipmentLoanAmount;
   }
 
   void _resetAll() {
@@ -46,6 +56,9 @@ class _CustomScenarioSheetState extends State<CustomScenarioSheet> {
       _rawMaterialPct = 0.0;
       _retailPricePct = 0.0;
       _fixedCostsPct = 0.0;
+      _payrollChange = 0.0;
+      _supplierDeferralMultiplier = 1.0;
+      _extraEquipmentLoanAmount = Money.zero;
     });
     widget.onReset();
     Navigator.of(context).pop();
@@ -57,8 +70,16 @@ class _CustomScenarioSheetState extends State<CustomScenarioSheet> {
       rawMaterialPriceChange: _rawMaterialPct / 100.0,
       retailPriceChange: _retailPricePct / 100.0,
       fixedCostsChange: _fixedCostsPct / 100.0,
+      payrollChange: _payrollChange,
+      supplierDeferralMultiplier: _supplierDeferralMultiplier,
+      extraEquipmentLoanAmount: _extraEquipmentLoanAmount,
     );
     widget.onApply(modifiers);
+    Navigator.of(context).pop();
+  }
+
+  void _applyEducationalPreset(ScenarioDefinition preset) {
+    widget.onApply(preset.modifiers);
     Navigator.of(context).pop();
   }
 
@@ -70,6 +91,32 @@ class _CustomScenarioSheetState extends State<CustomScenarioSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(
+              'Учебные кейсы экономики организации',
+              style: AppTextStyles.titleSmall.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: ScenarioDefinition.educationalPresets.map((preset) {
+                return ActionChip(
+                  label: Text(
+                    preset.name,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  backgroundColor: AppColors.primaryLight,
+                  side: const BorderSide(color: AppColors.primary),
+                  onPressed: () => _applyEducationalPreset(preset),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Задайте процентные изменения внешних и внутренних факторов для расчёта на 30 дней вперёд:',
               style: AppTextStyles.bodyMedium.copyWith(
