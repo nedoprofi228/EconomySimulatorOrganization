@@ -163,6 +163,18 @@ class Enterprise {
   /// Количество списанной продукции за текущий месяц (натуральные ед., шт).
   int monthlySpoiled;
 
+  /// Количество выпущенной продукции за текущий месяц по изделиям (productId -> шт).
+  final Map<String, int> monthlyProducedByProduct;
+
+  /// Количество проданной продукции за текущий месяц по изделиям (productId -> шт).
+  final Map<String, int> monthlySoldByProduct;
+
+  /// Выручка без НДС за текущий месяц по изделиям (productId -> Money).
+  final Map<String, Money> monthlyRevenueNetByProduct;
+
+  /// Списанная переменная себестоимость за текущий месяц по изделиям (productId -> Money).
+  final Map<String, Money> monthlyVariableCostByProduct;
+
   /// Модификаторы закупочных цен сырья (id материала -> множитель к базовой цене).
   final Map<String, double> materialPriceMultipliers;
 
@@ -270,6 +282,10 @@ class Enterprise {
     this.monthlyProduced = 0,
     this.monthlySold = 0,
     this.monthlySpoiled = 0,
+    Map<String, int>? monthlyProducedByProduct,
+    Map<String, int>? monthlySoldByProduct,
+    Map<String, Money>? monthlyRevenueNetByProduct,
+    Map<String, Money>? monthlyVariableCostByProduct,
     Map<String, double>? materialPriceMultipliers,
     Map<String, String>? switchedSuppliers,
     Map<String, int>? extraSupplierDeferralDays,
@@ -365,6 +381,10 @@ class Enterprise {
            accumulatedLoanPrincipalRepaid ?? Money.zero,
        obligations = obligations ?? [],
        monthlyReports = monthlyReports ?? [],
+       monthlyProducedByProduct = monthlyProducedByProduct ?? {},
+       monthlySoldByProduct = monthlySoldByProduct ?? {},
+       monthlyRevenueNetByProduct = monthlyRevenueNetByProduct ?? {},
+       monthlyVariableCostByProduct = monthlyVariableCostByProduct ?? {},
        materialPriceMultipliers = materialPriceMultipliers ?? {},
        switchedSuppliers = switchedSuppliers ?? {},
        extraSupplierDeferralDays = extraSupplierDeferralDays ?? {},
@@ -708,6 +728,10 @@ class Enterprise {
       monthlyProduced = 0;
       monthlySold = 0;
       monthlySpoiled = 0;
+      monthlyProducedByProduct.clear();
+      monthlySoldByProduct.clear();
+      monthlyRevenueNetByProduct.clear();
+      monthlyVariableCostByProduct.clear();
     }
   }
 
@@ -826,6 +850,28 @@ class Enterprise {
     'monthlyProduced': monthlyProduced,
     'monthlySold': monthlySold,
     'monthlySpoiled': monthlySpoiled,
+    if (monthlyProducedByProduct.isNotEmpty)
+      'monthlyProducedByProduct': Map.fromEntries(
+        monthlyProducedByProduct.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+    if (monthlySoldByProduct.isNotEmpty)
+      'monthlySoldByProduct': Map.fromEntries(
+        monthlySoldByProduct.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+    if (monthlyRevenueNetByProduct.isNotEmpty)
+      'monthlyRevenueNetByProduct': Map.fromEntries(
+        (monthlyRevenueNetByProduct.entries.toList()
+              ..sort((a, b) => a.key.compareTo(b.key)))
+            .map((e) => MapEntry(e.key, e.value.kopecks)),
+      ),
+    if (monthlyVariableCostByProduct.isNotEmpty)
+      'monthlyVariableCostByProduct': Map.fromEntries(
+        (monthlyVariableCostByProduct.entries.toList()
+              ..sort((a, b) => a.key.compareTo(b.key)))
+            .map((e) => MapEntry(e.key, e.value.kopecks)),
+      ),
     'nextOrderId': _nextOrderId,
     if (materialPriceMultipliers.isNotEmpty)
       'materialPriceMultipliers': materialPriceMultipliers,
@@ -1145,6 +1191,41 @@ class Enterprise {
       }
     }
 
+    final monthlyProducedByProd = <String, int>{};
+    if (json.containsKey('monthlyProducedByProduct')) {
+      for (final e
+          in (json['monthlyProducedByProduct'] as Map<String, dynamic>)
+              .entries) {
+        monthlyProducedByProd[e.key] = e.value as int;
+      }
+    }
+
+    final monthlySoldByProd = <String, int>{};
+    if (json.containsKey('monthlySoldByProduct')) {
+      for (final e
+          in (json['monthlySoldByProduct'] as Map<String, dynamic>).entries) {
+        monthlySoldByProd[e.key] = e.value as int;
+      }
+    }
+
+    final monthlyRevNetByProd = <String, Money>{};
+    if (json.containsKey('monthlyRevenueNetByProduct')) {
+      for (final e
+          in (json['monthlyRevenueNetByProduct'] as Map<String, dynamic>)
+              .entries) {
+        monthlyRevNetByProd[e.key] = Money(e.value as int);
+      }
+    }
+
+    final monthlyVarCostByProd = <String, Money>{};
+    if (json.containsKey('monthlyVariableCostByProduct')) {
+      for (final e
+          in (json['monthlyVariableCostByProduct'] as Map<String, dynamic>)
+              .entries) {
+        monthlyVarCostByProd[e.key] = Money(e.value as int);
+      }
+    }
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -1212,6 +1293,10 @@ class Enterprise {
       monthlyProduced: json['monthlyProduced'] as int? ?? 0,
       monthlySold: json['monthlySold'] as int? ?? 0,
       monthlySpoiled: json['monthlySpoiled'] as int? ?? 0,
+      monthlyProducedByProduct: monthlyProducedByProd,
+      monthlySoldByProduct: monthlySoldByProd,
+      monthlyRevenueNetByProduct: monthlyRevNetByProd,
+      monthlyVariableCostByProduct: monthlyVarCostByProd,
       materialPriceMultipliers: matPriceMultipliers,
       switchedSuppliers: swSuppliers,
       extraSupplierDeferralDays: extraDefDays,

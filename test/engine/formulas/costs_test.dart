@@ -659,5 +659,164 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'E01: Profitability, ROIC, asset turnover, cost productivity, DuPont',
+      () {
+        // Контрольные цифры Пекарни «Успех» (§11.8, годовой эквивалент):
+        final revenue = Money.parse('438420.00');
+        final grossProfit = Money.parse('312960.00');
+        final opProfit = Money.parse('44244.00');
+        final fullCost = Money.parse('394176.00');
+        final netProfitVal = Money.parse('32040.00');
+        final avgAssets = Money.parse('85000.00');
+        final avgEquity = Money.parse('55000.00');
+
+        // 1. grossMarginPercent
+        final gpm = grossMarginPercent(
+          grossProfit: grossProfit,
+          revenue: revenue,
+        );
+        expect(gpm.isDefined, isTrue);
+        expect(gpm.valueOrThrow, closeTo(312960 / 438420 * 100.0, 0.0001));
+        expect(
+          grossMarginPercent(
+            grossProfit: grossProfit,
+            revenue: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 2. netReturnOnSales
+        final netRos = netReturnOnSales(
+          netProfit: netProfitVal,
+          revenue: revenue,
+        );
+        expect(netRos.isDefined, isTrue);
+        expect(netRos.valueOrThrow, closeTo(7.30806, 0.001));
+        expect(
+          netReturnOnSales(
+            netProfit: netProfitVal,
+            revenue: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 3. returnOnInvestedCapital
+        final roic = returnOnInvestedCapital(
+          operatingProfit: opProfit,
+          incomeTaxRate: 0.20,
+          investedCapital: avgAssets,
+        );
+        expect(roic.isDefined, isTrue);
+        expect(roic.valueOrThrow, closeTo(44244 * 0.8 / 85000 * 100.0, 0.001));
+        expect(
+          returnOnInvestedCapital(
+            operatingProfit: opProfit,
+            incomeTaxRate: 0.20,
+            investedCapital: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+        expect(
+          returnOnInvestedCapital(
+            operatingProfit: opProfit,
+            incomeTaxRate: 1.5,
+            investedCapital: avgAssets,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 4. assetTurnover
+        final turnover = assetTurnover(
+          revenue: revenue,
+          averageAssets: avgAssets,
+        );
+        expect(turnover.isDefined, isTrue);
+        expect(turnover.valueOrThrow, closeTo(5.15788, 0.001));
+        expect(
+          assetTurnover(
+            revenue: revenue,
+            averageAssets: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 5. costProductivity
+        final cp = costProductivity(revenue: revenue, totalCost: fullCost);
+        expect(cp.isDefined, isTrue);
+        expect(cp.valueOrThrow, closeTo(438420 / 394176, 0.0001));
+        expect(
+          costProductivity(revenue: revenue, totalCost: Money.zero).isUndefined,
+          isTrue,
+        );
+
+        // 6. productUnitProfitability
+        // Батон: цена с НДС 2.10 -> без НДС 1.91 Br, прямые затраты 0.59 Br
+        final unitProf = productUnitProfitability(
+          unitPriceNet: Money.parse('1.91'),
+          unitCost: Money.parse('0.59'),
+        );
+        expect(unitProf.isDefined, isTrue);
+        expect(unitProf.valueOrThrow, closeTo((191 - 59) / 59 * 100.0, 0.001));
+        expect(
+          productUnitProfitability(
+            unitPriceNet: Money.parse('1.91'),
+            unitCost: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 7. dupontRoe: тождество 58.25%
+        final dupont = dupontRoe(
+          netProfit: netProfitVal,
+          revenue: revenue,
+          averageAssets: avgAssets,
+          averageEquity: avgEquity,
+        );
+        expect(dupont.isDefined, isTrue);
+        final d = dupont.valueOrThrow;
+        expect(d.netRosPercent, closeTo(7.30806, 0.001));
+        expect(d.assetTurnover, closeTo(5.15788, 0.001));
+        expect(d.equityMultiplier, closeTo(1.54545, 0.001));
+        expect(d.roePercent, closeTo(58.2545, 0.01));
+
+        // Проверка равенства с returnOnEquity
+        final roeDirect = returnOnEquity(
+          netProfit: netProfitVal,
+          averageEquity: avgEquity,
+        ).valueOrThrow;
+        expect(d.roePercent, closeTo(roeDirect, 0.0001));
+
+        // Границы Дюпона
+        expect(
+          dupontRoe(
+            netProfit: netProfitVal,
+            revenue: Money.zero,
+            averageAssets: avgAssets,
+            averageEquity: avgEquity,
+          ).isUndefined,
+          isTrue,
+        );
+        expect(
+          dupontRoe(
+            netProfit: netProfitVal,
+            revenue: revenue,
+            averageAssets: Money.zero,
+            averageEquity: avgEquity,
+          ).isUndefined,
+          isTrue,
+        );
+        expect(
+          dupontRoe(
+            netProfit: netProfitVal,
+            revenue: revenue,
+            averageAssets: avgAssets,
+            averageEquity: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+      },
+    );
   });
 }

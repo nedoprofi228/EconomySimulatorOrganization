@@ -455,5 +455,23 @@ void main() {
       final rao = returnOnDepreciation(profit: profit, depreciation: dep);
       expect(rao.valueOrNull, closeTo(250.0, 0.0001));
     });
+
+    test('E01: activeFixedAssetsProductivity on bakery preset', () {
+      // Годовая выручка 438 420 Br, активная часть ОС 57 000 Br -> 7.69157...
+      final foActive = activeFixedAssetsProductivity(
+        outputOrRevenue: Money.parse('438420.00'),
+        averageActiveFixedAssets: Money.parse('57000.00'),
+      );
+      expect(foActive.isDefined, isTrue);
+      expect(foActive.valueOrThrow, closeTo(7.691578, 0.0001));
+
+      expect(
+        activeFixedAssetsProductivity(
+          outputOrRevenue: Money.parse('438420.00'),
+          averageActiveFixedAssets: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+    });
   });
 }

@@ -154,5 +154,108 @@ void main() {
       final replacement = replacementRatio(hiredCount: 6, dismissedCount: 3);
       expect(replacement.valueOrNull, closeTo(200.0, 0.0001));
     });
+
+    test(
+      'E01: Wage productivity, intensity, profit per employee, advance ratio, F125',
+      () {
+        final revenue = Money.parse('36535.00');
+        final payroll = Money.parse('11400.00');
+        final payrollWithContrib = Money.parse('15344.40');
+        final opProfit = Money.parse('3687.00');
+
+        // 1. wageProductivity: 36535 / 11400 = 3.2048 ≈ 3.20
+        final zo = wageProductivity(revenue: revenue, payrollCosts: payroll);
+        expect(zo.isDefined, isTrue);
+        expect(zo.valueOrThrow, closeTo(3.2048, 0.001));
+        expect(
+          wageProductivity(
+            revenue: revenue,
+            payrollCosts: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 2. wageIntensity: 15344.40 / 36535 ≈ 0.4200
+        final ze = wageIntensity(
+          payrollCosts: payrollWithContrib,
+          revenue: revenue,
+        );
+        expect(ze.isDefined, isTrue);
+        expect(ze.valueOrThrow, closeTo(0.4200, 0.001));
+        expect(
+          wageIntensity(payrollCosts: payroll, revenue: Money.zero).isUndefined,
+          isTrue,
+        );
+
+        // 3. profitPerEmployee: 3687 / 8 = 460.88 Br
+        final ppe = profitPerEmployee(profit: opProfit, averageHeadcount: 8);
+        expect(ppe.isDefined, isTrue);
+        expect(ppe.valueOrThrow, equals(Money.parse('460.88')));
+        // Отрицательная прибыль с половиной вверх по модулю: -1.05 / 2 = -0.53
+        final ppeNeg = profitPerEmployee(
+          profit: Money.parse('-1.05'),
+          averageHeadcount: 2,
+        );
+        expect(ppeNeg.valueOrThrow, equals(Money.parse('-0.53')));
+        expect(
+          profitPerEmployee(profit: opProfit, averageHeadcount: 0).isUndefined,
+          isTrue,
+        );
+
+        // 4. returnOnPayroll: 3687 / 15344.40 * 100 ≈ 24.028%
+        final rFot = returnOnPayroll(
+          profit: opProfit,
+          payrollCosts: payrollWithContrib,
+        );
+        expect(rFot.isDefined, isTrue);
+        expect(rFot.valueOrThrow, closeTo(24.0283, 0.001));
+        expect(
+          returnOnPayroll(
+            profit: opProfit,
+            payrollCosts: Money.zero,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 5. productivityWageAdvanceRatio: Iпт / Iзп
+        final adv = productivityWageAdvanceRatio(
+          productivityIndex: 1.10,
+          wageIndex: 1.05,
+        );
+        expect(adv.isDefined, isTrue);
+        expect(adv.valueOrThrow, closeTo(1.10 / 1.05, 0.0001));
+        expect(
+          productivityWageAdvanceRatio(
+            productivityIndex: 0.0,
+            wageIndex: 1.05,
+          ).isUndefined,
+          isTrue,
+        );
+        expect(
+          productivityWageAdvanceRatio(
+            productivityIndex: 1.10,
+            wageIndex: 0.0,
+          ).isUndefined,
+          isTrue,
+        );
+
+        // 6. relativePayrollSaving (F125): 11 400 * (1 - 1.05 / 1.10) = 518.18 Br
+        final saving = relativePayrollSaving(
+          plannedPayroll: payroll,
+          wageIndex: 1.05,
+          productivityIndex: 1.10,
+        );
+        expect(saving.isDefined, isTrue);
+        expect(saving.valueOrThrow, equals(Money.parse('518.18')));
+        expect(
+          relativePayrollSaving(
+            plannedPayroll: payroll,
+            wageIndex: 1.05,
+            productivityIndex: 0.0,
+          ).isUndefined,
+          isTrue,
+        );
+      },
+    );
   });
 }

@@ -542,3 +542,163 @@ FormulaResult<double> costReductionFromVolumePercent({
     (1.0 - fixedCostIndex / volumeIndex) * fixedCostShare * 100.0,
   );
 }
+
+/// Результат факторного разложения рентабельности собственного капитала по модели Дюпона (F165 / Курс ЭО).
+class DupontBreakdown {
+  /// Чистая рентабельность продаж: Net ROS = Пч / В * 100%.
+  final double netRosPercent;
+
+  /// Оборачиваемость активов (ресурсоотдача): В / Аср.
+  final double assetTurnover;
+
+  /// Мультипликатор собственного капитала (финансовый рычаг): Аср / СКср.
+  final double equityMultiplier;
+
+  /// Итоговая рентабельность собственного капитала: ROE = Net ROS * (В/Аср) * (Аср/СКср), %.
+  final double roePercent;
+
+  const DupontBreakdown({
+    required this.netRosPercent,
+    required this.assetTurnover,
+    required this.equityMultiplier,
+    required this.roePercent,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DupontBreakdown &&
+          runtimeType == other.runtimeType &&
+          netRosPercent == other.netRosPercent &&
+          assetTurnover == other.assetTurnover &&
+          equityMultiplier == other.equityMultiplier &&
+          roePercent == other.roePercent;
+
+  @override
+  int get hashCode =>
+      Object.hash(netRosPercent, assetTurnover, equityMultiplier, roePercent);
+
+  @override
+  String toString() =>
+      'DupontBreakdown(netRos: $netRosPercent%, turnover: $assetTurnover, '
+      'multiplier: $equityMultiplier, roe: $roePercent%)';
+}
+
+/// Курс ЭО / методика РБ: Валовая рентабельность продаж (GPM): Пвал / В * 100%.
+FormulaResult<double> grossMarginPercent({
+  required Money grossProfit,
+  required Money revenue,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  return FormulaResult.value(grossProfit.kopecks / revenue.kopecks * 100.0);
+}
+
+/// Курс ЭО / методика РБ: Чистая рентабельность продаж (Net ROS): Пч / В * 100%.
+FormulaResult<double> netReturnOnSales({
+  required Money netProfit,
+  required Money revenue,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  return FormulaResult.value(netProfit.kopecks / revenue.kopecks * 100.0);
+}
+
+/// Курс ЭО / методика РБ: Рентабельность инвестированного капитала (ROIC):
+/// ROIC = EBIT * (1 - t) / InvestedCapital * 100%.
+FormulaResult<double> returnOnInvestedCapital({
+  required Money operatingProfit,
+  required double incomeTaxRate,
+  required Money investedCapital,
+}) {
+  if (investedCapital <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Инвестированный капитал должен быть строго больше 0',
+    );
+  }
+  if (incomeTaxRate < 0.0 || incomeTaxRate > 1.0) {
+    return const FormulaResult.undefined(
+      'Ставка налога на прибыль должна быть в диапазоне [0..1]',
+    );
+  }
+  final nopatKopecks = operatingProfit.kopecks * (1.0 - incomeTaxRate);
+  return FormulaResult.value(nopatKopecks / investedCapital.kopecks * 100.0);
+}
+
+/// Курс ЭО / методика РБ: Ресурсоотдача (оборачиваемость активов): В / Аср.
+FormulaResult<double> assetTurnover({
+  required Money revenue,
+  required Money averageAssets,
+}) {
+  if (averageAssets <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя величина активов должна быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(revenue.kopecks / averageAssets.kopecks);
+}
+
+/// Курс ЭО / методика РБ: Затратоотдача: В / Сполн.
+FormulaResult<double> costProductivity({
+  required Money revenue,
+  required Money totalCost,
+}) {
+  if (totalCost <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Полная себестоимость должна быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(revenue.kopecks / totalCost.kopecks);
+}
+
+/// Курс ЭО / методика РБ: Рентабельность единицы изделия: (Pбез_НДС - Сед) / Сед * 100%.
+FormulaResult<double> productUnitProfitability({
+  required Money unitPriceNet,
+  required Money unitCost,
+}) {
+  if (unitCost <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Себестоимость единицы изделия должна быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(
+    (unitPriceNet.kopecks - unitCost.kopecks) / unitCost.kopecks * 100.0,
+  );
+}
+
+/// F165 / Курс ЭО: 3-факторная модель Дюпона (DuPont):
+/// ROE = Net ROS × (В / Аср) × (Аср / СКср).
+FormulaResult<DupontBreakdown> dupontRoe({
+  required Money netProfit,
+  required Money revenue,
+  required Money averageAssets,
+  required Money averageEquity,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  if (averageAssets <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя величина активов должна быть строго больше 0',
+    );
+  }
+  if (averageEquity <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Средний собственный капитал должен быть строго больше 0',
+    );
+  }
+  final netRosPercent = netProfit.kopecks / revenue.kopecks * 100.0;
+  final turnover = revenue.kopecks / averageAssets.kopecks;
+  final equityMultiplier = averageAssets.kopecks / averageEquity.kopecks;
+  final roePercent = netRosPercent * turnover * equityMultiplier;
+  return FormulaResult.value(
+    DupontBreakdown(
+      netRosPercent: netRosPercent,
+      assetTurnover: turnover,
+      equityMultiplier: equityMultiplier,
+      roePercent: roePercent,
+    ),
+  );
+}

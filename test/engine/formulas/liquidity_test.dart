@@ -144,5 +144,105 @@ void main() {
         isTrue,
       );
     });
+
+    test('E01: RB solvency ratios (K2, K3), maneuverability, EFR, and ICR', () {
+      // Контрольные цифры на конец 1-го года из E04_E05_book_content.md:
+      // ДА = 53 600, ОА = 52 000, Активы = 105 600, СК = 70 000, ДО = 21 600, КО = 14 000
+      final nonCurrent = Money.parse('53600.00');
+      final currentAssets = Money.parse('52000.00');
+      final totalAssets = Money.parse('105600.00');
+      final equity = Money.parse('70000.00');
+      final longTermLiab = Money.parse('21600.00');
+      final currentLiab = Money.parse('14000.00');
+
+      // 1. K2 = (СК - ДА) / ОА = (70000 - 53600) / 52000 = 16400 / 52000 = 0.31538...
+      final k2 = ownWorkingCapitalRatio(
+        equity: equity,
+        nonCurrentAssets: nonCurrent,
+        currentAssets: currentAssets,
+      );
+      expect(k2.isDefined, isTrue);
+      expect(k2.valueOrThrow, closeTo(0.31538, 0.0001));
+      expect(
+        ownWorkingCapitalRatio(
+          equity: equity,
+          nonCurrentAssets: nonCurrent,
+          currentAssets: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 2. K3 = (ДО + КО) / Активы = (21600 + 14000) / 105600 = 35600 / 105600 = 0.33712...
+      final k3 = liabilitiesToAssetsRatio(
+        longTermLiabilities: longTermLiab,
+        currentLiabilities: currentLiab,
+        totalAssets: totalAssets,
+      );
+      expect(k3.isDefined, isTrue);
+      expect(k3.valueOrThrow, closeTo(0.33712, 0.0001));
+      expect(
+        liabilitiesToAssetsRatio(
+          longTermLiabilities: longTermLiab,
+          currentLiabilities: currentLiab,
+          totalAssets: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 3. Коэффициент манёвренности СК = (СК - ДА) / СК = 16400 / 70000 = 0.23428...
+      final man = equityManeuverabilityRatio(
+        equity: equity,
+        nonCurrentAssets: nonCurrent,
+      );
+      expect(man.isDefined, isTrue);
+      expect(man.valueOrThrow, closeTo(0.23428, 0.0001));
+      expect(
+        equityManeuverabilityRatio(
+          equity: Money.zero,
+          nonCurrentAssets: nonCurrent,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 4. ЭФР на стартовом балансе пекарни:
+      // ROA_EBIT = 44 244 / 85 000 * 100 = 52.05176%
+      // r = 14%, t = 0.20, ЗК = 30 000, СК = 55 000
+      // ЭФР = 0.80 * (52.05176 - 14.0) * (30000 / 55000) = +16.6044 п.п.
+      final roaEbit = 44244.0 / 85000.0 * 100.0;
+      final efr = financialLeverageEffect(
+        economicReturnOnAssetsAnnualPercent: roaEbit,
+        averageDebtInterestRateAnnualPercent: 14.0,
+        incomeTaxRate: 0.20,
+        totalDebt: Money.parse('30000.00'),
+        equity: Money.parse('55000.00'),
+      );
+      expect(efr.isDefined, isTrue);
+      expect(efr.valueOrThrow, closeTo(16.604, 0.01));
+      expect(
+        financialLeverageEffect(
+          economicReturnOnAssetsAnnualPercent: roaEbit,
+          averageDebtInterestRateAnnualPercent: 14.0,
+          incomeTaxRate: 0.20,
+          totalDebt: Money.parse('30000.00'),
+          equity: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 5. ICR = EBIT / Проценты = 3 687 / 350 = 10.534...
+      final icr = interestCoverageRatio(
+        operatingProfit: Money.parse('3687.00'),
+        interestExpense: Money.parse('350.00'),
+      );
+      expect(icr.isDefined, isTrue);
+      expect(icr.valueOrThrow, closeTo(10.53428, 0.0001));
+      expect(
+        interestCoverageRatio(
+          operatingProfit: Money.parse('3687.00'),
+          interestExpense: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+    });
   });
 }

@@ -282,3 +282,100 @@ FormulaResult<double> cashConversionCycleDays({
   }
   return FormulaResult.value(dioDays + dsoDays - dpoDays);
 }
+
+/// Курс ЭО / методика РБ: Чистый оборотный капитал (собственные оборотные средства, СОС / NWC): ОА - КО.
+Money netWorkingCapital({
+  required Money currentAssets,
+  required Money shortTermLiabilities,
+}) {
+  return currentAssets - shortTermLiabilities;
+}
+
+/// Курс ЭО / методика РБ: Оборачиваемость запасов в днях: DIO = Запасы_ср * D / Себестоимость.
+FormulaResult<double> inventoryTurnoverDays({
+  required Money averageInventory,
+  required Money costOfGoodsSold,
+  int daysInPeriod = 30,
+}) {
+  if (costOfGoodsSold <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Себестоимость реализации должна быть строго больше 0',
+    );
+  }
+  if (daysInPeriod <= 0) {
+    return const FormulaResult.undefined(
+      'Число дней периода должно быть строго больше 0',
+    );
+  }
+  if (averageInventory < Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя стоимость запасов не может быть отрицательной',
+    );
+  }
+  return FormulaResult.value(
+    (averageInventory.kopecks * daysInPeriod) / costOfGoodsSold.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ: Оборачиваемость дебиторской задолженности в днях: DSO = ДЗ_ср * D / Выручка.
+FormulaResult<double> receivablesTurnoverDays({
+  required Money averageReceivables,
+  required Money revenue,
+  int daysInPeriod = 30,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  if (daysInPeriod <= 0) {
+    return const FormulaResult.undefined(
+      'Число дней периода должно быть строго больше 0',
+    );
+  }
+  if (averageReceivables < Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя дебиторская задолженность не может быть отрицательной',
+    );
+  }
+  return FormulaResult.value(
+    (averageReceivables.kopecks * daysInPeriod) / revenue.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ: Оборачиваемость кредиторской задолженности в днях: DPO = КЗ_ср * D / Себестоимость.
+FormulaResult<double> payablesTurnoverDays({
+  required Money averagePayables,
+  required Money costOfGoodsSold,
+  int daysInPeriod = 30,
+}) {
+  if (costOfGoodsSold <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Себестоимость реализации должна быть строго больше 0',
+    );
+  }
+  if (daysInPeriod <= 0) {
+    return const FormulaResult.undefined(
+      'Число дней периода должно быть строго больше 0',
+    );
+  }
+  if (averagePayables < Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя кредиторская задолженность не может быть отрицательной',
+    );
+  }
+  return FormulaResult.value(
+    (averagePayables.kopecks * daysInPeriod) / costOfGoodsSold.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ: Длительность операционного цикла: DIO + DSO.
+FormulaResult<double> operatingCycleDays({
+  required double dioDays,
+  required double dsoDays,
+}) {
+  if (dioDays < 0 || dsoDays < 0) {
+    return const FormulaResult.undefined(
+      'Периоды оборота запасов и дебиторской задолженности не могут быть отрицательными',
+    );
+  }
+  return FormulaResult.value(dioDays + dsoDays);
+}

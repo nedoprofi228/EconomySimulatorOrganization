@@ -225,3 +225,93 @@ CashGapForecast forecastCashGap({
     dailyBalances: balances,
   );
 }
+
+/// Курс ЭО / методика РБ (Постановление Совмина РБ № 1672):
+/// Коэффициент обеспеченности собственными оборотными средствами (К2): (СК - ДА) / ОА.
+FormulaResult<double> ownWorkingCapitalRatio({
+  required Money equity,
+  required Money nonCurrentAssets,
+  required Money currentAssets,
+}) {
+  if (currentAssets <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Оборотные активы должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(
+    (equity.kopecks - nonCurrentAssets.kopecks) / currentAssets.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ (Постановление Совмина РБ № 1672):
+/// Коэффициент обеспеченности обязательств активами (К3): (ДО + КО) / Активы.
+FormulaResult<double> liabilitiesToAssetsRatio({
+  required Money longTermLiabilities,
+  required Money currentLiabilities,
+  required Money totalAssets,
+}) {
+  if (totalAssets <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Совокупные активы должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(
+    (longTermLiabilities.kopecks + currentLiabilities.kopecks) /
+        totalAssets.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ: Коэффициент манёвренности собственного капитала: (СК - ДА) / СК.
+FormulaResult<double> equityManeuverabilityRatio({
+  required Money equity,
+  required Money nonCurrentAssets,
+}) {
+  if (equity <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Собственный капитал должен быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(
+    (equity.kopecks - nonCurrentAssets.kopecks) / equity.kopecks,
+  );
+}
+
+/// Курс ЭО / методика РБ: Эффект финансового рычага (ЭФР, в процентных пунктах):
+/// ЭФР = (1 - t) * (ROA_EBIT - r) * (ЗК / СК).
+FormulaResult<double> financialLeverageEffect({
+  required double economicReturnOnAssetsAnnualPercent,
+  required double averageDebtInterestRateAnnualPercent,
+  required double incomeTaxRate,
+  required Money totalDebt,
+  required Money equity,
+}) {
+  if (equity <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Собственный капитал должен быть строго больше 0 для расчёта ЭФР',
+    );
+  }
+  if (incomeTaxRate < 0.0 || incomeTaxRate > 1.0) {
+    return const FormulaResult.undefined(
+      'Ставка налога на прибыль должна быть в диапазоне [0..1]',
+    );
+  }
+  final taxShield = 1.0 - incomeTaxRate;
+  final differential =
+      economicReturnOnAssetsAnnualPercent -
+      averageDebtInterestRateAnnualPercent;
+  final leverageArm = totalDebt.kopecks / equity.kopecks;
+  return FormulaResult.value(taxShield * differential * leverageArm);
+}
+
+/// Курс ЭО / методика РБ: Коэффициент покрытия процентов (ICR): EBIT / Проценты.
+FormulaResult<double> interestCoverageRatio({
+  required Money operatingProfit,
+  required Money interestExpense,
+}) {
+  if (interestExpense <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Процентные расходы должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(operatingProfit.kopecks / interestExpense.kopecks);
+}

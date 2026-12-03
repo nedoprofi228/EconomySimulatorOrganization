@@ -289,6 +289,8 @@ class ProductionSystem implements SimulationSubsystem {
         enterprise.finishedGoodsStock[p.id] =
             (enterprise.finishedGoodsStock[p.id] ?? 0) + qty;
         enterprise.monthlyProduced += qty;
+        enterprise.monthlyProducedByProduct[p.id] =
+            (enterprise.monthlyProducedByProduct[p.id] ?? 0) + qty;
       }
     }
   }

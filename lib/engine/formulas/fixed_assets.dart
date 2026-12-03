@@ -798,3 +798,18 @@ FormulaResult<double> equipmentBreakdownProbability({
   final prob = 0.001 + 0.02 * diff * diff;
   return FormulaResult.value(prob.clamp(0.0, 1.0));
 }
+
+/// Курс ЭО / методика РБ: Фондоотдача активной части основных средств: Фо.акт = ВП / Фср.акт.
+FormulaResult<double> activeFixedAssetsProductivity({
+  required Money outputOrRevenue,
+  required Money averageActiveFixedAssets,
+}) {
+  if (averageActiveFixedAssets <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Средняя стоимость активной части ОС должна быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(
+    outputOrRevenue.kopecks / averageActiveFixedAssets.kopecks,
+  );
+}

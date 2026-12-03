@@ -301,5 +301,74 @@ void main() {
         );
       },
     );
+
+    test('E01: Net working capital (NWC) and DIO/DSO/DPO/Operating cycle', () {
+      // 1. NWC = ОА - КО
+      final nwc = netWorkingCapital(
+        currentAssets: Money.parse('52000.00'),
+        shortTermLiabilities: Money.parse('14000.00'),
+      );
+      expect(nwc, equals(Money.parse('38000.00')));
+
+      // 2. DIO = Запасы_ср * D / Себестоимость
+      final dio = inventoryTurnoverDays(
+        averageInventory: Money.parse('1500.00'),
+        costOfGoodsSold: Money.parse('10000.00'),
+        daysInPeriod: 30,
+      );
+      expect(dio.isDefined, isTrue);
+      expect(dio.valueOrThrow, closeTo(4.5, 0.0001));
+      expect(
+        inventoryTurnoverDays(
+          averageInventory: Money.parse('1500.00'),
+          costOfGoodsSold: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 3. DSO = ДЗ_ср * D / Выручка
+      final dso = receivablesTurnoverDays(
+        averageReceivables: Money.parse('1200.00'),
+        revenue: Money.parse('36000.00'),
+        daysInPeriod: 30,
+      );
+      expect(dso.isDefined, isTrue);
+      expect(dso.valueOrThrow, closeTo(1.0, 0.0001));
+      expect(
+        receivablesTurnoverDays(
+          averageReceivables: Money.parse('1200.00'),
+          revenue: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 4. DPO = КЗ_ср * D / Себестоимость
+      final dpo = payablesTurnoverDays(
+        averagePayables: Money.parse('3000.00'),
+        costOfGoodsSold: Money.parse('10000.00'),
+        daysInPeriod: 30,
+      );
+      expect(dpo.isDefined, isTrue);
+      expect(dpo.valueOrThrow, closeTo(9.0, 0.0001));
+      expect(
+        payablesTurnoverDays(
+          averagePayables: Money.parse('3000.00'),
+          costOfGoodsSold: Money.zero,
+        ).isUndefined,
+        isTrue,
+      );
+
+      // 5. Operating cycle = DIO + DSO
+      final opCycle = operatingCycleDays(
+        dioDays: dio.valueOrThrow,
+        dsoDays: dso.valueOrThrow,
+      );
+      expect(opCycle.isDefined, isTrue);
+      expect(opCycle.valueOrThrow, closeTo(5.5, 0.0001));
+      expect(
+        operatingCycleDays(dioDays: -1.0, dsoDays: 1.0).isUndefined,
+        isTrue,
+      );
+    });
   });
 }

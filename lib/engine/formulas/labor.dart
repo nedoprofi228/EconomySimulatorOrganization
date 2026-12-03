@@ -356,3 +356,92 @@ FormulaResult<double> netLaborReplacementRatio({
     (hiredCount - dismissedCount) / averageHeadcount * 100.0,
   );
 }
+
+/// Курс ЭО / методика РБ: Зарплатоотдача: Зо = В / ФОТ (или В / ФОТ с взносами).
+FormulaResult<double> wageProductivity({
+  required Money revenue,
+  required Money payrollCosts,
+}) {
+  if (payrollCosts <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Затраты на оплату труда должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(revenue.kopecks / payrollCosts.kopecks);
+}
+
+/// Курс ЭО / методика РБ: Зарплатоёмкость: Зе = ФОТ / В.
+FormulaResult<double> wageIntensity({
+  required Money payrollCosts,
+  required Money revenue,
+}) {
+  if (revenue <= Money.zero) {
+    return const FormulaResult.undefined('Выручка должна быть строго больше 0');
+  }
+  return FormulaResult.value(payrollCosts.kopecks / revenue.kopecks);
+}
+
+/// Курс ЭО / методика РБ: Прибыль на одного работника: П / Чср.
+FormulaResult<Money> profitPerEmployee({
+  required Money profit,
+  required int averageHeadcount,
+}) {
+  if (averageHeadcount <= 0) {
+    return const FormulaResult.undefined(
+      'Среднесписочная численность должна быть строго больше 0',
+    );
+  }
+  final kopecks =
+      (profit.kopecks.isNegative
+          ? (profit.kopecks * 2 - averageHeadcount)
+          : (profit.kopecks * 2 + averageHeadcount)) ~/
+      (averageHeadcount * 2);
+  return FormulaResult.value(Money(kopecks));
+}
+
+/// Курс ЭО / методика РБ: Рентабельность затрат на оплату труда: Rфот = П / ФОТ * 100%.
+FormulaResult<double> returnOnPayroll({
+  required Money profit,
+  required Money payrollCosts,
+}) {
+  if (payrollCosts <= Money.zero) {
+    return const FormulaResult.undefined(
+      'Затраты на оплату труда должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(profit.kopecks / payrollCosts.kopecks * 100.0);
+}
+
+/// Курс ЭО / методика РБ: Коэффициент опережения производительности труда над зарплатой: Коп = Iпт / Iзп.
+FormulaResult<double> productivityWageAdvanceRatio({
+  required double productivityIndex,
+  required double wageIndex,
+}) {
+  if (productivityIndex <= 0.0 || wageIndex <= 0.0) {
+    return const FormulaResult.undefined(
+      'Индексы производительности труда и заработной платы должны быть строго больше 0',
+    );
+  }
+  return FormulaResult.value(productivityIndex / wageIndex);
+}
+
+/// F125: Относительная экономия ФЗП через индексы: ЭФЗП = ФЗПплан * (1 - Iзп / Iпт).
+FormulaResult<Money> relativePayrollSaving({
+  required Money plannedPayroll,
+  required double wageIndex,
+  required double productivityIndex,
+}) {
+  if (productivityIndex <= 0.0 || wageIndex <= 0.0) {
+    return const FormulaResult.undefined(
+      'Индексы производительности труда и заработной платы должны быть строго больше 0',
+    );
+  }
+  if (plannedPayroll < Money.zero) {
+    return const FormulaResult.undefined(
+      'Плановый фонд оплаты труда не может быть отрицательным',
+    );
+  }
+  return FormulaResult.value(
+    plannedPayroll.multiplyRate(1.0 - wageIndex / productivityIndex),
+  );
+}

@@ -157,6 +157,16 @@ class SalesSystem implements SimulationSubsystem {
           tags: ['sales', 'cogs', product.id],
         );
       }
+
+      final revenueNet = revenueGross - vatAmount;
+      enterprise.monthlySoldByProduct[product.id] =
+          (enterprise.monthlySoldByProduct[product.id] ?? 0) + sold;
+      enterprise.monthlyRevenueNetByProduct[product.id] =
+          (enterprise.monthlyRevenueNetByProduct[product.id] ?? Money.zero) +
+          revenueNet;
+      enterprise.monthlyVariableCostByProduct[product.id] =
+          (enterprise.monthlyVariableCostByProduct[product.id] ?? Money.zero) +
+          cogs;
     }
   }
 
@@ -234,6 +244,19 @@ class SalesSystem implements SimulationSubsystem {
         contract.accumulatedReceivableGross =
             contract.accumulatedReceivableGross + grossAmount;
         contract.daysRemaining--;
+
+        enterprise.monthlySold += contract.qtyPerDay;
+        enterprise.monthlySoldByProduct[contract.productId] =
+            (enterprise.monthlySoldByProduct[contract.productId] ?? 0) +
+            contract.qtyPerDay;
+        enterprise.monthlyRevenueNetByProduct[contract.productId] =
+            (enterprise.monthlyRevenueNetByProduct[contract.productId] ??
+                Money.zero) +
+            netAmount;
+        enterprise.monthlyVariableCostByProduct[contract.productId] =
+            (enterprise.monthlyVariableCostByProduct[contract.productId] ??
+                Money.zero) +
+            costToDeduct;
 
         if (contract.daysRemaining == 0) {
           contract.paymentDueDate = curDate.addDays(contract.paymentDelayDays);
