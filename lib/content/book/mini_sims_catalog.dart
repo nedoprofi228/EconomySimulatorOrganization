@@ -2591,6 +2591,244 @@ final List<MiniSimDefinition> kStage2MiniSims = [
       ),
     ],
   ),
+
+  // 18. Урок 8.4: Виды рентабельности, модель Дюпона и рычаг (ms_profitability_dupont)
+  MiniSimDefinition(
+    id: 'ms_profitability_dupont',
+    lessonId: '8.4',
+    title: 'Виды рентабельности, модель Дюпона и рычаг',
+    subtitle:
+        'Исследуйте связь ROS, Rпрод, ROA, ROE и эффекта финансового рычага на данных пекарни',
+    inputs: const [
+      MiniSimInput(
+        key: 'revenue',
+        label: 'Годовая выручка без НДС (В)',
+        unit: 'Br',
+        min: 100000,
+        max: 900000,
+        step: 10000,
+        defaultValue: 438420,
+      ),
+      MiniSimInput(
+        key: 'full_cost',
+        label: 'Годовая полная себестоимость',
+        unit: 'Br',
+        min: 80000,
+        max: 850000,
+        step: 10000,
+        defaultValue: 394176,
+      ),
+      MiniSimInput(
+        key: 'fixed_assets',
+        label: 'Среднегодовые ОС (Фср)',
+        unit: 'Br',
+        min: 20000,
+        max: 200000,
+        step: 5000,
+        defaultValue: 65000,
+      ),
+      MiniSimInput(
+        key: 'working_capital',
+        label: 'Средние ОбС (ОбСср)',
+        unit: 'Br',
+        min: 5000,
+        max: 100000,
+        step: 5000,
+        defaultValue: 20000,
+      ),
+      MiniSimInput(
+        key: 'debt',
+        label: 'Заёмный капитал (кредит)',
+        unit: 'Br',
+        min: 0,
+        max: 150000,
+        step: 5000,
+        defaultValue: 30000,
+      ),
+      MiniSimInput(
+        key: 'interest_rate',
+        label: 'Ставка кредита',
+        unit: '%',
+        min: 5,
+        max: 30,
+        step: 1,
+        defaultValue: 14,
+      ),
+    ],
+    outputs: const [
+      MiniSimOutput(
+        key: 'ros_op',
+        label: 'Операционная ROS',
+        unit: '%',
+        formulaId: 'F163',
+      ),
+      MiniSimOutput(
+        key: 'r_prod',
+        label: 'Рентабельность продукции Rпрод',
+        unit: '%',
+        formulaId: 'F_rprod',
+      ),
+      MiniSimOutput(
+        key: 'r_pf',
+        label: 'Рентабельность произв. фондов Rпф',
+        unit: '%',
+        formulaId: 'F166',
+      ),
+      MiniSimOutput(
+        key: 'roa',
+        label: 'Рентабельность активов ROA',
+        unit: '%',
+        formulaId: 'F164',
+      ),
+      MiniSimOutput(
+        key: 'roe',
+        label: 'Рентабельность капитала ROE (DuPont)',
+        unit: '%',
+        formulaId: 'F165',
+      ),
+      MiniSimOutput(
+        key: 'efr',
+        label: 'Эффект финансового рычага (ЭФР)',
+        unit: 'п.п.',
+        formulaId: 'F189',
+      ),
+    ],
+    calculate: (inputs) {
+      final revMoney = Money.fromByn(inputs['revenue'] ?? 438420);
+      final costMoney = Money.fromByn(inputs['full_cost'] ?? 394176);
+      final faMoney = Money.fromByn(inputs['fixed_assets'] ?? 65000);
+      final wcMoney = Money.fromByn(inputs['working_capital'] ?? 20000);
+      final debtMoney = Money.fromByn(inputs['debt'] ?? 30000);
+      final ratePct = inputs['interest_rate'] ?? 14.0;
+
+      final assetsMoney = faMoney + wcMoney;
+      final equityMoney = assetsMoney - debtMoney;
+      final ebitMoney = revMoney - costMoney;
+      final interestMoney = debtMoney.multiplyRate(ratePct / 100.0);
+      final pbtMoney = profitBeforeTax(
+        operatingProfit: ebitMoney,
+        otherIncome: Money.zero,
+        otherExpenses: Money.zero,
+        interestExpenses: interestMoney,
+      );
+      final taxMoney = pbtMoney > Money.zero
+          ? pbtMoney.multiplyRate(0.20)
+          : Money.zero;
+      final npMoney = netProfit(profitBeforeTax: pbtMoney, profitTax: taxMoney);
+
+      final rosOp = returnOnSales(
+        operatingProfit: ebitMoney,
+        revenue: revMoney,
+      );
+      final rProd = productProfitability(
+        operatingProfit: ebitMoney,
+        fullCost: costMoney,
+      );
+      final rPf = returnOnProductionFunds(
+        profit: ebitMoney,
+        averageFixedAssets: faMoney,
+        averageWorkingCapital: wcMoney,
+      );
+      final roa = returnOnAssets(
+        netProfit: npMoney,
+        averageAssets: assetsMoney,
+      );
+      final roe = dupontRoe(
+        netProfit: npMoney,
+        revenue: revMoney,
+        averageAssets: assetsMoney,
+        averageEquity: equityMoney,
+      ).map((b) => b.roePercent);
+
+      final efr = switch (rPf) {
+        FormulaValue(:final value) => financialLeverageEffect(
+          economicReturnOnAssetsAnnualPercent: value,
+          averageDebtInterestRateAnnualPercent: ratePct,
+          incomeTaxRate: 0.20,
+          totalDebt: debtMoney,
+          equity: equityMoney,
+        ),
+        FormulaUndefined(:final reason) => FormulaResult<double>.undefined(
+          reason,
+        ),
+      };
+
+      return {
+        'ros_op': rosOp,
+        'r_prod': rProd,
+        'r_pf': rPf,
+        'roa': roa,
+        'roe': roe,
+        'efr': efr,
+      };
+    },
+    conclusions: [
+      MiniSimConclusion(
+        condition: (inputs, outputs) => outputs['roe']?.isUndefined ?? false,
+        textBuilder: (inputs, outputs) =>
+            'Собственный капитал не положителен (долг ≥ активов): предприятие финансируется полностью за чужой счёт, ROE и ЭФР экономически не определены.',
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final rPf = outputs['r_pf']?.valueOrNull as double?;
+          return (outputs['roe']?.isDefined ?? false) && rPf != null && rPf < 0;
+        },
+        textBuilder: (inputs, outputs) {
+          final efr = (outputs['efr']?.valueOrNull as double?) ?? 0.0;
+          return 'Себестоимость превышает выручку (убыток от реализации). В этом режиме кредит усиливает падение доходности: ЭФР = ${efr.toStringAsFixed(1)} п.п.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final efr = outputs['efr']?.valueOrNull as double?;
+          final rPf = outputs['r_pf']?.valueOrNull as double?;
+          return (outputs['roe']?.isDefined ?? false) &&
+              rPf != null &&
+              rPf >= 0 &&
+              efr != null &&
+              efr >= 0;
+        },
+        textBuilder: (inputs, outputs) {
+          final roa = (outputs['roa']?.valueOrNull as double?) ?? 0.0;
+          final roe = (outputs['roe']?.valueOrNull as double?) ?? 0.0;
+          final efr = (outputs['efr']?.valueOrNull as double?) ?? 0.0;
+          return 'Положительный рычаг: активы зарабатывают больше стоимости кредита, поэтому ROE (${roe.toStringAsFixed(1)}%) выше ROA (${roa.toStringAsFixed(1)}%), ЭФР = +${efr.toStringAsFixed(1)} п.п.';
+        },
+      ),
+      MiniSimConclusion(
+        condition: (inputs, outputs) {
+          final efr = outputs['efr']?.valueOrNull as double?;
+          final rPf = outputs['r_pf']?.valueOrNull as double?;
+          return (outputs['roe']?.isDefined ?? false) &&
+              rPf != null &&
+              rPf >= 0 &&
+              efr != null &&
+              efr < 0;
+        },
+        textBuilder: (inputs, outputs) {
+          final rPf = (outputs['r_pf']?.valueOrNull as double?) ?? 0.0;
+          final rate = inputs['interest_rate'] ?? 14.0;
+          final efr = (outputs['efr']?.valueOrNull as double?) ?? 0.0;
+          return 'Отрицательный рычаг: доналоговая отдача активов (${rPf.toStringAsFixed(1)}%) ниже ставки кредита (${rate.toStringAsFixed(0)}%), долг снижает ROE на ${efr.toStringAsFixed(1)} п.п.';
+        },
+      ),
+    ],
+    edgeCases: [
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['debt'] ?? 0) >=
+            (inputs['fixed_assets'] ?? 0) + (inputs['working_capital'] ?? 0),
+        message:
+            'Долг достиг или превысил стоимость активов (собственный капитал ≤ 0): расчёт ROE и ЭФР невозможен.',
+      ),
+      MiniSimEdgeCase(
+        condition: (inputs) =>
+            (inputs['full_cost'] ?? 0) >= (inputs['revenue'] ?? 0),
+        message:
+            'Полная себестоимость не ниже выручки: предприятие работает с нулевой или отрицательной операционной прибылью.',
+      ),
+    ],
+  ),
 ];
 
 /// Полный канонический каталог мини-симуляций учебника (MVP + Stage 2).

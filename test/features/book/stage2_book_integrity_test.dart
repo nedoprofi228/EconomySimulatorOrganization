@@ -12,7 +12,7 @@ import 'package:economic_lab/features/book/models/quiz_models.dart';
 void main() {
   group('Stage 2: Book Integrity & Regression Suite (B08)', () {
     test(
-      '1) Все 31 lessonId из kBookSections присутствуют в kLessonsCatalog и открываются через getLessonById',
+      '1) Все 32 lessonId из kBookSections присутствуют в kLessonsCatalog и открываются через getLessonById',
       () {
         final allSectionLessonIds = <String>[];
         for (final section in kBookSections) {
@@ -26,8 +26,8 @@ void main() {
 
         expect(
           allSectionLessonIds.length,
-          31,
-          reason: 'В 12 разделах должно быть ровно 31 урок',
+          32,
+          reason: 'В 12 разделах должно быть ровно 32 урока (E04)',
         );
 
         final catalogLessonIds = kLessonsCatalog.keys.toSet();
@@ -269,9 +269,9 @@ void main() {
     );
 
     test(
-      '6) У каждого из 31 урока kAllLessons applyRoute валиден и содержится в AppRoutePaths.allScreenPaths',
+      '6) У каждого из 32 уроков kAllLessons applyRoute валиден и содержится в AppRoutePaths.allScreenPaths',
       () {
-        expect(kAllLessons.length, 31);
+        expect(kAllLessons.length, 32);
         final validPaths = AppRoutePaths.allScreenPaths.toSet();
 
         for (final lesson in kAllLessons) {
@@ -289,12 +289,12 @@ void main() {
     );
 
     test(
-      '7) Каждая из 17 мини-симуляций в kMiniSimsCatalog подключена через MiniSimBlock в своём уроке',
+      '7) Каждая из 18 мини-симуляций в kMiniSimsCatalog подключена через MiniSimBlock в своём уроке',
       () {
         expect(
           kMiniSimsCatalog.length,
-          17,
-          reason: 'В каталоге должно быть ровно 17 мини-симуляций',
+          18,
+          reason: 'В каталоге должно быть ровно 18 мини-симуляций (E04)',
         );
 
         for (final sim in kMiniSimsCatalog) {

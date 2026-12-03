@@ -22,6 +22,7 @@ import 'l07_profit.dart';
 import 'l07_1_pricing_methods.dart';
 import 'l08_liquidity.dart';
 import 'l08_3_taxes_rb.dart';
+import 'l08_4_profitability_system.dart';
 import 'l09_investments.dart';
 import 'l09_2_financial_stability.dart';
 import 'l10_2_loans_annuity.dart';
@@ -54,6 +55,7 @@ export 'l07_profit.dart';
 export 'l07_1_pricing_methods.dart';
 export 'l08_liquidity.dart';
 export 'l08_3_taxes_rb.dart';
+export 'l08_4_profitability_system.dart';
 export 'l09_investments.dart';
 export 'l09_2_financial_stability.dart';
 export 'l10_2_loans_annuity.dart';
@@ -106,6 +108,7 @@ const List<Lesson> kStage2Lessons = [
 
   // B05: Разделы 8-10 Налоги, баланс и кредиты
   kLesson83,
+  kLesson84,
   kLesson92,
   kLesson102,
 

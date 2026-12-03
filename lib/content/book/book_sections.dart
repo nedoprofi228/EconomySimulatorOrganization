@@ -73,7 +73,7 @@ const List<BookSection> kBookSections = [
     subtitle: 'Прибыль, рентабельность, безубыточность',
     icon: Icons.trending_up_rounded,
     category: 'Финансы',
-    lessonIds: ['L07_profit', 'L02_break_even', '8.3'],
+    lessonIds: ['L07_profit', 'L02_break_even', '8.3', '8.4'],
   ),
   BookSection(
     id: 'sec_09',

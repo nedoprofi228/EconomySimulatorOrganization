@@ -2798,6 +2798,257 @@ class _Nt102AnnuityTask extends NumericTaskDefinition {
 }
 
 // ----------------------------------------------------------------------------
+// E04: Урок 8.4 — nt_8_4_dupont_roe и nt_8_4_productive_funds
+// ----------------------------------------------------------------------------
+
+class _Nt84DupontRoeTask extends NumericTaskDefinition {
+  const _Nt84DupontRoeTask()
+    : super(
+        id: 'nt_8_4_dupont_roe',
+        lessonId: '8.4',
+        title: 'Факторное разложение ROE по модели Дюпона',
+        template:
+            'Годовая выручка без НДС составляет {REV} Br, чистая прибыль — {NP} Br, средние активы — {ASSETS} Br, средний собственный капитал — {EQ} Br. Рассчитайте чистую рентабельность продаж (Net ROS, %), оборачиваемость активов (раз) и рентабельность собственного капитала (ROE, %).',
+        params: const [
+          NumericTaskParam(
+            name: 'REV',
+            label: 'Годовая выручка без НДС',
+            unit: 'Br',
+            min: 300000,
+            max: 600000,
+            step: 20000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'NP',
+            label: 'Чистая прибыль',
+            unit: 'Br',
+            min: 20000,
+            max: 60000,
+            step: 2000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'ASSETS',
+            label: 'Средние активы',
+            unit: 'Br',
+            min: 70000,
+            max: 150000,
+            step: 5000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'EQ',
+            label: 'Средний собственный капитал',
+            unit: 'Br',
+            min: 40000,
+            max: 90000,
+            step: 5000,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F165',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final rev = params[0].generateValue(rng);
+    final np = params[1].generateValue(rng);
+    final assets = params[2].generateValue(rng);
+    final eq = params[3].generateValue(rng);
+    return instantiateWithParams({
+      'REV': rev,
+      'NP': np,
+      'ASSETS': assets,
+      'EQ': eq,
+    });
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final rev = values['REV'] ?? 438420.0;
+    final np = values['NP'] ?? 32040.0;
+    final assets = values['ASSETS'] ?? 85000.0;
+    final eq = values['EQ'] ?? 55000.0;
+
+    final b = dupontRoe(
+      netProfit: Money.fromByn(np),
+      revenue: Money.fromByn(rev),
+      averageAssets: Money.fromByn(assets),
+      averageEquity: Money.fromByn(eq),
+    ).valueOrThrow;
+
+    final netRosRounded = (b.netRosPercent * 100).round() / 100.0;
+    final turnoverRounded = (b.assetTurnover * 100).round() / 100.0;
+    final roeRounded = (b.roePercent * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{REV}', rev.toStringAsFixed(0))
+        .replaceAll('{NP}', np.toStringAsFixed(0))
+        .replaceAll('{ASSETS}', assets.toStringAsFixed(0))
+        .replaceAll('{EQ}', eq.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'REV': rev, 'NP': np, 'ASSETS': assets, 'EQ': eq},
+      targets: [
+        NumericTaskTarget(
+          key: 'net_ros_pct',
+          label: 'Чистая ROS (Пч / В)',
+          unit: '%',
+          expectedValue: netRosRounded,
+          tolerance: 0.05,
+          decimals: 2,
+        ),
+        NumericTaskTarget(
+          key: 'asset_turnover',
+          label: 'Оборачиваемость активов (В / Аср)',
+          unit: 'об.',
+          expectedValue: turnoverRounded,
+          tolerance: 0.02,
+          decimals: 2,
+        ),
+        NumericTaskTarget(
+          key: 'roe_pct',
+          label: 'Рентабельность собственного капитала (ROE)',
+          unit: '%',
+          expectedValue: roeRounded,
+          tolerance: 0.2,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Шаг 1. Чистая рентабельность продаж (Net ROS)',
+          formulaTex: r'\text{Net ROS} = \frac{\Pi_ч}{В} \cdot 100\%',
+          explanation:
+              '${np.toStringAsFixed(0)} / ${rev.toStringAsFixed(0)} × 100% = ${netRosRounded.toStringAsFixed(2)}%.',
+        ),
+        NumericSolutionStep(
+          title: 'Шаг 2. Оборачиваемость активов и мультипликатор',
+          formulaTex:
+              r'K_{об.А} = \frac{В}{A_{ср}},\qquad M_{\text{СК}} = \frac{A_{ср}}{\text{СК}_{ср}}',
+          explanation:
+              'Оборачиваемость = ${rev.toStringAsFixed(0)} / ${assets.toStringAsFixed(0)} = ${turnoverRounded.toStringAsFixed(2)} об.; '
+              'мультипликатор = ${assets.toStringAsFixed(0)} / ${eq.toStringAsFixed(0)} = ${b.equityMultiplier.toStringAsFixed(3)}.',
+        ),
+        NumericSolutionStep(
+          title: 'Шаг 3. Пирамида Дюпона (ROE)',
+          formulaTex:
+              r'ROE = \text{Net ROS} \times K_{об.А} \times M_{\text{СК}}',
+          explanation:
+              '${netRosRounded.toStringAsFixed(2)}% × ${turnoverRounded.toStringAsFixed(2)} × ${b.equityMultiplier.toStringAsFixed(3)} = ${roeRounded.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Nt84ProductiveFundsTask extends NumericTaskDefinition {
+  const _Nt84ProductiveFundsTask()
+    : super(
+        id: 'nt_8_4_productive_funds',
+        lessonId: '8.4',
+        title: 'Рентабельность производственных фондов (Rпф)',
+        template:
+            'Годовая прибыль от реализации (EBIT) организации составляет {EBIT} Br, среднегодовая стоимость основных средств — {FA} Br, средние остатки оборотных средств — {WC} Br. Найдите общую рентабельность производственных фондов Rпф (%).',
+        params: const [
+          NumericTaskParam(
+            name: 'EBIT',
+            label: 'Прибыль от реализации (годовая)',
+            unit: 'Br',
+            min: 30000,
+            max: 70000,
+            step: 2000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'FA',
+            label: 'Среднегодовые ОС (Фср)',
+            unit: 'Br',
+            min: 50000,
+            max: 120000,
+            step: 5000,
+            decimals: 0,
+          ),
+          NumericTaskParam(
+            name: 'WC',
+            label: 'Средние ОбС (ОбСср)',
+            unit: 'Br',
+            min: 15000,
+            max: 40000,
+            step: 2500,
+            decimals: 0,
+          ),
+        ],
+        answerFormulaId: 'F166',
+      );
+
+  @override
+  NumericTaskInstance instantiate(Rng rng) {
+    final ebit = params[0].generateValue(rng);
+    final fa = params[1].generateValue(rng);
+    final wc = params[2].generateValue(rng);
+    return instantiateWithParams({'EBIT': ebit, 'FA': fa, 'WC': wc});
+  }
+
+  @override
+  NumericTaskInstance instantiateWithParams(Map<String, double> values) {
+    final ebit = values['EBIT'] ?? 44244.0;
+    final fa = values['FA'] ?? 65000.0;
+    final wc = values['WC'] ?? 20000.0;
+
+    final rPf = returnOnProductionFunds(
+      profit: Money.fromByn(ebit),
+      averageFixedAssets: Money.fromByn(fa),
+      averageWorkingCapital: Money.fromByn(wc),
+    ).valueOrThrow;
+    final rPfRounded = (rPf * 10).round() / 10.0;
+
+    final question = template
+        .replaceAll('{EBIT}', ebit.toStringAsFixed(0))
+        .replaceAll('{FA}', fa.toStringAsFixed(0))
+        .replaceAll('{WC}', wc.toStringAsFixed(0));
+
+    return NumericTaskInstance(
+      taskId: id,
+      lessonId: lessonId,
+      title: title,
+      questionText: question,
+      paramValues: {'EBIT': ebit, 'FA': fa, 'WC': wc},
+      targets: [
+        NumericTaskTarget(
+          key: 'r_pf_pct',
+          label: 'Рентабельность производственных фондов (Rпф)',
+          unit: '%',
+          expectedValue: rPfRounded,
+          tolerance: 0.2,
+          decimals: 1,
+        ),
+      ],
+      solutionSteps: [
+        NumericSolutionStep(
+          title: 'Сумма производственных фондов',
+          formulaTex: r'\text{ПФ}_{ср} = \Phi_{ср} + ОбС_{ср}',
+          explanation:
+              '${fa.toStringAsFixed(0)} + ${wc.toStringAsFixed(0)} = ${(fa + wc).toStringAsFixed(0)} Br.',
+        ),
+        NumericSolutionStep(
+          title: 'Рентабельность производственных фондов',
+          formulaTex:
+              r'R_{пф} = \frac{\Pi_{реал}}{\Phi_{ср} + ОбС_{ср}} \cdot 100\%',
+          explanation:
+              '${ebit.toStringAsFixed(0)} / ${(fa + wc).toStringAsFixed(0)} × 100% = ${rPfRounded.toStringAsFixed(1)}%.',
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
 // B06: Урок 1.1 — nt_1_1_swot_capacity
 // ----------------------------------------------------------------------------
 
@@ -5759,6 +6010,80 @@ final List<QuizDefinition> kStage2Quizzes = [
       ),
     ],
     numericTasks: [_Nt123SensitivityTask()],
+  ),
+
+  // 32. Урок 8.4: Система показателей рентабельности и модель Дюпона (quiz_8_4)
+  const QuizDefinition(
+    id: 'quiz_8_4',
+    lessonId: '8.4',
+    title: 'Тест 8.4: Рентабельность и модель Дюпона',
+    choiceQuestions: [
+      ChoiceQuestion(
+        id: 'q_8_4_1',
+        question:
+            'Чем рентабельность продукции (Rпрод) отличается от рентабельности продаж (ROS)?',
+        options: [
+          'Знаменателем: в Rпрод прибыль делится на полную себестоимость, а в ROS — на выручку без НДС',
+          'Числителем: в Rпрод используется чистая прибыль, а в ROS — валовая',
+          'Rпрод измеряется в днях, а ROS — в процентах',
+          'Ничем: оба коэффициента всегда дают одинаковое число',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Rпрод = Преал / Сполн × 100% измеряет отдачу на затраты, а ROS = Преал / В × 100% — долю прибыли в выручке.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_4_2',
+        question:
+            'Что стоит в знаменателе общей рентабельности производственных фондов (Rпф)?',
+        options: [
+          'Сумма средней стоимости основных средств и средних оборотных средств (Фср + ОбСср)',
+          'Только остаточная стоимость оборудования на конец года',
+          'Полная себестоимость выпущенной за месяц продукции',
+          'Годовой фонд оплаты труда вместе со взносами в ФСЗН',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Rпф (F166) соотносит прибыль со всеми производственными фондами предприятия: Rпф = П / (Фср + ОбСср) × 100%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_4_3',
+        question: 'Какие три сомножителя образуют пирамиду Дюпона для ROE?',
+        options: [
+          'Чистая ROS × Оборачиваемость активов × Мультипликатор капитала (А / СК)',
+          'Операционная ROS × Фондоотдача × Доля активных ОС',
+          'Валовая маржа × Зарплатоотдача × Коэффициент автономии',
+          'Точка безубыточности × Индекс цен × Ставка налога на прибыль',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Трёхфакторная формула Дюпона: ROE = (Пч / В) × (В / Аср) × (Аср / СКср).',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_4_4',
+        question:
+            'Если Net ROS = 8%, оборачиваемость активов равна 4 об./год, а мультипликатор (А / СК) = 1,5, чему равна годовая ROE?',
+        options: ['48%', '32%', '12%', '13,5%'],
+        correctIndex: 0,
+        explanation:
+            'По формуле Дюпона перемножаем три фактора: 8% × 4 × 1,5 = 48%.',
+      ),
+      ChoiceQuestion(
+        id: 'q_8_4_5',
+        question:
+            'Когда привлечение банковского кредита под 14% годовых снизит рентабельность собственного капитала (ROE)?',
+        options: [
+          'Когда экономическая рентабельность активов (ROA_EBIT) ниже стоимости кредита (14%)',
+          'Когда экономическая рентабельность активов выше 14% годовых',
+          'Всегда: любой кредит автоматически снижает ROE',
+          'Только если у предприятия нет основных средств',
+        ],
+        correctIndex: 0,
+        explanation:
+            'Дифференциал финансового рычага (ROA_EBIT − r) отрицателен, если бизнес зарабатывает на активы меньше ставки по кредиту, и ЭФР становится отрицательным.',
+      ),
+    ],
+    numericTasks: [_Nt84DupontRoeTask(), _Nt84ProductiveFundsTask()],
   ),
 ];
 

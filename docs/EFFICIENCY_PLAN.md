@@ -85,7 +85,7 @@
   - `lib/features/reports/widgets/balance_report_tab.dart` (дополнительные KPI: `Быстрая ликвидность`, `Абсолютная ликвидность`, `К2 (СОС)`, `D/E`)
   - Widget-тесты `test/features/reports/efficiency_page_test.dart`.
 
-### [ ] `E04` — Учебная книга (часть 1): урок `8.4`, мини-симуляция Дюпона и расширение уроков `2.2`, `3.2`, `4.2`, `9.2`
+### [x] `E04` — Учебная книга (часть 1): урок `8.4`, мини-симуляция Дюпона и расширение уроков `2.2`, `3.2`, `4.2`, `9.2`
 - **Спецификация контента:** [`docs/efficiency_content/E04_E05_book_content.md`](efficiency_content/E04_E05_book_content.md).
 - **Цель:**
   - Создать новый урок `lib/content/book/lessons/l08_4_profitability_system.dart` (`id: '8.4'`, `sectionId: 'sec_08'`, `number: '8.4'`, «Система показателей рентабельности и модель Дюпона»), подключить в `book_sections.dart` и `lessons_catalog.dart` (итого 32 урока).
