@@ -49,6 +49,9 @@ class Enterprise {
   /// Оставшиеся дни ремонта для вышедшего из строя оборудования (id оборудования -> дни).
   final Map<String, int> equipmentRepairDays;
 
+  /// Целевое состояние оборудования после завершения текущего ремонта (если задано событием).
+  final Map<String, double> equipmentRepairTargetCondition;
+
   /// Суточный план производства по продуктам (id продукта -> шт/день).
   final Map<String, int> productionPlan;
 
@@ -250,6 +253,7 @@ class Enterprise {
     required this.equipmentCondition,
     Set<String>? brokenEquipment,
     Map<String, int>? equipmentRepairDays,
+    Map<String, double>? equipmentRepairTargetCondition,
     Map<String, int>? productionPlan,
     Map<String, int>? lastDailyProduction,
     Map<String, Money>? retailPrices,
@@ -359,6 +363,7 @@ class Enterprise {
        finishedGoodsBookValue = finishedGoodsBookValue ?? {},
        brokenEquipment = brokenEquipment ?? {},
        equipmentRepairDays = equipmentRepairDays ?? {},
+       equipmentRepairTargetCondition = equipmentRepairTargetCondition ?? {},
        productionPlan = productionPlan ?? {},
        lastDailyProduction = lastDailyProduction ?? {},
        retailPrices = retailPrices ?? {},
@@ -812,6 +817,11 @@ class Enterprise {
       equipmentRepairDays.entries.toList()
         ..sort((a, b) => a.key.compareTo(b.key)),
     ),
+    if (equipmentRepairTargetCondition.isNotEmpty)
+      'equipmentRepairTargetCondition': Map.fromEntries(
+        equipmentRepairTargetCondition.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
     'productionPlan': Map<String, int>.from(productionPlan),
     'lastDailyProduction': Map<String, int>.from(lastDailyProduction),
     'retailPrices': retailPrices.map((k, v) => MapEntry(k, v.kopecks)),
@@ -1226,6 +1236,15 @@ class Enterprise {
       }
     }
 
+    final repairTargetCond = <String, double>{};
+    if (json.containsKey('equipmentRepairTargetCondition')) {
+      for (final e
+          in (json['equipmentRepairTargetCondition'] as Map<String, dynamic>)
+              .entries) {
+        repairTargetCond[e.key] = (e.value as num).toDouble();
+      }
+    }
+
     final enterprise = Enterprise(
       currentDate: SimDate.fromJson(json['currentDate']),
       dayIndex: json['dayIndex'] as int? ?? 0,
@@ -1239,6 +1258,7 @@ class Enterprise {
       equipmentCondition: eqCond,
       brokenEquipment: broken,
       equipmentRepairDays: repairDays,
+      equipmentRepairTargetCondition: repairTargetCond,
       productionPlan: prodPlan,
       lastDailyProduction: lastProd,
       retailPrices: retPrices,

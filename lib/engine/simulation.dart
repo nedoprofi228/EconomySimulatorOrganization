@@ -192,7 +192,18 @@ class Simulation {
     accrualsSystem.step(enterprise, day, seed);
 
     // 10. Износ оборудования
-    equipmentWearSystem.step(enterprise, day, seed);
+    final e04Def = eventsSystem.getDefinition('E04_oven_breakdown');
+    final e04LastFired = eventsSystem.lastFiredDay['E04_oven_breakdown'];
+    final willTriggerE04 =
+        e04Def != null &&
+        eventsSystem.pendingEvent == null &&
+        (e04LastFired == null || (day - e04LastFired) >= e04Def.cooldown);
+    equipmentWearSystem.step(
+      enterprise,
+      day,
+      seed,
+      deferOvenRepair: willTriggerE04,
+    );
 
     // 11. События
     eventsSystem.step(enterprise, day, seed);

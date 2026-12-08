@@ -5,6 +5,7 @@ import '../calendar.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
 import '../model/equipment.dart';
+import '../model/obligation.dart';
 import '../model/pending_hire.dart';
 import '../money.dart';
 import 'active_contract.dart';
@@ -87,16 +88,29 @@ class EffectApplier {
           );
         }
 
-        // Оплата сразу: Дт 60 Кт 51
+        // Оплата сразу: Дт 60 Кт 51 (при нехватке средств — обязательство)
         if (effect.prepay) {
-          enterprise.ledger.post(
-            date: currentDate,
-            debit: Account.a60,
-            credit: Account.a51,
-            amount: gross,
-            description: 'Оплата спотовой закупки сырья',
-            tags: ['payment', 'supplier', effect.materialId],
-          );
+          if (enterprise.availableCash >= gross) {
+            enterprise.ledger.post(
+              date: currentDate,
+              debit: Account.a60,
+              credit: Account.a51,
+              amount: gross,
+              description: 'Оплата спотовой закупки сырья',
+              tags: ['payment', 'supplier', effect.materialId],
+            );
+          } else {
+            enterprise.obligations.add(
+              Obligation(
+                id: 'spot_${effect.materialId}_${currentDate.year}_${currentDate.month}_${currentDate.day}_${enterprise.obligations.length + 1}',
+                description:
+                    'Оплата спотовой закупки сырья (${effect.materialId})',
+                type: ObligationType.supplierOrder,
+                dueDate: currentDate,
+                originalAmount: gross,
+              ),
+            );
+          }
         }
 
         // Приход сырья на склад
@@ -113,7 +127,12 @@ class EffectApplier {
           enterprise.demandMultipliers.remove(key);
         } else {
           final current = enterprise.demandMultipliers[key] ?? 1.0;
-          enterprise.demandMultipliers[key] = current * (1.0 + effect.percent);
+          final next = current * (1.0 + effect.percent);
+          if ((next - 1.0).abs() < 1e-9) {
+            enterprise.demandMultipliers.remove(key);
+          } else {
+            enterprise.demandMultipliers[key] = next;
+          }
         }
 
       case ElasticityShift():
@@ -122,7 +141,12 @@ class EffectApplier {
           enterprise.elasticityMultipliers.remove(key);
         } else {
           final current = enterprise.elasticityMultipliers[key] ?? 1.0;
-          enterprise.elasticityMultipliers[key] = current * effect.factor;
+          final next = current * effect.factor;
+          if ((next - 1.0).abs() < 1e-9) {
+            enterprise.elasticityMultipliers.remove(key);
+          } else {
+            enterprise.elasticityMultipliers[key] = next;
+          }
         }
 
       case ReputationChange():
@@ -199,15 +223,28 @@ class EffectApplier {
           );
         }
 
-        // Оплата: Дт 60 Кт 51
-        enterprise.ledger.post(
-          date: currentDate,
-          debit: Account.a60,
-          credit: Account.a51,
-          amount: gross,
-          description: 'Оплата ремонта оборудования',
-          tags: ['payment', 'repair', effect.equipmentId],
-        );
+        // Оплата: Дт 60 Кт 51 (при нехватке средств — обязательство)
+        if (enterprise.availableCash >= gross) {
+          enterprise.ledger.post(
+            date: currentDate,
+            debit: Account.a60,
+            credit: Account.a51,
+            amount: gross,
+            description: 'Оплата ремонта оборудования',
+            tags: ['payment', 'repair', effect.equipmentId],
+          );
+        } else {
+          enterprise.obligations.add(
+            Obligation(
+              id: 'repair_order_${effect.equipmentId}_${currentDate.year}_${currentDate.month}_${currentDate.day}_${enterprise.obligations.length + 1}',
+              description:
+                  'Оплата ремонта оборудования (${effect.equipmentId})',
+              type: ObligationType.maintenance,
+              dueDate: currentDate,
+              originalAmount: gross,
+            ),
+          );
+        }
 
         if (effect.daysToFix == 0) {
           final curCond =
@@ -219,8 +256,13 @@ class EffectApplier {
           enterprise.equipmentCapacityMultipliers.remove(effect.equipmentId);
           enterprise.brokenEquipment.remove(effect.equipmentId);
           enterprise.equipmentRepairDays.remove(effect.equipmentId);
+          enterprise.equipmentRepairTargetCondition.remove(effect.equipmentId);
         } else {
+          enterprise.brokenEquipment.add(effect.equipmentId);
           enterprise.equipmentRepairDays[effect.equipmentId] = effect.daysToFix;
+          enterprise.equipmentRepairTargetCondition[effect.equipmentId] = effect
+              .conditionAfter
+              .clamp(0.0, 1.0);
         }
 
       case EquipmentPurchase():
@@ -413,14 +455,26 @@ class EffectApplier {
         }
 
         if (effect.prepay) {
-          enterprise.ledger.post(
-            date: currentDate,
-            debit: Account.a60,
-            credit: Account.a51,
-            amount: gross,
-            description: 'Оплата разового расхода (${effect.category})',
-            tags: ['payment', effect.category],
-          );
+          if (enterprise.availableCash >= gross) {
+            enterprise.ledger.post(
+              date: currentDate,
+              debit: Account.a60,
+              credit: Account.a51,
+              amount: gross,
+              description: 'Оплата разового расхода (${effect.category})',
+              tags: ['payment', effect.category],
+            );
+          } else {
+            enterprise.obligations.add(
+              Obligation(
+                id: 'oneoff_${effect.category}_${currentDate.year}_${currentDate.month}_${currentDate.day}_${enterprise.obligations.length + 1}',
+                description: 'Оплата разового расхода (${effect.category})',
+                type: ObligationType.custom,
+                dueDate: currentDate,
+                originalAmount: gross,
+              ),
+            );
+          }
         }
 
       case RecurringExpense():

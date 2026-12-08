@@ -41,7 +41,7 @@ class PnlReportTab extends StatelessWidget {
         ? Money((fixedCosts.kopecks / cmRatio).round())
         : Money.zero;
 
-    final safetyMarginPct = (revenue > breakEvenRev && revenue.isPositive)
+    final safetyMarginPct = (revenue.isPositive && breakEvenRev.isPositive)
         ? ((revenue.kopecks - breakEvenRev.kopecks) / revenue.kopecks * 100)
         : 0.0;
     final fullCost =
@@ -97,6 +97,10 @@ class PnlReportTab extends StatelessWidget {
                 statement.operatingProfit,
               ),
               _buildRow('Проценты по кредиту', statement.interestExpense),
+              if (statement.otherIncome > Money.zero)
+                _buildRow('Прочие доходы', statement.otherIncome),
+              if (statement.otherExpenses > Money.zero)
+                _buildRow('Прочие расходы', statement.otherExpenses),
               _buildRow(
                 'Прибыль до налогообложения',
                 statement.profitBeforeTax,

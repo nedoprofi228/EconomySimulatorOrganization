@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../engine/accounting/accounts.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
@@ -26,6 +27,9 @@ class EventChoiceForecast {
   /// Прочие хозяйственные расходы (управленческие сч. 26, коммерческие сч. 44, проценты сч. 91).
   final Money otherExpenses;
 
+  /// Прочие доходы за 30 дней (сч. 91 кредит — например, продажа оборудования).
+  final Money otherIncome;
+
   /// Налог на прибыль за 30 дней (сч. 68.Прибыль).
   final Money incomeTax;
 
@@ -43,6 +47,7 @@ class EventChoiceForecast {
     required this.revenueNet,
     required this.rawMaterialsCost,
     required this.otherExpenses,
+    this.otherIncome = Money.zero,
     required this.incomeTax,
     required this.netProfit,
     required this.endCash,
@@ -140,6 +145,10 @@ abstract final class EventForecastHelper {
       seed: cloned.seed,
       dayIndex: cloned.enterprise.dayIndex,
     );
+
+    // Очищаем каталог событий после применения выбора, чтобы случайные посторонние
+    // события не искажали 30-дневный прогноз (симметрично с forecastBeforeEvent).
+    cloned.eventsSystem.clearDefinitions();
 
     return _runIsolatedTrajectory(cloned, choiceId, days);
   }
@@ -239,14 +248,31 @@ abstract final class EventForecastHelper {
       }
     }
 
+    final endDate = cloned.currentDate;
     final isReport = generateIncomeStatement(
       cloned.enterprise.ledger,
       from: startDate,
-      to: cloned.currentDate,
+      to: endDate,
     );
 
-    final rawCost = isReport.costOfGoodsSold;
+    // Отделяем прямые затраты на сырьё и порчу (Дт 90.Себестоимость/Списания Кт 43)
+    // от ФОТ пекарей (Дт 90.Себестоимость Кт 20), который относится к прочим расходам.
+    var directMaterialsAndSpoilage = Money.zero;
+    for (final p in cloned.enterprise.ledger.postings) {
+      if (p.date.compareTo(startDate) < 0 || p.date.compareTo(endDate) > 0) {
+        continue;
+      }
+      if ((p.debit == Account.a90Cost || p.debit == Account.a90Spoilage) &&
+          p.credit == Account.a43) {
+        directMaterialsAndSpoilage += p.amount;
+      }
+    }
+    final bakerPayrollInCogs =
+        isReport.costOfGoodsSold - directMaterialsAndSpoilage;
+
+    final rawCost = directMaterialsAndSpoilage;
     final otherExp =
+        bakerPayrollInCogs +
         isReport.administrativeExpenses +
         isReport.sellingExpenses +
         isReport.interestExpense +
@@ -257,6 +283,7 @@ abstract final class EventForecastHelper {
       revenueNet: isReport.revenueNet,
       rawMaterialsCost: rawCost,
       otherExpenses: otherExp,
+      otherIncome: isReport.otherIncome,
       incomeTax: isReport.incomeTax,
       netProfit: isReport.netProfit,
       endCash: cloned.enterprise.totalCash,

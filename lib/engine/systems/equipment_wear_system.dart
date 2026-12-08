@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../accounting/accounts.dart';
 import '../formulas/fixed_assets.dart';
 import '../model/enterprise.dart';
@@ -8,13 +10,21 @@ import 'base_system.dart';
 
 /// Подсистема 10: Износ оборудования (F215: износ, ТО, поломки F216 из потока breakdowns).
 class EquipmentWearSystem implements SimulationSubsystem {
+  /// Немеханическое пассивное оборудование, не подверженное аварийным поломкам.
+  static const Set<String> _nonBreakdownEquipmentIds = {'furniture'};
+
   const EquipmentWearSystem();
 
   @override
   String get name => 'EquipmentWear';
 
   @override
-  void step(Enterprise enterprise, int dayIndex, int seed) {
+  void step(
+    Enterprise enterprise,
+    int dayIndex,
+    int seed, {
+    bool deferOvenRepair = false,
+  }) {
     // 1. Расчёт суточной загрузки печи для определения интенсивности износа (§6, §11.4)
     var totalOvenNeeded = 0.0;
     for (final p in enterprise.preset.products) {
@@ -27,20 +37,15 @@ class EquipmentWearSystem implements SimulationSubsystem {
     // Плановое ТО восстанавливает +0.05 раз в месяц 20-го числа (§6, §11.6)
     final isMaintenanceDay = enterprise.currentDate.day == 20;
 
-    // 2. Обновление износа оборудования (F215)
+    // 2. Обновление суточного износа оборудования (F215) до проверки поломок
     for (final eq in enterprise.equipment) {
       final loadRatio = (eq.id == 'oven') ? ovenLoadRatio : 0.8;
       final dailyWear = calculateDailyEquipmentWear(loadRatio: loadRatio);
       final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
-      final isMaintenanceEnabled =
-          (enterprise.equipmentMaintenanceEnabled['all'] ?? true) &&
-          (enterprise.equipmentMaintenanceEnabled[eq.id] ?? true);
-      final toRestore = (isMaintenanceDay && isMaintenanceEnabled) ? 0.05 : 0.0;
 
       final updatedCond = updateEquipmentCondition(
         initialCondition: currentCond,
         dailyWear: dailyWear,
-        repairRestoration: toRestore,
       ).valueOrThrow;
 
       enterprise.equipmentCondition[eq.id] = updatedCond;
@@ -59,11 +64,17 @@ class EquipmentWearSystem implements SimulationSubsystem {
           // Ремонт завершён: оборудование возвращается в строй
           enterprise.equipmentRepairDays.remove(eq.id);
           enterprise.brokenEquipment.remove(eq.id);
-          // Восстановление состояния после ремонта (+0.15, clamped to 1.0)
+          // Восстановление состояния после ремонта: целевое из RepairOrder или +0.15
           final c = enterprise.equipmentCondition[eq.id] ?? 0.8;
-          enterprise.equipmentCondition[eq.id] = (c + 0.15).clamp(0.0, 1.0);
+          final target = enterprise.equipmentRepairTargetCondition.remove(
+            eq.id,
+          );
+          final restored = target != null
+              ? max(c, target).clamp(0.0, 1.0)
+              : (c + 0.15).clamp(0.0, 1.0);
+          enterprise.equipmentCondition[eq.id] = restored;
         }
-      } else {
+      } else if (!_nonBreakdownEquipmentIds.contains(eq.id)) {
         // Оборудование исправно: проверяем вероятность поломки (F216)
         final cond = enterprise.equipmentCondition[eq.id] ?? 1.0;
         final prob = equipmentBreakdownProbability(
@@ -79,6 +90,12 @@ class EquipmentWearSystem implements SimulationSubsystem {
           // Стоимость ремонта 500..2000 Br (F216, §6)
           final repairCostKopecks = 50000 + rng.nextInt(150001);
           final repairCost = Money(repairCostKopecks);
+
+          // Если в этот же день сработает событие E04_oven_breakdown, расходы и способ
+          // ремонта определяет выбор игрока (исключаем двойное списание за ремонт печи).
+          if (eq.id == 'oven' && deferOvenRepair) {
+            continue;
+          }
 
           // Проводки расходов на ремонт (§6: ремонт — расход периода): Дт 26 Кт 76
           enterprise.ledger.post(
@@ -110,6 +127,24 @@ class EquipmentWearSystem implements SimulationSubsystem {
             );
           }
         }
+      }
+    }
+
+    // 4. Плановое ТО 20-го числа: восстанавливаем +0.05 только исправному оборудованию
+    if (isMaintenanceDay) {
+      for (final eq in enterprise.equipment) {
+        if (enterprise.brokenEquipment.contains(eq.id)) continue;
+        final isMaintenanceEnabled =
+            (enterprise.equipmentMaintenanceEnabled['all'] ?? true) &&
+            (enterprise.equipmentMaintenanceEnabled[eq.id] ?? true);
+        if (!isMaintenanceEnabled) continue;
+
+        final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
+        enterprise.equipmentCondition[eq.id] = updateEquipmentCondition(
+          initialCondition: currentCond,
+          dailyWear: 0.0,
+          repairRestoration: 0.05,
+        ).valueOrThrow;
       }
     }
   }

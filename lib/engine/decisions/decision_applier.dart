@@ -206,14 +206,26 @@ class DecisionApplier {
         description: 'Ремонт оборудования ($eqId): затраты',
         tags: ['repair', eqId],
       );
-      enterprise.ledger.post(
-        date: enterprise.currentDate,
-        debit: Account.a76,
-        credit: Account.a51,
-        amount: repairCost,
-        description: 'Оплата ремонта оборудования ($eqId)',
-        tags: ['repair', 'payment', eqId],
-      );
+      if (enterprise.availableCash >= repairCost) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a76,
+          credit: Account.a51,
+          amount: repairCost,
+          description: 'Оплата ремонта оборудования ($eqId)',
+          tags: ['repair', 'payment', eqId],
+        );
+      } else {
+        enterprise.obligations.add(
+          Obligation(
+            id: 'manual_repair_${eqId}_${enterprise.currentDate.year}_${enterprise.currentDate.month}_${enterprise.currentDate.day}_${enterprise.obligations.length + 1}',
+            description: 'Оплата ремонта оборудования ($eqId)',
+            type: ObligationType.maintenance,
+            dueDate: enterprise.currentDate,
+            originalAmount: repairCost,
+          ),
+        );
+      }
     } else {
       // Профилактическое обслуживание
       final cur = enterprise.equipmentCondition[eqId] ?? 0.9;
@@ -228,14 +240,26 @@ class DecisionApplier {
         description: 'Техобслуживание оборудования ($eqId): затраты',
         tags: ['maintenance', eqId],
       );
-      enterprise.ledger.post(
-        date: enterprise.currentDate,
-        debit: Account.a76,
-        credit: Account.a51,
-        amount: maintCost,
-        description: 'Оплата техобслуживания ($eqId)',
-        tags: ['maintenance', 'payment', eqId],
-      );
+      if (enterprise.availableCash >= maintCost) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a76,
+          credit: Account.a51,
+          amount: maintCost,
+          description: 'Оплата техобслуживания ($eqId)',
+          tags: ['maintenance', 'payment', eqId],
+        );
+      } else {
+        enterprise.obligations.add(
+          Obligation(
+            id: 'manual_maint_${eqId}_${enterprise.currentDate.year}_${enterprise.currentDate.month}_${enterprise.currentDate.day}_${enterprise.obligations.length + 1}',
+            description: 'Оплата техобслуживания ($eqId)',
+            type: ObligationType.maintenance,
+            dueDate: enterprise.currentDate,
+            originalAmount: maintCost,
+          ),
+        );
+      }
     }
   }
 

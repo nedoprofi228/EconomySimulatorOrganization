@@ -72,6 +72,9 @@ class EventsSystem implements SimulationSubsystem {
   /// Список всех зарегистрированных определений.
   List<EventDefinition> get definitions => _definitions.values.toList();
 
+  /// Очищает каталог определений событий (используется в изолированных прогнозах).
+  void clearDefinitions() => _definitions.clear();
+
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
     final curDate = enterprise.currentDate;
@@ -294,6 +297,48 @@ class EventsSystem implements SimulationSubsystem {
     if (isSuccess) {
       // Применяем немедленные эффекты
       for (final effect in choice.effects) {
+        if (eventId == 'E11_holiday_demand' && effect is PlanChange) {
+          // Сдвигаем PlanChange точно на ближайший предпраздничный день (isPreHoliday),
+          // чтобы +20% выпуска приходились на день всплеска спроса, а не на обычный будний день.
+          int? daysUntilPreHoliday;
+          for (var d = 0; d <= 3; d++) {
+            if (curDate.addDays(d).isPreHoliday) {
+              daysUntilPreHoliday = d;
+              break;
+            }
+          }
+          if (daysUntilPreHoliday != null && daysUntilPreHoliday > 0) {
+            scheduledEffects.add(
+              ScheduledEffectItem(
+                sourceEventId: eventId,
+                sourceChoiceId: choiceId,
+                targetDayIndex: dayIndex + daysUntilPreHoliday - 1,
+                effect: effect,
+              ),
+            );
+            continue;
+          }
+          if (daysUntilPreHoliday == 0 && effect.days != null) {
+            // Сегодня сам предпраздничный день: применяем сразу, откат в конце сегодняшнего шага
+            temporaryEffects.add(
+              TemporaryEffectItem(
+                expiryDayIndex: dayIndex,
+                revertEffect: RevertPlanChange(
+                  previousPlan: Map<String, int>.from(
+                    enterprise.productionPlan,
+                  ),
+                ),
+              ),
+            );
+            EffectApplier.apply(
+              enterprise: enterprise,
+              effect: effect,
+              currentDate: curDate,
+            );
+            continue;
+          }
+        }
+
         var effectiveEffect = effect;
         if (eventId == 'E09_electricity_tariff' && effect is TariffChange) {
           final pctRaw = Rng.forDay(
@@ -369,11 +414,25 @@ class EventsSystem implements SimulationSubsystem {
             curDate >= contract.paymentDueDate!) {
           // Оплата покупателем
           var amountToPay = contract.accumulatedReceivableGross;
+          var discountAmount = Money.zero;
           if (contract.discountPercent > 0.0 &&
               (contract.discountPaymentDaysRemaining == null ||
                   contract.discountPaymentDaysRemaining! >= 0)) {
-            final disc = amountToPay.multiplyRate(contract.discountPercent);
-            amountToPay = amountToPay - disc;
+            discountAmount = amountToPay.multiplyRate(contract.discountPercent);
+            amountToPay = amountToPay - discountAmount;
+          }
+
+          if (discountAmount > Money.zero) {
+            // Списание скидки за досрочную оплату: Дт 91 Кт 62 (закрываем дебиторку полностью)
+            enterprise.ledger.post(
+              date: curDate,
+              debit: Account.a91,
+              credit: Account.a62,
+              amount: discountAmount,
+              description:
+                  'Скидка за досрочную оплату по B2B-договору (${contract.contractId})',
+              tags: ['b2b_discount', contract.contractId],
+            );
           }
 
           if (amountToPay > Money.zero) {
@@ -467,28 +526,29 @@ class EventsSystem implements SimulationSubsystem {
         }
 
       case DemandShift():
-        if (effect.days != null) {
+        if (effect.days != null && (1.0 + effect.percent).abs() > 1e-9) {
+          final inversePercent = (1.0 / (1.0 + effect.percent)) - 1.0;
           temporaryEffects.add(
             TemporaryEffectItem(
               expiryDayIndex: dayIndex + effect.days!,
               revertEffect: DemandShift(
                 productId: effect.productId,
                 all: effect.all,
-                percent: 0.0,
+                percent: inversePercent,
               ),
             ),
           );
         }
 
       case ElasticityShift():
-        if (effect.days != null) {
+        if (effect.days != null && effect.factor.abs() > 1e-9) {
           temporaryEffects.add(
             TemporaryEffectItem(
               expiryDayIndex: dayIndex + effect.days!,
               revertEffect: ElasticityShift(
                 productId: effect.productId,
                 all: effect.all,
-                factor: 1.0,
+                factor: 1.0 / effect.factor,
               ),
             ),
           );

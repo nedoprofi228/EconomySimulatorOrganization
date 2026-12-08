@@ -44,7 +44,7 @@ class _MarginReportTabState extends State<MarginReportTab> {
         : Money.zero;
 
     final safetyMarginPct =
-        (stmt.revenueNet > breakEvenRev && stmt.revenueNet.isPositive)
+        (stmt.revenueNet.isPositive && breakEvenRev.isPositive)
         ? ((stmt.revenueNet.kopecks - breakEvenRev.kopecks) /
               stmt.revenueNet.kopecks *
               100)
