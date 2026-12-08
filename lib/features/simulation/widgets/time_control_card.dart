@@ -14,6 +14,7 @@ import '../bloc/simulation_bloc.dart';
 /// внутри которого находятся ползунок скорости (×1..×64) и кнопки «До события» / «До конца месяца».
 class TimeControlCard extends StatelessWidget {
   static const List<int> speeds = [1, 2, 4, 8, 32, 64];
+  static const List<int> quickSpeeds = [1, 8, 32, 64];
 
   const TimeControlCard({super.key});
 
@@ -32,9 +33,11 @@ class TimeControlCard extends StatelessWidget {
             ? '${formatSimDateShort(view.date)} · ${view.timeOfDay}'
             : '—';
 
+        final displaySpeed = isRunning ? state.speed : state.lastSpeed;
+
         final statusText = isRunning
-            ? 'Идёт · ×${state.speed}'
-            : (isCrisis ? 'Кризис' : 'На паузе · ×${state.speed}');
+            ? 'Идёт · ×$displaySpeed'
+            : (isCrisis ? 'Кризис' : 'На паузе · ×$displaySpeed');
 
         return Card(
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -151,6 +154,66 @@ class TimeControlCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (!isCrisis) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      Text(
+                        'Скорость:',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: 4,
+                          children: quickSpeeds.map((s) {
+                            final active = displaySpeed == s;
+                            return InkWell(
+                              key: Key('quick_speed_chip_$s'),
+                              onTap: () {
+                                context.read<SimulationBloc>().add(
+                                  SpeedChanged(s),
+                                );
+                              },
+                              borderRadius: AppSpacing.borderRadiusSm,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? AppColors.primaryLight
+                                      : AppColors.surfaceSubtle,
+                                  borderRadius: AppSpacing.borderRadiusSm,
+                                  border: Border.all(
+                                    color: active
+                                        ? AppColors.primary
+                                        : AppColors.cardBorder,
+                                  ),
+                                ),
+                                child: Text(
+                                  '×$s',
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: active
+                                        ? AppColors.primaryDark
+                                        : AppColors.textSecondary,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (isCrisis) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Center(
@@ -198,7 +261,9 @@ class _TimeControlsBottomSheet extends StatelessWidget {
             state.status == SimulationStatus.collapsed ||
             (view != null && view.crisisLevel.index >= 2);
 
-        final currentIdx = TimeControlCard.speeds.indexOf(state.speed);
+        final isRunning = state.status == SimulationStatus.running;
+        final displaySpeed = isRunning ? state.speed : state.lastSpeed;
+        final currentIdx = TimeControlCard.speeds.indexOf(displaySpeed);
         final sliderIndex = (currentIdx >= 0 ? currentIdx : 0).toDouble();
 
         return AppBottomSheet(
@@ -225,7 +290,7 @@ class _TimeControlsBottomSheet extends StatelessWidget {
                       borderRadius: AppSpacing.borderRadiusSm,
                     ),
                     child: Text(
-                      '×${state.speed}',
+                      '×$displaySpeed',
                       style: AppTextStyles.labelLarge.copyWith(
                         color: AppColors.primaryDark,
                         fontWeight: FontWeight.w700,
@@ -241,7 +306,7 @@ class _TimeControlsBottomSheet extends StatelessWidget {
                 min: 0,
                 max: (TimeControlCard.speeds.length - 1).toDouble(),
                 divisions: TimeControlCard.speeds.length - 1,
-                label: '×${state.speed}',
+                label: '×$displaySpeed',
                 onChanged: isCrisis
                     ? null
                     : (val) {
@@ -259,7 +324,7 @@ class _TimeControlsBottomSheet extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: TimeControlCard.speeds.map((s) {
-                    final active = s == state.speed;
+                    final active = s == displaySpeed;
                     return Text(
                       '×$s',
                       style: AppTextStyles.labelSmall.copyWith(

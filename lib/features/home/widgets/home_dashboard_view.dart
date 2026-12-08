@@ -7,6 +7,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
+import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_state.dart';
 import 'home_header.dart';
 import 'home_profit_chart.dart';
@@ -124,6 +125,20 @@ class HomeDashboardView extends StatelessWidget {
                   ),
                 ],
               ),
+              if (view != null &&
+                  view.estimatedUnaccruedMonthlyFixed > Money.zero) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    'Промежуточная прибыль за $monthName: без ФОТ и амортизации (~${formatMoney(view.estimatedUnaccruedMonthlyFixed, kopecks: false)}), начисляемых в конце месяца.',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
 
               // График динамики чистой прибыли

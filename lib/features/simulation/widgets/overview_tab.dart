@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../engine/money.dart';
 import '../bloc/simulation_bloc.dart';
 import 'cash_chart_card.dart';
+import 'month_summary_card.dart';
 import 'operation_feed_card.dart';
 
 /// Вкладка «Обзор» панели предприятия (макет 03_business_dashboard).
@@ -91,6 +94,53 @@ class OverviewTab extends StatelessWidget {
             ],
           ),
         ),
+        if (view.estimatedUnaccruedMonthlyFixed > Money.zero) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Container(
+              key: const Key('overview_mtd_accrual_note'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                borderRadius: AppSpacing.borderRadiusSm,
+                border: Border.all(color: AppColors.cardBorder),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Промежуточный итог с 1-го числа: ФОТ с взносами и амортизация '
+                      '(~${formatMoney(view.estimatedUnaccruedMonthlyFixed, kopecks: false)}) '
+                      'начисляются в последний день месяца, после чего прибыль за месяц становится итоговой, а 1-го числа отсчёт начинается заново.',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (view.lastClosedMonthSummary != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          MonthSummaryCard(summary: view.lastClosedMonthSummary!),
+        ],
         const SizedBox(height: AppSpacing.lg),
 
         // График денег

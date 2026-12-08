@@ -73,13 +73,12 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
 
     final withDec = comparison.withDecision;
     final deltaVsDefault = comparison.deltaVsDefaultNetProfit;
-    final deltaVsBefore = comparison.deltaVsBeforeNetProfit;
 
     // Текст баннера влияния на прибыль
     final impactText = _buildImpactText(deltaVsDefault);
 
-    // Текст краткосрочного эффекта
-    final shortTermText = _buildShortTermText(withDec.netProfit, deltaVsBefore);
+    // Текст краткосрочного эффекта с разбором причин
+    final shortTermText = _buildShortTermText(comparison);
 
     // Текст долгосрочного эффекта
     final longTermText =
@@ -413,14 +412,80 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
     }
   }
 
-  String _buildShortTermText(Money profit, Money deltaVsBefore) {
-    final base = 'Чистая прибыль составит около ${formatMoney(profit)}.';
+  String _buildShortTermText(EventComparisonResult comparison) {
+    final withDec = comparison.withDecision;
+    final baseline = comparison.withoutDecision;
+    final deltaVsBefore = comparison.deltaVsBeforeNetProfit;
+
+    final parts = <String>[];
+    final base =
+        'Чистая прибыль за 30 дней составит около ${formatMoney(withDec.netProfit)}.';
     if (deltaVsBefore > Money.zero) {
-      return '$base Это на ${formatMoney(deltaVsBefore)} больше уровня до события.';
+      parts.add(
+        '$base Это на ${formatMoney(deltaVsBefore)} выше уровня до события.',
+      );
     } else if (deltaVsBefore < Money.zero) {
-      return '$base Это на ${formatMoney(-deltaVsBefore)} меньше уровня до события.';
+      parts.add(
+        '$base Это на ${formatMoney(-deltaVsBefore)} ниже уровня до события.',
+      );
     } else {
-      return '$base Показатель сохранится на уровне до события.';
+      parts.add('$base Показатель сохранится на уровне до события.');
     }
+
+    // Расписываем конкретные причины отличия от варианта без решения
+    final drivers = <String>[];
+    final deltaRev = withDec.revenueNet - baseline.revenueNet;
+    final deltaRaw = withDec.rawMaterialsCost - baseline.rawMaterialsCost;
+    final deltaOther = withDec.otherExpenses - baseline.otherExpenses;
+    final deltaCash = withDec.endCash - baseline.endCash;
+
+    if (deltaRev.kopecks.abs() >= 1000) {
+      drivers.add(
+        deltaRev > Money.zero
+            ? 'выручка выше на +${formatMoney(deltaRev)}'
+            : 'выручка ниже на ${formatMoney(-deltaRev)}',
+      );
+    }
+    if (deltaRaw.kopecks.abs() >= 1000) {
+      drivers.add(
+        deltaRaw > Money.zero
+            ? 'сырьё и порча выше на +${formatMoney(deltaRaw)}'
+            : 'экономия на сырье ${formatMoney(-deltaRaw)}',
+      );
+    }
+    if (deltaOther.kopecks.abs() >= 1000) {
+      drivers.add(
+        deltaOther > Money.zero
+            ? 'прочие расходы (ремонт/услуги/ФОТ) выше на +${formatMoney(deltaOther)}'
+            : 'прочие расходы ниже на ${formatMoney(-deltaOther)}',
+      );
+    }
+    if (withDec.otherIncome > baseline.otherIncome) {
+      drivers.add(
+        'прочий доход +${formatMoney(withDec.otherIncome - baseline.otherIncome)}',
+      );
+    }
+
+    if (drivers.isNotEmpty) {
+      parts.add(
+        'По сравнению с вариантом по умолчанию: ${drivers.join(', ')}.',
+      );
+    }
+
+    if (deltaCash.kopecks.abs() >= 1000) {
+      parts.add(
+        deltaCash > Money.zero
+            ? 'Денег на счёте через 30 дней будет больше на +${formatMoney(deltaCash)}.'
+            : 'Денег на счёте через 30 дней будет меньше на ${formatMoney(-deltaCash)}.',
+      );
+    }
+
+    if (withDec.bankruptcyOccurred || withDec.endCash < Money.zero) {
+      parts.add(
+        'Внимание: решение создаёт риск кассового разрыва — проверьте остаток на счёте и календарь платежей.',
+      );
+    }
+
+    return parts.join(' ');
   }
 }

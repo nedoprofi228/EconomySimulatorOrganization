@@ -99,6 +99,8 @@ class DecisionPreviewCard extends StatelessWidget {
             newValue: formatMoney(draft.endCash),
             isPositiveDelta: cashDeltaPositive,
           ),
+          const SizedBox(height: AppSpacing.sm),
+          _buildInsightBox(base, draft),
           const SizedBox(height: AppSpacing.xs),
           Text(
             isPricesTab
@@ -109,6 +111,55 @@ class DecisionPreviewCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInsightBox(ForecastReport base, ForecastReport draft) {
+    final deltaProfit = draft.totalNetProfit - base.totalNetProfit;
+    final deltaCash = draft.endCash - base.endCash;
+    final deltaRev = draft.totalRevenueNet - base.totalRevenueNet;
+
+    final String message;
+    final bool isPositive = deltaProfit >= Money.zero;
+
+    if (deltaProfit.kopecks.abs() < 100 && deltaCash.kopecks.abs() < 100) {
+      message =
+          'Изменения пока не влияют на итоговую прибыль и деньги — попробуйте скорректировать цену или план.';
+    } else if (deltaProfit > Money.zero) {
+      final revPart = deltaRev > Money.zero
+          ? 'за счёт роста выручки и маржи'
+          : 'за счёт лучшей маржинальности на единицу';
+      final cashNote = deltaCash < Money.zero
+          ? ' Однако остаток денег снизится на ${formatMoney(-deltaCash)} из-за оборотного капитала.'
+          : ' Остаток денег также вырастет на +${formatMoney(deltaCash)}.';
+      message =
+          'Вывод: прибыль за 30 дней вырастет на +${formatMoney(deltaProfit)} $revPart.$cashNote';
+    } else {
+      final reason = isPricesTab
+          ? 'Спрос реагирует на изменение цены сильнее, чем растёт маржа — проверьте эластичность (урок L03).'
+          : 'Дополнительный выпуск ведёт к списаниям или упирается в мощность — проверьте спрос и склад.';
+      message =
+          'Вывод: прибыль за 30 дней снизится на ${formatMoney(-deltaProfit)}. $reason';
+    }
+
+    return Container(
+      key: const Key('decision_preview_insight'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: isPositive ? AppColors.primarySurface : AppColors.warningLight,
+        borderRadius: AppSpacing.borderRadiusSm,
+      ),
+      child: Text(
+        message,
+        style: AppTextStyles.bodySmall.copyWith(
+          color: AppColors.textPrimary,
+          height: 1.35,
+        ),
       ),
     );
   }

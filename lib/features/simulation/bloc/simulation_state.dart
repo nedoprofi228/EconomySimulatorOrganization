@@ -5,6 +5,7 @@ import '../../../engine/calendar.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/money.dart';
+import '../../../engine/reports/month_summary.dart';
 import '../../../engine/reports/operation_feed.dart';
 import '../../../engine/simulation.dart';
 import '../../../engine/systems/obligations_calendar.dart';
@@ -52,6 +53,7 @@ class SimView extends Equatable {
   final List<Money> cashForecast16Days;
   final List<MonthlyProfitPoint> monthlyProfits;
   final Money estimatedUnaccruedMonthlyFixed;
+  final MonthSummary? lastClosedMonthSummary;
   final CrisisLevel crisisLevel;
   final List<FeedItem> recentFeed;
   final GameEvent? activeEvent;
@@ -86,6 +88,7 @@ class SimView extends Equatable {
     this.cashForecast16Days = const [],
     this.monthlyProfits = const [],
     this.estimatedUnaccruedMonthlyFixed = Money.zero,
+    this.lastClosedMonthSummary,
     required this.crisisLevel,
     required this.recentFeed,
     this.activeEvent,
@@ -295,6 +298,7 @@ class SimView extends Equatable {
       cashForecast16Days: cashForecast16,
       monthlyProfits: monthlyProfits,
       estimatedUnaccruedMonthlyFixed: unaccruedFixed,
+      lastClosedMonthSummary: buildLastMonthSummary(ent.monthlyReports),
       crisisLevel: ent.crisisLevel,
       recentFeed: recentFeed,
       activeEvent: sim.pendingEvent,
@@ -325,6 +329,7 @@ class SimView extends Equatable {
     loanPrincipal,
     upcomingPayments7Days,
     monthlyProfits,
+    lastClosedMonthSummary?.month,
     crisisLevel,
     recentFeed.length,
     activeEvent?.id,
