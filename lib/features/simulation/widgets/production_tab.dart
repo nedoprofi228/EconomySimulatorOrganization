@@ -77,6 +77,11 @@ class ProductionTab extends StatelessWidget {
                   value: '${(view.materialStock['eggs'] ?? 0.0).round()} шт',
                 ),
                 ValueRow(
+                  label: 'Прочее сырьё (дрожжи, соль, мак)',
+                  value:
+                      '${(view.materialStock['other'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
+                ),
+                ValueRow(
                   label: 'Пакеты упаковочные',
                   value:
                       '${(view.materialStock['packaging'] ?? 0.0).round()} шт',

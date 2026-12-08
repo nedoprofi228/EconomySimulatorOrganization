@@ -10,10 +10,15 @@ class ObligationsCalendar {
   const ObligationsCalendar();
 
   /// Возвращает список плановых обязательств предприятия на конкретную дату [date].
+  ///
+  /// При [forCashForecast] = `true` для стартового месяца симуляции не добавляет
+  /// фиктивный окончательный расчёт зарплаты 5-го числа, если за предыдущий месяц
+  /// начислений на счетах 70/68/69/76 не было.
   static List<Obligation> getScheduledObligationsForDate(
     Enterprise enterprise,
-    SimDate date,
-  ) {
+    SimDate date, {
+    bool forCashForecast = false,
+  }) {
     final list = <Obligation>[];
 
     // 1. Постоянные ежемесячные расходы (§11.6, F04)
@@ -136,63 +141,73 @@ class ObligationsCalendar {
       final isCurrentOrPastMonth =
           date.year == enterprise.currentDate.year &&
           date.month == enterprise.currentDate.month;
+      final isStartMonthWithoutAccruals =
+          forCashForecast &&
+          date.year == enterprise.preset.startDate.year &&
+          date.month == enterprise.preset.startDate.month &&
+          net70 <= Money.zero &&
+          netPit <= Money.zero &&
+          netFszn <= Money.zero &&
+          netIns <= Money.zero;
 
-      final salaryToHand = (isCurrentOrPastMonth && net70 > Money.zero)
-          ? net70
-          : totalFOT.multiplyRate(0.46);
-      final pitAmount = (isCurrentOrPastMonth && netPit > Money.zero)
-          ? netPit
-          : totalFOT.multiplyRate(0.13);
-      final fsznAmount = (isCurrentOrPastMonth && netFszn > Money.zero)
-          ? netFszn
-          : totalFOT.multiplyRate(0.35);
-      final insAmount = (isCurrentOrPastMonth && netIns > Money.zero)
-          ? netIns
-          : totalFOT.multiplyRate(0.006);
+      if (!isStartMonthWithoutAccruals) {
+        final salaryToHand = (isCurrentOrPastMonth && net70 > Money.zero)
+            ? net70
+            : totalFOT.multiplyRate(0.46);
+        final pitAmount = (isCurrentOrPastMonth && netPit > Money.zero)
+            ? netPit
+            : totalFOT.multiplyRate(0.13);
+        final fsznAmount = (isCurrentOrPastMonth && netFszn > Money.zero)
+            ? netFszn
+            : totalFOT.multiplyRate(0.35);
+        final insAmount = (isCurrentOrPastMonth && netIns > Money.zero)
+            ? netIns
+            : totalFOT.multiplyRate(0.006);
 
-      if (salaryToHand > Money.zero) {
-        list.add(
-          Obligation(
-            id: 'payroll_salary_${date.year}_${date.month}',
-            description: 'Заработная плата (окончательный расчёт)',
-            type: ObligationType.payrollSalary,
-            dueDate: date,
-            originalAmount: salaryToHand,
-          ),
-        );
-      }
-      if (pitAmount > Money.zero) {
-        list.add(
-          Obligation(
-            id: 'payroll_pit_${date.year}_${date.month}',
-            description: 'Подоходный налог с заработной платы',
-            type: ObligationType.payrollIncomeTax,
-            dueDate: date,
-            originalAmount: pitAmount,
-          ),
-        );
-      }
-      if (fsznAmount > Money.zero) {
-        list.add(
-          Obligation(
-            id: 'payroll_fszn_${date.year}_${date.month}',
-            description: 'Взносы в ФСЗН (34% + 1%)',
-            type: ObligationType.payrollFszn,
-            dueDate: date,
-            originalAmount: fsznAmount,
-          ),
-        );
-      }
-      if (insAmount > Money.zero) {
-        list.add(
-          Obligation(
-            id: 'payroll_insurance_${date.year}_${date.month}',
-            description: 'Страховые взносы в Белгосстрах (0,6%)',
-            type: ObligationType.payrollInsurance,
-            dueDate: date,
-            originalAmount: insAmount,
-          ),
-        );
+        if (salaryToHand > Money.zero) {
+          list.add(
+            Obligation(
+              id: 'payroll_salary_${date.year}_${date.month}',
+              description: 'Заработная плата (окончательный расчёт)',
+              type: ObligationType.payrollSalary,
+              dueDate: date,
+              originalAmount: salaryToHand,
+            ),
+          );
+        }
+        if (pitAmount > Money.zero) {
+          list.add(
+            Obligation(
+              id: 'payroll_pit_${date.year}_${date.month}',
+              description: 'Подоходный налог с заработной платы',
+              type: ObligationType.payrollIncomeTax,
+              dueDate: date,
+              originalAmount: pitAmount,
+            ),
+          );
+        }
+        if (fsznAmount > Money.zero) {
+          list.add(
+            Obligation(
+              id: 'payroll_fszn_${date.year}_${date.month}',
+              description: 'Взносы в ФСЗН (34% + 1%)',
+              type: ObligationType.payrollFszn,
+              dueDate: date,
+              originalAmount: fsznAmount,
+            ),
+          );
+        }
+        if (insAmount > Money.zero) {
+          list.add(
+            Obligation(
+              id: 'payroll_insurance_${date.year}_${date.month}',
+              description: 'Страховые взносы в Белгосстрах (0,6%)',
+              type: ObligationType.payrollInsurance,
+              dueDate: date,
+              originalAmount: insAmount,
+            ),
+          );
+        }
       }
     }
 

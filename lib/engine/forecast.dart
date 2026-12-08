@@ -90,6 +90,9 @@ class ForecastReport {
   /// Совокупная прогнозная выручка за период без НДС (для таблицы сценарного анализа).
   final Money totalRevenueNet;
 
+  /// Прогнозный маржинальный доход за период (Выручка без НДС − Переменные затраты).
+  final Money? contributionMargin;
+
   /// Итоговая прибыль за прогнозный период.
   final Money totalNetProfit;
 
@@ -129,6 +132,7 @@ class ForecastReport {
     required this.endCash,
     required this.totalRevenue,
     Money? totalRevenueNet,
+    this.contributionMargin,
     required this.totalNetProfit,
     required this.bankruptcyOccurred,
     this.bankruptcyDate,
@@ -172,6 +176,8 @@ class ForecastReport {
     'endCash': endCash.kopecks,
     'totalRevenue': totalRevenue.kopecks,
     'totalRevenueNet': totalRevenueNet.kopecks,
+    if (contributionMargin != null)
+      'contributionMargin': contributionMargin!.kopecks,
     'totalNetProfit': totalNetProfit.kopecks,
     'bankruptcyOccurred': bankruptcyOccurred,
     if (bankruptcyDate != null) 'bankruptcyDate': bankruptcyDate!.toJson(),
@@ -200,6 +206,9 @@ class ForecastReport {
     totalRevenueNet: json['totalRevenueNet'] != null
         ? Money(json['totalRevenueNet'] as int)
         : Money(json['totalRevenue'] as int),
+    contributionMargin: json['contributionMargin'] != null
+        ? Money(json['contributionMargin'] as int)
+        : null,
     totalNetProfit: Money(json['totalNetProfit'] as int),
     bankruptcyOccurred: json['bankruptcyOccurred'] as bool? ?? false,
     bankruptcyDate: json['bankruptcyDate'] != null
@@ -504,6 +513,13 @@ ForecastReport runForecast({
           to: lastStepDate,
         )
       : null;
+  final marginal = days > 0
+      ? generateMarginalStatement(
+          cloned.enterprise.ledger,
+          from: startDate,
+          to: lastStepDate,
+        )
+      : null;
   final netProfitForPeriod = pnl?.netProfit ?? Money.zero;
 
   double? operatingRosPct;
@@ -598,6 +614,7 @@ ForecastReport runForecast({
     endCash: endCash,
     totalRevenue: totalRevenue,
     totalRevenueNet: totalRevenueNet,
+    contributionMargin: marginal?.contributionMargin,
     totalNetProfit: netProfitForPeriod,
     bankruptcyOccurred: bankruptcyOccurred,
     bankruptcyDate: bankruptcyDate,

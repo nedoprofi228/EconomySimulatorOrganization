@@ -39,9 +39,10 @@ class HomeDashboardView extends StatelessWidget {
         ? formatSimMonthYear(view.date)
         : 'Январь 2026';
 
-    final profitThousands = view != null && view.netProfitMonth.kopecks > 0
+    final profitThousands = view != null
         ? view.netProfitMonth.toByn() / 1000.0
-        : 2.67;
+        : 0.0;
+    final isProfitNegative = view != null && view.netProfitMonth.kopecks < 0;
 
     return Column(
       children: [
@@ -90,8 +91,12 @@ class HomeDashboardView extends StatelessWidget {
                       title: 'Чистая прибыль',
                       value: netProfitAmount,
                       subtitle: monthName,
-                      icon: Icons.trending_up_rounded,
-                      valueColor: AppColors.primaryDark,
+                      icon: isProfitNegative
+                          ? Icons.trending_down_rounded
+                          : Icons.trending_up_rounded,
+                      valueColor: isProfitNegative
+                          ? AppColors.danger
+                          : AppColors.primaryDark,
                     ),
                   ),
                 ],
@@ -113,7 +118,7 @@ class HomeDashboardView extends StatelessWidget {
                   Expanded(
                     child: KpiCard(
                       title: 'Сотрудники',
-                      value: '8 чел.',
+                      value: '${view?.headcount ?? 8} чел.',
                       subtitle: view != null
                           ? 'На ${view.date.day} ${formatMonthGenitive(view.date.month)}'
                           : 'На 1 января',
@@ -125,7 +130,11 @@ class HomeDashboardView extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
 
               // График динамики чистой прибыли
-              HomeProfitChart(currentProfitThousands: profitThousands),
+              HomeProfitChart(
+                currentProfitThousands: profitThousands,
+                monthlyProfits: view?.monthlyProfits ?? const [],
+                year: view?.date.year ?? 2026,
+              ),
               const SizedBox(height: AppSpacing.md),
 
               // Активное событие

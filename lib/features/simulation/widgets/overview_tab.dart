@@ -73,10 +73,17 @@ class OverviewTab extends StatelessWidget {
                   Expanded(
                     child: KpiCard(
                       title: 'Платежи на 7 дней',
-                      value: isCrisis ? '—' : '3 100 Br',
-                      subtitle: isCrisis ? '18–24 мая' : 'Подтверждённые счета',
+                      value: formatMoney(
+                        view.upcomingPayments7Days,
+                        kopecks: false,
+                      ),
+                      subtitle: _next7DaysLabel(),
                       icon: Icons.calendar_today_outlined,
-                      status: isCrisis ? KpiStatus.warning : KpiStatus.normal,
+                      status: isCrisis
+                          ? KpiStatus.warning
+                          : (view.upcomingPayments7Days > view.cash
+                                ? KpiStatus.warning
+                                : KpiStatus.normal),
                     ),
                   ),
                 ],
@@ -95,6 +102,51 @@ class OverviewTab extends StatelessWidget {
         const SizedBox(height: AppSpacing.xxl),
       ],
     );
+  }
+
+  String _next7DaysLabel() {
+    final start = view.date;
+    final end = view.date.addDays(6);
+    if (start.month == end.month) {
+      return '${start.day}–${end.day} ${_monthNameGenitive(start.month)}';
+    }
+    return '${start.day} ${_monthNameShort(start.month)} – ${end.day} ${_monthNameShort(end.month)}';
+  }
+
+  String _monthNameGenitive(int month) {
+    return switch (month) {
+      1 => 'января',
+      2 => 'февраля',
+      3 => 'марта',
+      4 => 'апреля',
+      5 => 'мая',
+      6 => 'июня',
+      7 => 'июля',
+      8 => 'августа',
+      9 => 'сентября',
+      10 => 'октября',
+      11 => 'ноября',
+      12 => 'декабря',
+      _ => '',
+    };
+  }
+
+  String _monthNameShort(int month) {
+    return switch (month) {
+      1 => 'янв.',
+      2 => 'февр.',
+      3 => 'мар.',
+      4 => 'апр.',
+      5 => 'мая',
+      6 => 'июн.',
+      7 => 'июл.',
+      8 => 'авг.',
+      9 => 'сент.',
+      10 => 'окт.',
+      11 => 'нояб.',
+      12 => 'дек.',
+      _ => '',
+    };
   }
 
   String _monthName(int month) {

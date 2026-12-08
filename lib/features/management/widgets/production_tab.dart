@@ -109,6 +109,7 @@ class ProductionTab extends StatelessWidget {
             preset: preset,
             draftPlans: state.draftPlans,
             draftPrices: state.draftPrices,
+            currentPrices: simulation.enterprise.retailPrices,
           ),
 
           const SizedBox(height: 80), // Отступ для нижней кнопки

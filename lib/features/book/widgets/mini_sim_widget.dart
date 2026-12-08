@@ -41,6 +41,24 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
   }
 
   @override
+  void didUpdateWidget(covariant MiniSimWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.definition.id != widget.definition.id) {
+      _currentInputs
+        ..clear()
+        ..addAll({
+          for (final input in widget.definition.inputs)
+            input.key: input.defaultValue,
+        });
+      _appliedEnterprise = false;
+      if (widget.useEnterpriseData) {
+        _appliedEnterprise = true;
+        _applyEnterpriseData();
+      }
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (widget.useEnterpriseData && !_appliedEnterprise) {
@@ -57,33 +75,67 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
 
       final values = <String, double>{};
 
+      // Средневзвешенная цена без НДС, переменные затраты и полные постоянные затраты в месяц
+      final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
+      var dailyRevNetByn = 0.0;
+      var dailyVarCostByn = 0.0;
+      for (final p in ent.preset.products) {
+        final plan = ent.productionPlan[p.id] ?? p.dailyProductionPlan;
+        final priceGross = ent.retailPrices[p.id] ?? p.retailPriceWithVat;
+        final priceNet = priceGross.netFromGross(1000).toByn();
+        dailyRevNetByn += plan * priceNet;
+        dailyVarCostByn += plan * ent.preset.directCostPerUnit(p);
+      }
+      final avgPriceNet = totalPlan > 0 ? dailyRevNetByn / totalPlan : 1.94;
+      final avgVarCost = totalPlan > 0 ? dailyVarCostByn / totalPlan : 0.58;
+
+      final monthlyPayrollGross = ent.employees.fold<Money>(
+        Money.zero,
+        (s, e) => s + e.monthlySalary,
+      );
+      final contribBp =
+          ent.settings.payroll.fsznEmployerPensionBp +
+          ent.settings.payroll.fsznEmployerSocialBp +
+          ent.settings.payroll.belgosstrakhBp;
+      final monthlyPayrollTotal =
+          monthlyPayrollGross + monthlyPayrollGross.percentBp(contribBp);
+      final monthlyDepr = ent.equipment.fold<Money>(
+        Money.zero,
+        (s, e) => s + e.monthlyDepreciation,
+      );
+      final monthlyFixedNet = ent.preset.fixedExpenses.fold<Money>(
+        Money.zero,
+        (s, exp) =>
+            s +
+            (exp.vatRateBp > 0
+                ? exp.amountGross.netFromGross(exp.vatRateBp)
+                : exp.amountGross),
+      );
+      final totalMonthlyFixedByn =
+          (monthlyPayrollTotal + monthlyDepr + monthlyFixedNet).toByn();
+
       switch (widget.definition.id) {
         case 'ms_cost_price':
-          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
           values['Q'] = totalPlan > 0 ? totalPlan.toDouble() : 650.0;
-          values['v'] = 0.53;
-          final fixedTotal = ent.preset.fixedExpenses
-              .fold(Money.zero, (s, e) => s + e.amountGross)
-              .kopecks;
-          values['F'] = fixedTotal > 0 ? (fixedTotal / 3000.0) : 296.0;
+          values['v'] = avgVarCost;
+          values['F'] = totalMonthlyFixedByn > 0
+              ? (totalMonthlyFixedByn / 30.0)
+              : 730.0;
 
         case 'ms_break_even':
-          final batonPrice =
-              (ent.retailPrices['baton']?.kopecks ?? 120) / 100.0;
-          values['P'] = batonPrice;
-          values['v'] = 0.53;
-          final fixedTotal = ent.preset.fixedExpenses
-              .fold(Money.zero, (s, e) => s + e.amountGross)
-              .kopecks;
-          values['F'] = fixedTotal > 0 ? (fixedTotal / 100.0) : 8880.0;
-          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
+          values['P'] = avgPriceNet;
+          values['v'] = avgVarCost;
+          values['F'] = totalMonthlyFixedByn > 0
+              ? totalMonthlyFixedByn
+              : 21911.0;
           values['Q'] = totalPlan > 0 ? (totalPlan * 30.0) : 19500.0;
 
         case 'ms_price_elasticity':
           final batonPrice =
-              (ent.retailPrices['baton']?.kopecks ?? 120) / 100.0;
+              (ent.retailPrices['baton']?.kopecks ?? 210) / 100.0;
           values['P0'] = batonPrice;
-          values['Q0'] = (ent.productionPlan['baton'] ?? 650).toDouble();
+          values['P'] = batonPrice;
+          values['Q0'] = (ent.productionPlan['baton'] ?? 280).toDouble();
 
         case 'ms_depreciation':
           final totalCost = ent.equipment
@@ -101,13 +153,15 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
           values['salary'] = firstSalary / 100.0;
 
         case 'ms_profit_waterfall':
-          final totalPlan = ent.productionPlan.values.fold(0, (a, b) => a + b);
-          values['revenue'] = (totalPlan * 1.20 * 30.0);
-          values['direct_cost'] = (totalPlan * 0.53 * 30.0);
-          final fixedTotal = ent.preset.fixedExpenses
-              .fold(Money.zero, (s, e) => s + e.amountGross)
-              .kopecks;
-          values['fixed_cost'] = fixedTotal > 0 ? (fixedTotal / 100.0) : 8880.0;
+          values['revenue'] = dailyRevNetByn > 0
+              ? dailyRevNetByn * 30.0
+              : 36535.0;
+          values['direct_cost'] = dailyVarCostByn > 0
+              ? dailyVarCostByn * 30.0
+              : 10455.0;
+          values['fixed_cost'] = totalMonthlyFixedByn > 0
+              ? totalMonthlyFixedByn
+              : 21911.0;
 
         case 'ms_liquidity':
           values['cash'] = ent.availableCash.kopecks / 100.0;
@@ -528,14 +582,26 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
     );
   }
 
+  static bool _isMoneyUnit(String unit) {
+    final u = unit.trim();
+    return u.contains('Br') || u.contains('BYN') || u.contains('руб');
+  }
+
   String _formatValue(dynamic val, String unit) {
-    if (val is Money) {
-      final showKopecks = val.kopecks % 100 != 0;
-      final formatted = formatMoney(val, showKopecks: showKopecks, symbol: '');
-      if (unit.isEmpty) {
-        return '$formatted Br';
+    // Money — это extension type над int, поэтому в рантайме int == Money.
+    // Отличаем денежные суммы от целочисленных натуральных величин (шт, дн.) по единице измерения.
+    if (val is int) {
+      if (_isMoneyUnit(unit)) {
+        final money = Money(val);
+        final showKopecks = money.kopecks % 100 != 0;
+        final formatted = formatMoney(
+          money,
+          showKopecks: showKopecks,
+          symbol: '',
+        );
+        return '$formatted $unit'.trim();
       }
-      return '$formatted $unit'.trim();
+      return '${_formatInt(val)} $unit'.trim();
     }
     if (val is double) {
       final isWhole = (val - val.truncateToDouble()).abs() < 1e-6;
@@ -543,9 +609,6 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
           ? _formatInt(val.toInt())
           : val.toStringAsFixed(2).replaceAll('.', ',');
       return '$formatted $unit'.trim();
-    }
-    if (val is int) {
-      return '${_formatInt(val)} $unit'.trim();
     }
     return '$val $unit'.trim();
   }

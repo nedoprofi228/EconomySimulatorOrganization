@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -13,25 +15,45 @@ class CashChartCard extends StatelessWidget {
 
   const CashChartCard({super.key, required this.view});
 
+  double _niceStep(double span) {
+    if (span <= 8.0) return 2.0;
+    if (span <= 25.0) return 5.0;
+    if (span <= 60.0) return 10.0;
+    return 20.0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCrisis = view.crisisLevel.index >= 2;
 
-    // Формируем точки графика
-    // Если есть данные прогноза кассового разрыва — используем их, иначе трендовую линию
-    final currentCashByn = view.cash.toByn();
-    final spots = <FlSpot>[
-      FlSpot(0, currentCashByn / 1000.0),
-      FlSpot(4, (currentCashByn * 0.85) / 1000.0),
-      FlSpot(8, (currentCashByn * 0.65) / 1000.0),
-      FlSpot(12, isCrisis ? 0.0 : (currentCashByn * 0.40) / 1000.0),
-      FlSpot(16, isCrisis ? -1.24 : (currentCashByn * 0.20) / 1000.0),
-    ];
+    // Формируем реальные точки прогноза денежного остатка (дни 0..16)
+    final spots = <FlSpot>[];
+    if (view.cashForecast16Days.length >= 2) {
+      final len = math.min(view.cashForecast16Days.length, 17);
+      for (var i = 0; i < len; i++) {
+        spots.add(
+          FlSpot(i.toDouble(), view.cashForecast16Days[i].toByn() / 1000.0),
+        );
+      }
+    } else {
+      final cur = view.cash.toByn() / 1000.0;
+      spots.addAll([FlSpot(0, cur), FlSpot(16, cur)]);
+    }
 
-    final minY = isCrisis ? -5.0 : 0.0;
-    final rawMaxY = currentCashByn > 0 ? (currentCashByn / 1000.0) * 1.2 : 20.0;
-    // Выравниваем maxY вверх до кратного шагу сетки interval (5), чтобы метки не слипались
-    final maxY = (rawMaxY / 5.0).ceil() * 5.0;
+    var rawMin = 0.0;
+    var rawMax = 5.0;
+    for (final s in spots) {
+      if (s.y < rawMin) rawMin = s.y;
+      if (s.y > rawMax) rawMax = s.y;
+    }
+
+    final span = math.max(rawMax - rawMin, 5.0);
+    final interval = _niceStep(span);
+    final minY = rawMin < 0
+        ? ((rawMin * 1.15) / interval).floor() * interval
+        : 0.0;
+    final maxY = ((rawMax * 1.15) / interval).ceil() * interval;
+    final hasCashGap = spots.any((s) => s.y < 0);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -77,10 +99,11 @@ class CashChartCard extends StatelessWidget {
                 LineChartData(
                   minY: minY,
                   maxY: maxY,
+                  clipData: const FlClipData.all(),
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
-                    horizontalInterval: 5,
+                    horizontalInterval: interval,
                     getDrawingHorizontalLine: (value) => FlLine(
                       color: value == 0
                           ? AppColors.danger.withValues(alpha: 0.5)
@@ -101,8 +124,8 @@ class CashChartCard extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 28,
-                        interval: 5,
+                        reservedSize: 32,
+                        interval: interval,
                         getTitlesWidget: (value, meta) {
                           return Text(
                             value.toInt().toString(),
@@ -123,6 +146,9 @@ class CashChartCard extends StatelessWidget {
                         interval: 4,
                         getTitlesWidget: (value, meta) {
                           final dayOffset = value.toInt();
+                          if (dayOffset % 4 != 0) {
+                            return const SizedBox.shrink();
+                          }
                           final d = view.date.addDays(dayOffset);
                           return Text(
                             '${d.day} ${_monthNameShort(d.month)}',
@@ -140,20 +166,27 @@ class CashChartCard extends StatelessWidget {
                     LineChartBarData(
                       spots: spots,
                       isCurved: false,
-                      color: isCrisis ? AppColors.danger : AppColors.primary,
+                      color: (isCrisis || hasCashGap)
+                          ? AppColors.danger
+                          : AppColors.primary,
                       barWidth: 2.5,
                       dashArray: isCrisis ? null : [6, 4],
                       isStrokeCapRound: true,
                       dotData: FlDotData(
                         show: true,
+                        checkToShowDot: (spot, barData) =>
+                            spot.x == 0 ||
+                            spot.x == spots.last.x ||
+                            spot.x.toInt() % 4 == 0 ||
+                            spot.y < 0,
                         getDotPainter: (spot, percent, barData, index) {
-                          final isLast = index == spots.length - 1;
-                          final isFirst = index == 0;
+                          final isEdge =
+                              index == 0 || index == spots.length - 1;
                           return FlDotCirclePainter(
-                            radius: isLast || isFirst ? 4 : 2,
+                            radius: isEdge ? 4 : 2.5,
                             color: spot.y < 0
                                 ? AppColors.danger
-                                : (isCrisis
+                                : ((isCrisis || hasCashGap)
                                       ? AppColors.danger
                                       : AppColors.primary),
                             strokeWidth: 1,
@@ -162,7 +195,7 @@ class CashChartCard extends StatelessWidget {
                         },
                       ),
                       belowBarData: BarAreaData(
-                        show: isCrisis,
+                        show: isCrisis || hasCashGap,
                         color: AppColors.dangerLight.withValues(alpha: 0.4),
                       ),
                     ),

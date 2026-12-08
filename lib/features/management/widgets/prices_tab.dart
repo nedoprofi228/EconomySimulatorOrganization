@@ -110,6 +110,7 @@ class PricesTab extends StatelessWidget {
             preset: preset,
             draftPlans: state.draftPlans,
             draftPrices: state.draftPrices,
+            currentPrices: simulation.enterprise.retailPrices,
           ),
 
           const SizedBox(height: AppSpacing.md),

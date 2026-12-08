@@ -18,6 +18,7 @@ class DecisionPreviewCard extends StatelessWidget {
   final BakeryPreset preset;
   final Map<String, int> draftPlans;
   final Map<String, Money> draftPrices;
+  final Map<String, Money> currentPrices;
 
   const DecisionPreviewCard({
     super.key,
@@ -26,6 +27,7 @@ class DecisionPreviewCard extends StatelessWidget {
     required this.preset,
     this.draftPlans = const {},
     this.draftPrices = const {},
+    this.currentPrices = const {},
   });
 
   @override
@@ -113,20 +115,24 @@ class DecisionPreviewCard extends StatelessWidget {
 
   Widget _buildUnitMarginRow(ProductConfig product) {
     final directCost = Money((preset.directCostPerUnit(product) * 100).round());
-    final currentPrice = draftPrices[product.id] ?? product.retailPriceWithVat;
-    final curNet = currentPrice.netFromGross(1000);
-    final curMargin = curNet - directCost;
+    final oldPrice = currentPrices[product.id] ?? product.retailPriceWithVat;
+    final newPrice = draftPrices[product.id] ?? oldPrice;
+    final oldMargin = oldPrice.netFromGross(1000) - directCost;
+    final newMargin = newPrice.netFromGross(1000) - directCost;
 
     return ValueRow(
       label: product.name,
-      previousValue: formatMoney(curMargin),
-      newValue: formatMoney(curMargin),
+      previousValue: formatMoney(oldMargin),
+      newValue: formatMoney(newMargin),
+      isPositiveDelta: newMargin >= oldMargin,
       padding: const EdgeInsets.symmetric(vertical: 2),
     );
   }
 
   Money _calcGrossMargin(ForecastReport report) {
-    final netRev = report.totalRevenue.netFromGross(1000);
-    return Money((netRev.kopecks * 0.70).round());
+    if (report.contributionMargin != null) {
+      return report.contributionMargin!;
+    }
+    return report.totalRevenueNet;
   }
 }
