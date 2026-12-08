@@ -42,6 +42,13 @@ class EventChoiceForecast {
   /// Наступило ли банкротство в течение 30-дневного прогнозного периода.
   final bool bankruptcyOccurred;
 
+  /// Вероятность успеха для вероятностного варианта (например 0.40 для E07-B), иначе `null`.
+  final double? successProbability;
+
+  /// Фактический исход вероятностного варианта (`true` — успех, `false` — отказ),
+  /// либо `null` для детерминированных вариантов и условного предпросмотра.
+  final bool? probabilisticSuccess;
+
   const EventChoiceForecast({
     required this.choiceId,
     required this.revenueNet,
@@ -52,6 +59,8 @@ class EventChoiceForecast {
     required this.netProfit,
     required this.endCash,
     required this.bankruptcyOccurred,
+    this.successProbability,
+    this.probabilisticSuccess,
   });
 }
 
@@ -125,17 +134,24 @@ abstract final class EventForecastHelper {
 
   /// Рассчитывает изолированный 30-дневный прогноз для одного варианта решения [choiceId].
   ///
+  /// При [previewMode] == `true` для вероятностных вариантов (E07-B, E08-C, E10-B)
+  /// рассчитывается ветка успеха без спойлера скрытого броска ГПСЧ.
   /// Исходный объект [simulation] остаётся полностью неизменным.
   static EventChoiceForecast forecastChoice({
     required Simulation simulation,
     required String eventId,
     required String choiceId,
     int days = 30,
+    bool previewMode = false,
   }) {
     final cloned = _cloneForForecast(
       simulation,
       eventDefinitions: EventsCatalog.all,
     );
+
+    final def = cloned.eventsSystem.getDefinition(eventId);
+    final choiceDef = def?.choices.where((c) => c.id == choiceId).firstOrNull;
+    final prob = choiceDef?.probability;
 
     // Применяем вариант выбора в изолированной симуляции
     cloned.eventsSystem.selectChoice(
@@ -144,13 +160,24 @@ abstract final class EventForecastHelper {
       choiceId: choiceId,
       seed: cloned.seed,
       dayIndex: cloned.enterprise.dayIndex,
+      forceProbabilisticOutcome: (previewMode && prob != null) ? true : null,
     );
+
+    final actualOutcome = (!previewMode && prob != null)
+        ? cloned.eventsSystem.history.lastOrNull?.probabilisticSuccess
+        : null;
 
     // Очищаем каталог событий после применения выбора, чтобы случайные посторонние
     // события не искажали 30-дневный прогноз (симметрично с forecastBeforeEvent).
     cloned.eventsSystem.clearDefinitions();
 
-    return _runIsolatedTrajectory(cloned, choiceId, days);
+    return _runIsolatedTrajectory(
+      cloned,
+      choiceId,
+      days,
+      successProbability: prob,
+      probabilisticSuccess: actualOutcome,
+    );
   }
 
   /// Рассчитывает базовый 30-дневный прогноз «До события» (без эффектов события).
@@ -181,6 +208,14 @@ abstract final class EventForecastHelper {
         event.defaultChoiceId ??
         (event.choices.isNotEmpty ? event.choices.first.id : 'A');
 
+    final selectedDef = EventsCatalog.all
+        .where((e) => e.id == event.id)
+        .firstOrNull
+        ?.choices
+        .where((c) => c.id == selectedChoiceId)
+        .firstOrNull;
+    final isSelectedProbabilistic = selectedDef?.probability != null;
+
     final withoutDec =
         precomputedForecasts?[defaultId] ??
         forecastChoice(
@@ -190,14 +225,18 @@ abstract final class EventForecastHelper {
           days: days,
         );
 
-    final withDec = (selectedChoiceId == defaultId)
+    final cachedSelected = isSelectedProbabilistic
+        ? null
+        : precomputedForecasts?[selectedChoiceId];
+    final withDec = (selectedChoiceId == defaultId && !isSelectedProbabilistic)
         ? withoutDec
-        : (precomputedForecasts?[selectedChoiceId] ??
+        : (cachedSelected ??
               forecastChoice(
                 simulation: simulation,
                 eventId: event.id,
                 choiceId: selectedChoiceId,
                 days: days,
+                previewMode: false,
               ));
 
     return EventComparisonResult(
@@ -235,13 +274,17 @@ abstract final class EventForecastHelper {
   static EventChoiceForecast _runIsolatedTrajectory(
     Simulation cloned,
     String choiceId,
-    int days,
-  ) {
+    int days, {
+    double? successProbability,
+    bool? probabilisticSuccess,
+  }) {
     final startDate = cloned.currentDate;
     var bankruptcyOccurred = false;
 
     for (var i = 0; i < days; i++) {
-      cloned.step();
+      // Отключаем случайные будущие поломки оборудования в изолированном прогнозе,
+      // чтобы случайная авария не искажала экономический эффект самого решения.
+      cloned.step(allowRandomBreakdowns: false);
       cloned.monthlySnapshots.clear();
       if (cloned.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
         bankruptcyOccurred = true;
@@ -288,6 +331,8 @@ abstract final class EventForecastHelper {
       netProfit: isReport.netProfit,
       endCash: cloned.enterprise.totalCash,
       bankruptcyOccurred: bankruptcyOccurred,
+      successProbability: successProbability,
+      probabilisticSuccess: probabilisticSuccess,
     );
   }
 }

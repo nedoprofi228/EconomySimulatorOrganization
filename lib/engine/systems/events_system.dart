@@ -261,12 +261,16 @@ class EventsSystem implements SimulationSubsystem {
   }
 
   /// Применение выбранного пользователем варианта решения [choiceId] для события [eventId] (§1.1 п. 6).
+  ///
+  /// Параметр [forceProbabilisticOutcome] используется только в предпросмотре,
+  /// чтобы показать результат «при успехе» без спойлера скрытого броска ГПСЧ.
   void selectChoice({
     required Enterprise enterprise,
     required String eventId,
     required String choiceId,
     required int seed,
     required int dayIndex,
+    bool? forceProbabilisticOutcome,
   }) {
     final def = _definitions[eventId];
     if (def == null) {
@@ -290,11 +294,28 @@ class EventsSystem implements SimulationSubsystem {
     // Вероятностный исход варианта решения через Rng outcome:<eventId>:<choiceId> (§1.1 п. 6)
     var isSuccess = true;
     if (choice.probability != null) {
-      final rng = Rng.forDay(seed, dayIndex, 'outcome:$eventId:$choiceId');
-      isSuccess = rng.chance(choice.probability!);
+      if (forceProbabilisticOutcome != null) {
+        isSuccess = forceProbabilisticOutcome;
+      } else {
+        final rng = Rng.forDay(seed, dayIndex, 'outcome:$eventId:$choiceId');
+        isSuccess = rng.chance(choice.probability!);
+      }
     }
 
     if (isSuccess) {
+      // Для E02: если в пути только масло (без муки), применяем эффекты именно к маслу
+      final e02TargetMaterial = eventId == 'E02_delivery_delay'
+          ? (enterprise.orders.any(
+                  (o) => !o.isDelivered && o.materialId == 'flour',
+                )
+                ? 'flour'
+                : (enterprise.orders.any(
+                        (o) => !o.isDelivered && o.materialId == 'butter',
+                      )
+                      ? 'butter'
+                      : 'flour'))
+          : null;
+
       // Применяем немедленные эффекты
       for (final effect in choice.effects) {
         if (eventId == 'E11_holiday_demand' && effect is PlanChange) {
@@ -340,6 +361,39 @@ class EventsSystem implements SimulationSubsystem {
         }
 
         var effectiveEffect = effect;
+        if (e02TargetMaterial == 'butter') {
+          if (effect is DeliveryDelay && effect.materialId == 'flour') {
+            effectiveEffect = DeliveryDelay(
+              materialId: 'butter',
+              days: effect.days,
+            );
+          } else if (effect is SpotPurchase && effect.materialId == 'flour') {
+            var dailyButter = 0.0;
+            for (final p in enterprise.preset.products) {
+              final plan =
+                  enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+              dailyButter +=
+                  plan *
+                  (enterprise.preset.consumptionNorms[p.id]?['butter'] ?? 0.0);
+            }
+            final qty3Days = (dailyButter > 0 ? dailyButter * 3 : 30.0)
+                .ceilToDouble();
+            final butterCfg = enterprise.preset.materials
+                .where((m) => m.id == 'butter')
+                .firstOrNull;
+            final basePrice = butterCfg?.priceNet ?? const Money(1500);
+            final spotPriceGross = basePrice
+                .multiplyRate(1.40)
+                .multiplyRate(1.10);
+            effectiveEffect = SpotPurchase(
+              materialId: 'butter',
+              qty: qty3Days,
+              pricePerUnit: spotPriceGross,
+              vatRateBp: butterCfg?.vatRateBp ?? 1000,
+              prepay: effect.prepay,
+            );
+          }
+        }
         if (eventId == 'E09_electricity_tariff' && effect is TariffChange) {
           final pctRaw = Rng.forDay(
             seed,

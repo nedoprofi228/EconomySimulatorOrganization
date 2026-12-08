@@ -155,7 +155,7 @@ class Simulation {
   /// 12. Кризис: прогноз кассового разрыва на 30 дней, просрочки, крах
   /// 13. Конец месяца: закрытие счетов 90/91 -> 99, налог на прибыль, отчёт
   /// 14. Проверка инвариантов: Активы == Пассивы, запасы >= 0
-  void step() {
+  void step({bool allowRandomBreakdowns = true}) {
     // Снимок состояния предприятия на 1-е число месяца (T29)
     if (enterprise.currentDate.day == 1) {
       monthlySnapshots.add(enterprise.toJson());
@@ -203,6 +203,7 @@ class Simulation {
       day,
       seed,
       deferOvenRepair: willTriggerE04,
+      allowRandomBreakdowns: allowRandomBreakdowns,
     );
 
     // 11. События

@@ -11,7 +11,10 @@ import 'base_system.dart';
 /// Подсистема 10: Износ оборудования (F215: износ, ТО, поломки F216 из потока breakdowns).
 class EquipmentWearSystem implements SimulationSubsystem {
   /// Немеханическое пассивное оборудование, не подверженное аварийным поломкам.
-  static const Set<String> _nonBreakdownEquipmentIds = {'furniture'};
+  static const Set<String> _nonBreakdownEquipmentIds = {
+    'furniture',
+    'oven_upgrade',
+  };
 
   const EquipmentWearSystem();
 
@@ -24,6 +27,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
     int dayIndex,
     int seed, {
     bool deferOvenRepair = false,
+    bool allowRandomBreakdowns = true,
   }) {
     // 1. Расчёт суточной загрузки печи для определения интенсивности износа (§6, §11.4)
     var totalOvenNeeded = 0.0;
@@ -74,7 +78,8 @@ class EquipmentWearSystem implements SimulationSubsystem {
               : (c + 0.15).clamp(0.0, 1.0);
           enterprise.equipmentCondition[eq.id] = restored;
         }
-      } else if (!_nonBreakdownEquipmentIds.contains(eq.id)) {
+      } else if (allowRandomBreakdowns &&
+          !_nonBreakdownEquipmentIds.contains(eq.id)) {
         // Оборудование исправно: проверяем вероятность поломки (F216)
         final cond = enterprise.equipmentCondition[eq.id] ?? 1.0;
         final prob = equipmentBreakdownProbability(

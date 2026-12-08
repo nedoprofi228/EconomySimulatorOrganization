@@ -145,6 +145,7 @@ class _HireSheetState extends State<HireSheet> {
       simulation: widget.simulation,
       days: 30,
       proposedDecisions: proposed,
+      allowRandomBreakdowns: false,
     );
 
     return AppBottomSheet(

@@ -68,7 +68,12 @@ class EventsCatalog {
       ),
       KeyFigure(
         label: 'Рост затрат на муку в месяц',
-        computeValue: (_) => '+360,00 Br',
+        computeValue: (e) {
+          final mult = e.materialPriceMultipliers['flour'] ?? 1.0;
+          final monthlyDelta =
+              dailyFlourConsumption(e) * 30.0 * 1.15 * mult * 0.30;
+          return '≈ +${monthlyDelta.round()} Br/мес';
+        },
       ),
     ],
     defaultChoiceId: 'A',
@@ -174,10 +179,51 @@ class EventsCatalog {
     ),
     descriptionTemplate:
         'Поставщик {supplier} сообщил: поставка {material} задерживается на 3 дня. Запаса хватит на {daysOfStock} дн.',
+    descriptionBuilder: (e) {
+      final hasFlour = e.orders.any(
+        (o) => !o.isDelivered && o.materialId == 'flour',
+      );
+      final isButterOnly =
+          !hasFlour &&
+          e.orders.any((o) => !o.isDelivered && o.materialId == 'butter');
+      if (isButterOnly) {
+        var dailyButter = 0.0;
+        for (final p in e.preset.products) {
+          final plan = e.productionPlan[p.id] ?? p.dailyProductionPlan;
+          dailyButter +=
+              plan * (e.preset.consumptionNorms[p.id]?['butter'] ?? 0.0);
+        }
+        final stock = e.materialStock['butter'] ?? 0.0;
+        final days = dailyButter > 0 ? stock / dailyButter : 0.0;
+        return 'Поставщик «Молочный комбинат» сообщил: поставка сливочного масла задерживается на 3 дня. '
+            'Запаса хватит на ${days.toStringAsFixed(1)} дн.';
+      }
+      final stock = e.materialStock['flour'] ?? 0.0;
+      final days = stock / dailyFlourConsumption(e);
+      return 'Поставщик Мелькомбинат сообщил: поставка муки высшего сорта задерживается на 3 дня. '
+          'Запаса хватит на ${days.toStringAsFixed(1)} дн.';
+    },
     keyFigures: [
       KeyFigure(
         label: 'Запас сырья на складе',
         computeValue: (e) {
+          final hasFlour = e.orders.any(
+            (o) => !o.isDelivered && o.materialId == 'flour',
+          );
+          final isButterOnly =
+              !hasFlour &&
+              e.orders.any((o) => !o.isDelivered && o.materialId == 'butter');
+          if (isButterOnly) {
+            var dailyButter = 0.0;
+            for (final p in e.preset.products) {
+              final plan = e.productionPlan[p.id] ?? p.dailyProductionPlan;
+              dailyButter +=
+                  plan * (e.preset.consumptionNorms[p.id]?['butter'] ?? 0.0);
+            }
+            final stock = e.materialStock['butter'] ?? 0.0;
+            final days = dailyButter > 0 ? stock / dailyButter : 0.0;
+            return '${days.toStringAsFixed(1)} дн. (масло)';
+          }
           final stock = e.materialStock['flour'] ?? 0.0;
           return '${(stock / dailyFlourConsumption(e)).toStringAsFixed(1)} дн.';
         },
@@ -753,7 +799,7 @@ class EventsCatalog {
         e.currentDate.day == 1 &&
         e.currentDate.year >= 2027,
     descriptionTemplate:
-        'С 1 января тариф на электроэнергию для юридических лиц вырос на 12%.',
+        'С 1 января тариф на электроэнергию для юридических лиц вырос на {rate}%.',
     keyFigures: [
       KeyFigure(
         label: 'Рост тарифа на электроэнергию',
@@ -922,6 +968,34 @@ class EventsCatalog {
     descriptionTemplate:
         'В ближайшие дни ожидается канун праздника. Спрос в предпраздничный день обычно выше на 20%.',
     keyFigures: [
+      KeyFigure(
+        label: 'Канун праздника',
+        computeValue: (e) {
+          for (var d = 0; d <= 3; d++) {
+            final dt = e.currentDate.addDays(d);
+            if (dt.isPreHoliday) {
+              const monthsGen = [
+                '',
+                'января',
+                'февраля',
+                'марта',
+                'апреля',
+                'мая',
+                'июня',
+                'июля',
+                'августа',
+                'сентября',
+                'октября',
+                'ноября',
+                'декабря',
+              ];
+              const dows = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+              return '${dt.day} ${monthsGen[dt.month]} (${dows[dt.dayOfWeek]})';
+            }
+          }
+          return 'в ближайшие 3 дня';
+        },
+      ),
       KeyFigure(label: 'Ожидаемый всплеск спроса', computeValue: (_) => '+20%'),
       KeyFigure(
         label: 'Текущий план выпуска',

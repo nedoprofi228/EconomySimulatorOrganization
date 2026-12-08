@@ -181,6 +181,7 @@ class ManagementCubit extends Cubit<ManagementState> {
       simulation: sim,
       days: 30,
       proposedDecisions: proposed,
+      allowRandomBreakdowns: false,
     );
 
     emit(

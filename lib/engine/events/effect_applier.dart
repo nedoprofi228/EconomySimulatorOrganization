@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../accounting/accounts.dart';
 import '../calendar.dart';
+import '../formulas/investments.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
 import '../model/equipment.dart';
@@ -323,12 +324,15 @@ class EffectApplier {
         enterprise.equipment.removeWhere((e) => e.id == eqId);
         final usefulYears = eqId.contains('oven') ? 10 : 7;
         final monthlyDepr = Money((net.kopecks / (usefulYears * 12)).round());
+        final eqName = eqId == 'oven_upgrade'
+            ? 'Модернизация печи (теплоизоляция)'
+            : (eqId.contains('oven')
+                  ? 'Печь подовая (новая)'
+                  : 'Оборудование (${effect.spec})');
         enterprise.equipment.add(
           EquipmentState(
             id: eqId,
-            name: eqId.contains('oven')
-                ? 'Печь подовая (новая)'
-                : 'Оборудование (${effect.spec})',
+            name: eqName,
             cost: net,
             usefulLifeYears: usefulYears,
             commissionedDate: currentDate,
@@ -636,6 +640,23 @@ class EffectApplier {
           enterprise.loanPrincipal = enterprise.loanPrincipal - repay;
           enterprise.accumulatedLoanPrincipalRepaid =
               enterprise.accumulatedLoanPrincipalRepaid + repay;
+          if (enterprise.loans.isNotEmpty) {
+            final loan = enterprise.loans.first;
+            if (loan.remainingPrincipal <= Money.zero) {
+              loan.remainingPrincipal = Money.zero;
+              loan.remainingMonths = 0;
+              loan.monthlyAnnuity = Money.zero;
+            } else if (loan.remainingMonths > 0) {
+              final recalculated = monthlyAnnuityPayment(
+                principal: loan.remainingPrincipal,
+                annualInterestRate: loan.annualRate,
+                termMonths: loan.remainingMonths,
+              );
+              if (recalculated.isDefined) {
+                loan.monthlyAnnuity = recalculated.valueOrThrow;
+              }
+            }
+          }
         }
 
       case RateChange():

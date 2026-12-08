@@ -118,11 +118,10 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Статус-баннер «Решение применено» (макет 05)
-                StatusBanner(
-                  type: StatusBannerType.success,
-                  title: 'Решение применено',
-                  message: choice?.description ?? choice?.title ?? 'Решение',
+                // 1. Статус-баннер «Решение применено» / исход вероятностного выбора (макет 05)
+                _buildStatusBanner(
+                  withDec,
+                  choice?.description ?? choice?.title ?? 'Решение',
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -327,6 +326,33 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
     );
   }
 
+  Widget _buildStatusBanner(EventChoiceForecast withDec, String choiceText) {
+    final probPct = withDec.successProbability != null
+        ? (withDec.successProbability! * 100).round()
+        : null;
+    if (withDec.probabilisticSuccess == false) {
+      return StatusBanner(
+        type: StatusBannerType.warning,
+        title: 'Условие не сработало',
+        message: probPct != null
+            ? 'Попытка с шансом $probPct% не удалась — контрагент отказал, применился запасной сценарий.'
+            : 'Условие не сработало — применился запасной сценарий.',
+      );
+    }
+    if (withDec.probabilisticSuccess == true && probPct != null) {
+      return StatusBanner(
+        type: StatusBannerType.success,
+        title: 'Условие принято (шанс $probPct%)',
+        message: choiceText,
+      );
+    }
+    return StatusBanner(
+      type: StatusBannerType.success,
+      title: 'Решение применено',
+      message: choiceText,
+    );
+  }
+
   Widget _buildConsequenceSubsection({
     required IconData icon,
     required String title,
@@ -477,6 +503,13 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
         deltaCash > Money.zero
             ? 'Денег на счёте через 30 дней будет больше на +${formatMoney(deltaCash)}.'
             : 'Денег на счёте через 30 дней будет меньше на ${formatMoney(-deltaCash)}.',
+      );
+    }
+
+    if (comparison.event.id == 'E04_oven_breakdown' &&
+        comparison.selectedChoiceId == 'C') {
+      parts.add(
+        'Большой убыток в ОПиУ вызван единовременным списанием остаточной стоимости старой печи (сч. 91) при её продаже за 3 000 Br и 5 днями простоя на монтаж новой печи.',
       );
     }
 

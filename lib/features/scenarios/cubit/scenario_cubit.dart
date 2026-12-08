@@ -18,24 +18,28 @@ class ScenarioCubit extends Cubit<ScenarioState> {
         simulation: simulation,
         days: 30,
         modifiers: ScenarioDefinition.baseline.modifiers,
+        allowRandomBreakdowns: false,
       );
 
       final optimistic = runForecast(
         simulation: simulation,
         days: 30,
         modifiers: ScenarioDefinition.optimistic.modifiers,
+        allowRandomBreakdowns: false,
       );
 
       final pessimistic = runForecast(
         simulation: simulation,
         days: 30,
         modifiers: ScenarioDefinition.pessimistic.modifiers,
+        allowRandomBreakdowns: false,
       );
 
       final custom = runForecast(
         simulation: simulation,
         days: 30,
         modifiers: state.customModifiers,
+        allowRandomBreakdowns: false,
       );
 
       emit(
@@ -81,6 +85,7 @@ class ScenarioCubit extends Cubit<ScenarioState> {
         simulation: simulation,
         days: 30,
         modifiers: modifiers,
+        allowRandomBreakdowns: false,
       );
 
       emit(

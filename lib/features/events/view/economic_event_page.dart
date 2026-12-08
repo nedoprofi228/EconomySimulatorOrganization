@@ -93,6 +93,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
           eventId: event.id,
           choiceId: choice.id,
           days: 30,
+          previewMode: true,
         );
         if (!mounted || _isSubmitting) return;
         setState(() {

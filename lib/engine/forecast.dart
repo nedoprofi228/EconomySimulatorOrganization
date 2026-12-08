@@ -312,6 +312,7 @@ ForecastReport runForecast({
   int days = 30,
   List<Decision> proposedDecisions = const [],
   ScenarioModifiers? modifiers,
+  bool allowRandomBreakdowns = true,
 }) {
   // Полное изолированное клонирование состояния симуляции через сериализацию
   final cloned = Simulation.fromJson(simulation.toJson());
@@ -456,7 +457,7 @@ ForecastReport runForecast({
   const bakeryVatBp = 1000;
 
   for (var i = 0; i < days; i++) {
-    cloned.step();
+    cloned.step(allowRandomBreakdowns: allowRandomBreakdowns);
 
     final date = cloned.currentDate;
     final stepDate = cloned.currentDate.addDays(-1);
@@ -635,12 +636,18 @@ DecisionComparison compareForecast({
   required Simulation simulation,
   int days = 30,
   required List<Decision> proposedDecisions,
+  bool allowRandomBreakdowns = true,
 }) {
-  final baseline = runForecast(simulation: simulation, days: days);
+  final baseline = runForecast(
+    simulation: simulation,
+    days: days,
+    allowRandomBreakdowns: allowRandomBreakdowns,
+  );
   final withDecisions = runForecast(
     simulation: simulation,
     days: days,
     proposedDecisions: proposedDecisions,
+    allowRandomBreakdowns: allowRandomBreakdowns,
   );
 
   return DecisionComparison(

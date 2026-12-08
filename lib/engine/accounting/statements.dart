@@ -289,7 +289,10 @@ BalanceSheet generateBalanceSheet(Ledger ledger, {required SimDate asOf}) {
   final taxesPayable = bal(Account.a68, includeSubaccounts: true).credit;
   final socialInsurance = bal(Account.a69).credit;
   final payrollPayable = bal(Account.a70).credit;
-  final otherPayables = bal(Account.a76, includeSubaccounts: true).credit;
+  // Прочая кредиторка: сч. 76 (Кт) + авансы полученные от покупателей по сч. 62 (Кт)
+  final otherPayables =
+      bal(Account.a76, includeSubaccounts: true).credit +
+      bal(Account.a62).credit;
 
   final currentLiabilities =
       shortTerm +

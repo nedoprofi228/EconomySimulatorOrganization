@@ -533,7 +533,10 @@ class Enterprise {
     var deferralDays = material.deferredPaymentDays;
     if (supplierId == 'agro_kombinat') {
       deliveryDays = 3;
-      deferralDays = 7;
+      // E01-C уже передаёт SupplierTermsChange(extraDeferralDays: -7), поэтому не вычитаем 7 дважды.
+      if (!extraSupplierDeferralDays.containsKey('agro_kombinat')) {
+        deferralDays = 7;
+      }
     }
     final extraDays =
         (extraSupplierDeferralDays[materialId] ?? 0) +

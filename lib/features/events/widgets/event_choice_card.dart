@@ -152,10 +152,23 @@ class EventChoiceCard extends StatelessWidget {
     final delta = baseline != null
         ? forecast.netProfit - baseline.netProfit
         : null;
+    final probPct = forecast.successProbability != null
+        ? (forecast.successProbability! * 100).round()
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (probPct != null) ...[
+          Text(
+            'Прогноз при успехе (шанс $probPct%):',
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 1),
+        ],
         Text.rich(
           TextSpan(
             style: AppTextStyles.bodySmall.copyWith(
