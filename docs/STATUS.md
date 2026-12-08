@@ -8,7 +8,7 @@
 - Следующая задача: все задачи плана `E01`–`E06` выполнены
 - `flutter analyze`: 0 замечаний (No issues found!)
 - `flutter test`: 667 тестов прошло, 0 упало (All tests passed!)
-- Release APK: собран успешно на этапе U04 (после E06 не пересобирался)
+- Release APK: собран успешно после E06 (2026-12-08, `build/app/outputs/flutter-apk/app-release.apk`, 59.9 MB)
 - Проверка на эмуляторе: проверено на Android-эмуляторе Medium_Phone (emulator-5554, Android 16 API 36) после коммита `1b84e95` (без падений и overflow)
 
 ## Журнал задач
