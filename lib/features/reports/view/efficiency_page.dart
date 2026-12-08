@@ -310,6 +310,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       SectionCard(
         title: 'Основные средства и амортизация',
+        titleMaxLines: 2,
         trailing: _helpButton(context, 'L04'),
         child: Column(
           children: [
@@ -370,6 +371,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
       const SizedBox(height: AppSpacing.md),
       SectionCard(
         title: 'Материалы, затраты и загрузка мощностей',
+        titleMaxLines: 2,
         trailing: _helpButton(context, '5.3'),
         child: Column(
           children: [
@@ -431,6 +433,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       SectionCard(
         title: 'Оборачиваемость оборотных средств',
+        titleMaxLines: 2,
         trailing: _helpButton(context, 'L05'),
         child: Column(
           children: [
@@ -529,6 +532,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       SectionCard(
         title: 'Производительность и оплата труда',
+        titleMaxLines: 2,
         trailing: _helpButton(context, 'L06'),
         child: Column(
           children: [
@@ -638,6 +642,7 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
     return [
       SectionCard(
         title: 'Платёжеспособность по методике РБ',
+        titleMaxLines: 2,
         subtitle: 'Коэффициенты Постановления Совмина РБ № 1672',
         trailing: _helpButton(context, '9.2'),
         child: Column(

@@ -19,6 +19,7 @@ class SectionCard extends StatelessWidget {
     this.padding = AppSpacing.cardPadding,
     this.headerPadding,
     this.divider = false,
+    this.titleMaxLines = 1,
     this.backgroundColor,
     this.borderColor,
     this.margin,
@@ -27,6 +28,9 @@ class SectionCard extends StatelessWidget {
 
   /// Main title of the section (e.g. «Параметры выпечки», «Отчёт о прибылях и убытках»).
   final String title;
+
+  /// Maximum number of lines for the section title.
+  final int titleMaxLines;
 
   /// Content widget hosted within the section card.
   final Widget child;
@@ -83,7 +87,7 @@ class SectionCard extends StatelessWidget {
                 Text(
                   title,
                   style: AppTextStyles.headlineMedium,
-                  maxLines: 2,
+                  maxLines: titleMaxLines,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) ...[

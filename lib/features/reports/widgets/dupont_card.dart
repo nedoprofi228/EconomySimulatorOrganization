@@ -25,6 +25,7 @@ class DupontCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionCard(
       title: 'Модель Дюпона (факторное разложение ROE)',
+      titleMaxLines: 2,
       trailing: onHelpTap != null
           ? IconButton(
               icon: const Icon(
