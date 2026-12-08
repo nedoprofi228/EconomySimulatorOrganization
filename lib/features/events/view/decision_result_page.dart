@@ -131,80 +131,76 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
                 DecisionComparisonTable(comparison: comparison),
                 const SizedBox(height: AppSpacing.md),
 
-                // 3. Баннер финансового эффекта в сравнении с бездействием
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySurface,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                    border: Border.all(
-                      color: AppColors.primary.withAlpha(60),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
+                // 3. Единая карточка «Выводы и последствия» (влияние + краткосрочно + долгосрочно)
+                SectionCard(
+                  title: 'Выводы и последствия',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        deltaVsDefault >= Money.zero
-                            ? Icons.trending_up_rounded
-                            : Icons.trending_down_rounded,
-                        color: deltaVsDefault >= Money.zero
-                            ? AppColors.primary
-                            : AppColors.warning,
-                        size: 26,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          impactText,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: deltaVsDefault >= Money.zero
+                              ? AppColors.primarySurface
+                              : AppColors.warningLight,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusSm,
+                          ),
+                          border: Border.all(
+                            color:
+                                (deltaVsDefault >= Money.zero
+                                        ? AppColors.primary
+                                        : AppColors.warning)
+                                    .withAlpha(80),
                           ),
                         ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              deltaVsDefault >= Money.zero
+                                  ? Icons.trending_up_rounded
+                                  : Icons.trending_down_rounded,
+                              color: deltaVsDefault >= Money.zero
+                                  ? AppColors.primary
+                                  : AppColors.warningDark,
+                              size: 22,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                impactText,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _buildConsequenceSubsection(
+                        icon: Icons.schedule_outlined,
+                        title: 'Краткосрочно',
+                        body: shortTermText,
+                      ),
+                      const Divider(
+                        height: AppSpacing.lg,
+                        color: AppColors.divider,
+                      ),
+                      _buildConsequenceSubsection(
+                        icon: Icons.people_outline_rounded,
+                        title: 'Долгосрочно',
+                        body: longTermText,
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 4. Карточка «Краткосрочно»
-                SectionCard(
-                  title: 'Краткосрочно',
-                  leading: const Icon(
-                    Icons.schedule_outlined,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  child: Text(
-                    shortTermText,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // 5. Карточка «Долгосрочно»
-                SectionCard(
-                  title: 'Долгосрочно',
-                  leading: const Icon(
-                    Icons.people_outline_rounded,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  child: Text(
-                    longTermText,
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // 6. Аккордеон «Как посчитано» (макет 05)
+                // 4. Аккордеон «Как посчитано» (макет 05)
                 SectionCard(
                   title: 'Как посчитано',
                   trailing: IconButton(
@@ -225,7 +221,9 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
+                              withDec.otherIncome > Money.zero
+                                  ? 'Чистая прибыль = выручка − сырьё − прочие расходы + прочие доходы − налог'
+                                  : 'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.textSecondary,
                               ),
@@ -238,18 +236,31 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
                                 vertical: AppSpacing.sm,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primarySurface,
+                                color: withDec.netProfit < Money.zero
+                                    ? AppColors.dangerLight
+                                    : AppColors.primarySurface,
                                 borderRadius: BorderRadius.circular(
                                   AppSpacing.radiusSm,
                                 ),
                               ),
                               child: Text(
-                                '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
+                                withDec.otherIncome > Money.zero
+                                    ? '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} + ${formatMoney(withDec.otherIncome)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}'
+                                    : '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
                                 style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.primaryDark,
+                                  color: withDec.netProfit < Money.zero
+                                      ? AppColors.danger
+                                      : AppColors.primaryDark,
                                   fontWeight: FontWeight.w700,
                                 ),
                                 textAlign: TextAlign.center,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Сырьё — прямые материальные затраты и порча. Прочие расходы — ФОТ с взносами, аренда, коммунальные, амортизация, проценты и разовые затраты.',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ],
@@ -314,6 +325,38 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildConsequenceSubsection({
+    required IconData icon,
+    required String title,
+    required String body,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: AppColors.primary, size: 18),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              title,
+              style: AppTextStyles.titleSmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          body,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 

@@ -149,12 +149,23 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
               },
             ),
             title: const Text('Экономическое событие'),
+            actions: const [
+              SizedBox(
+                width: 1,
+                height: 1,
+                child: Opacity(
+                  opacity: 0.001,
+                  child: Text('04_economic_event'),
+                ),
+              ),
+            ],
           ),
           body: Center(
             child: EmptyState(
               icon: Icons.event_available_outlined,
               title: 'Нет активного события',
-              description: '04_economic_event',
+              description:
+                  'Сейчас на предприятии нет активных событий, требующих решения.',
               actionLabel: 'Вернуться на панель',
               onAction: () {
                 final nav = Navigator.of(context);
@@ -239,10 +250,16 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                       ],
                     ),
                   ),
-                  Text(
-                    dateStr,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      dateStr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -290,16 +307,25 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
 
                       // 4. Секция «Выберите действие»
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Выберите действие',
-                            style: AppTextStyles.titleMedium,
+                          const Expanded(
+                            child: Text(
+                              'Выберите действие',
+                              style: AppTextStyles.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          Text(
-                            'Прогноз на 30 дней',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
+                          const SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              'Прогноз на 30 дней',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         ],
@@ -311,6 +337,11 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                           choice: choice,
                           isSelected: _selectedChoiceId == choice.id,
                           forecast: _forecasts[choice.id],
+                          defaultForecast:
+                              event.defaultChoiceId != null &&
+                                  choice.id != event.defaultChoiceId
+                              ? _forecasts[event.defaultChoiceId]
+                              : null,
                           onTap: () {
                             if (!choice.isEnabled || _isSubmitting) return;
                             setState(() {
@@ -321,9 +352,9 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                         const SizedBox(height: AppSpacing.sm),
                       ],
 
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.sm),
 
-                      // 5. Кнопка «Разобраться в теме»
+                      // 5. Кнопка «Разобраться в теме» (без обрезки на узких экранах)
                       Center(
                         child: TextButton(
                           onPressed: () => _showLessonInfoSheet(
@@ -334,11 +365,16 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                'Разобраться в теме: $lessonTitle',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  'Разобраться в теме: $lessonTitle',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 4),
@@ -433,7 +469,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     }
 
     return Container(
-      height: 130,
+      height: 108,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),

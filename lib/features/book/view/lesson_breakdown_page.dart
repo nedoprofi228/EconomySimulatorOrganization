@@ -148,12 +148,33 @@ class LessonBreakdownPage extends StatelessWidget {
                           const SizedBox(height: AppSpacing.xs),
                           ...formula.variables.map(
                             (v) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Text(
-                                '• ${v.symbol} — ${v.meaning}${v.unit != null ? ', ${v.unit}' : ''}',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '• ',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Math.tex(
+                                    v.symbol,
+                                    textStyle: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      ' — ${v.meaning}${v.unit != null ? ', ${v.unit}' : ''}',
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

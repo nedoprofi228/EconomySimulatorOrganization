@@ -55,17 +55,14 @@ class HomeDashboardView extends StatelessWidget {
               _buildHeroBanner(context),
               const SizedBox(height: AppSpacing.md),
 
-              // Карточка предприятия
-              _buildEnterpriseCard(
+              // Объединённая карточка предприятия и баланса денежных средств
+              _buildEnterpriseAndCashCard(
                 context: context,
                 dateText: dateFormatted,
                 statusText: isRunning ? 'Идёт ×$speed' : 'Пауза',
                 isRunning: isRunning,
+                cashAmount: cashAmount,
               ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Карточка «Деньги на счёте»
-              _buildMoneyCard(cashAmount),
               const SizedBox(height: AppSpacing.md),
 
               // Предупреждение о кассовом разрыве или событиях
@@ -208,11 +205,12 @@ class HomeDashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildEnterpriseCard({
+  Widget _buildEnterpriseAndCashCard({
     required BuildContext context,
     required String dateText,
     required String statusText,
     required bool isRunning,
+    required String cashAmount,
   }) {
     return Card(
       child: InkWell(
@@ -221,131 +219,125 @@ class HomeDashboardView extends StatelessWidget {
         borderRadius: AppSpacing.borderRadiusMd,
         child: Padding(
           padding: AppSpacing.cardPadding,
-          child: Row(
+          child: Column(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: AppSpacing.borderRadiusSm,
-                ),
-                child: const Icon(
-                  Icons.storefront_rounded,
-                  color: AppColors.primaryDark,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ваше предприятие',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    const Text(
-                      'Пекарня «Успех»',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      dateText,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isRunning
-                      ? AppColors.primaryLight
-                      : AppColors.surfaceSubtle,
-                  borderRadius: AppSpacing.borderRadiusSm,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      statusText,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: isRunning
-                            ? AppColors.primaryDark
-                            : AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoneyCard(String cashAmount) {
-    return Card(
-      child: Padding(
-        padding: AppSpacing.cardPadding,
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.account_balance_wallet_outlined,
-                color: AppColors.primaryDark,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  const Text(
-                    'Деньги на счёте',
-                    style: AppTextStyles.titleSmall,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: AppSpacing.borderRadiusSm,
+                    ),
+                    child: const Icon(
+                      Icons.storefront_rounded,
+                      color: AppColors.primaryDark,
+                      size: 26,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Текущий остаток',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ваше предприятие',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const Text(
+                          'Пекарня «Успех»',
+                          style: AppTextStyles.titleMedium,
+                        ),
+                        Text(
+                          dateText,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isRunning
+                          ? AppColors.primaryLight
+                          : AppColors.surfaceSubtle,
+                      borderRadius: AppSpacing.borderRadiusSm,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          statusText,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: isRunning
+                                ? AppColors.primaryDark
+                                : AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-            Text(
-              cashAmount,
-              style: AppTextStyles.headlineMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryDark,
+              const Divider(height: AppSpacing.lg, color: AppColors.divider),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: AppColors.primaryDark,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Деньги на счёте',
+                          style: AppTextStyles.titleSmall,
+                        ),
+                        Text(
+                          'Текущий остаток',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    cashAmount,
+                    style: AppTextStyles.headlineMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -453,37 +445,51 @@ class HomeDashboardView extends StatelessWidget {
   }
 
   Widget _buildQuickAccessGrid(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.menu_book_rounded,
-            title: 'Экономическая\nкнига',
-            onTap: () => context.go(AppRoutePaths.book),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _QuickActionCard(
+                  icon: Icons.menu_book_rounded,
+                  title: 'Экономическая\nкнига',
+                  onTap: () => context.go(AppRoutePaths.book),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _QuickActionCard(
+                  icon: Icons.bar_chart_rounded,
+                  title: 'Аналитика',
+                  onTap: () => context.go(AppRoutePaths.analytics),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.bar_chart_rounded,
-            title: 'Аналитика',
-            onTap: () => context.go(AppRoutePaths.analytics),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.school_outlined,
-            title: 'Проверка\nзнаний',
-            onTap: () => context.go(AppRoutePaths.bookQuiz),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _QuickActionCard(
-            icon: Icons.layers_outlined,
-            title: 'Сценарии',
-            onTap: () => context.go(AppRoutePaths.scenarioAnalysis),
+        const SizedBox(height: AppSpacing.sm),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _QuickActionCard(
+                  icon: Icons.school_outlined,
+                  title: 'Проверка\nзнаний',
+                  onTap: () => context.go(AppRoutePaths.bookQuiz),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _QuickActionCard(
+                  icon: Icons.layers_outlined,
+                  title: 'Сценарии',
+                  onTap: () => context.go(AppRoutePaths.scenarioAnalysis),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -511,18 +517,26 @@ class _QuickActionCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             vertical: AppSpacing.md,
-            horizontal: AppSpacing.xs,
+            horizontal: AppSpacing.md,
           ),
-          child: Column(
+          child: Row(
             children: [
-              Icon(icon, color: AppColors.primaryDark, size: 24),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.labelSmall.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: AppSpacing.borderRadiusSm,
+                ),
+                child: Icon(icon, color: AppColors.primaryDark, size: 22),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],

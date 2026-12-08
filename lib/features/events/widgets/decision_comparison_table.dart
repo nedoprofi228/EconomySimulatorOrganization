@@ -6,6 +6,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/forecast_badge.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../../engine/money.dart';
 import '../models/event_forecast.dart';
 
 /// Таблица сравнительного анализа за 30 дней (макет 05_decision_result).
@@ -19,16 +20,20 @@ class DecisionComparisonTable extends StatelessWidget {
     final before = comparison.beforeEvent;
     final withoutDec = comparison.withoutDecision;
     final withDec = comparison.withDecision;
+    final hasOtherIncome =
+        before.otherIncome > Money.zero ||
+        withoutDec.otherIncome > Money.zero ||
+        withDec.otherIncome > Money.zero;
 
     return SectionCard(
       title: 'Сравнение за 30 дней',
       trailing: const ForecastBadge.forecast(),
       child: Table(
         columnWidths: const {
-          0: FlexColumnWidth(2.2),
-          1: FlexColumnWidth(1.6),
-          2: FlexColumnWidth(1.7),
-          3: FlexColumnWidth(1.7),
+          0: FlexColumnWidth(2.1),
+          1: FlexColumnWidth(1.65),
+          2: FlexColumnWidth(1.65),
+          3: FlexColumnWidth(1.65),
         },
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         children: [
@@ -71,7 +76,15 @@ class DecisionComparisonTable extends StatelessWidget {
             withDec: formatMoney(withDec.otherExpenses),
           ),
 
-          // Строка 4: Чистая прибыль (выделена зелёным фоном как на макете 05)
+          if (hasOtherIncome)
+            _buildRow(
+              label: 'Прочие доходы',
+              before: formatMoney(before.otherIncome),
+              withoutDec: formatMoney(withoutDec.otherIncome),
+              withDec: formatMoney(withDec.otherIncome),
+            ),
+
+          // Строка 4: Чистая прибыль (зелёный для прибыли, красный для убытка)
           _buildRow(
             label: 'Чистая прибыль',
             before: formatMoney(before.netProfit),
@@ -79,7 +92,15 @@ class DecisionComparisonTable extends StatelessWidget {
             withDec: formatMoney(withDec.netProfit),
             isHighlighted: true,
             isBold: true,
-            textColor: AppColors.primary,
+            beforeColor: before.netProfit < Money.zero
+                ? AppColors.danger
+                : AppColors.primary,
+            withoutColor: withoutDec.netProfit < Money.zero
+                ? AppColors.danger
+                : AppColors.primary,
+            withColor: withDec.netProfit < Money.zero
+                ? AppColors.danger
+                : AppColors.primary,
           ),
 
           // Строка 5: Деньги на конец месяца
@@ -89,6 +110,11 @@ class DecisionComparisonTable extends StatelessWidget {
             withoutDec: formatMoney(withoutDec.endCash),
             withDec: formatMoney(withDec.endCash),
             isBold: true,
+            beforeColor: before.endCash < Money.zero ? AppColors.danger : null,
+            withoutColor: withoutDec.endCash < Money.zero
+                ? AppColors.danger
+                : null,
+            withColor: withDec.endCash < Money.zero ? AppColors.danger : null,
             hasBottomBorder: false,
           ),
         ],
@@ -98,9 +124,11 @@ class DecisionComparisonTable extends StatelessWidget {
 
   Widget _buildHeaderCell(String text, {TextAlign align = TextAlign.right}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.xs,
-        horizontal: 2.0,
+      padding: EdgeInsets.only(
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+        left: align == TextAlign.left ? 0.0 : 4.0,
+        right: align == TextAlign.left ? 6.0 : 0.0,
       ),
       child: Text(
         text,
@@ -114,6 +142,27 @@ class DecisionComparisonTable extends StatelessWidget {
     );
   }
 
+  Widget _buildNumberCell(String value, TextStyle style) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+        left: 4.0,
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Text(
+          value,
+          textAlign: TextAlign.right,
+          maxLines: 1,
+          softWrap: false,
+          style: style,
+        ),
+      ),
+    );
+  }
+
   TableRow _buildRow({
     required String label,
     required String before,
@@ -121,11 +170,13 @@ class DecisionComparisonTable extends StatelessWidget {
     required String withDec,
     bool isHighlighted = false,
     bool isBold = false,
-    Color? textColor,
+    Color? beforeColor,
+    Color? withoutColor,
+    Color? withColor,
     bool hasBottomBorder = true,
   }) {
-    final textStyle = AppTextStyles.bodySmall.copyWith(
-      color: textColor ?? AppColors.textPrimary,
+    final baseStyle = AppTextStyles.bodySmall.copyWith(
+      color: AppColors.textPrimary,
       fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
       fontSize: 12,
     );
@@ -141,25 +192,33 @@ class DecisionComparisonTable extends StatelessWidget {
       ),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.sm,
+            bottom: AppSpacing.sm,
+            right: 6.0,
+          ),
           child: Text(
             label,
-            style: textStyle.copyWith(
+            style: baseStyle.copyWith(
               color: isHighlighted ? AppColors.primary : AppColors.textPrimary,
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Text(before, textAlign: TextAlign.right, style: textStyle),
+        _buildNumberCell(
+          before,
+          beforeColor != null
+              ? baseStyle.copyWith(color: beforeColor)
+              : baseStyle,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Text(withoutDec, textAlign: TextAlign.right, style: textStyle),
+        _buildNumberCell(
+          withoutDec,
+          withoutColor != null
+              ? baseStyle.copyWith(color: withoutColor)
+              : baseStyle,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Text(withDec, textAlign: TextAlign.right, style: textStyle),
+        _buildNumberCell(
+          withDec,
+          withColor != null ? baseStyle.copyWith(color: withColor) : baseStyle,
         ),
       ],
     );

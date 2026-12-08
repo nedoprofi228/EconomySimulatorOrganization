@@ -83,7 +83,7 @@ class SectionCard extends StatelessWidget {
                 Text(
                   title,
                   style: AppTextStyles.headlineMedium,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (subtitle != null) ...[

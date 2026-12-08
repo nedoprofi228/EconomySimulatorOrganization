@@ -5,6 +5,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../engine/model/game_event.dart';
+import '../../../engine/money.dart';
 import '../models/event_forecast.dart';
 
 /// Интерактивная карточка варианта управленческого решения (макет 04_economic_event).
@@ -12,12 +13,14 @@ class EventChoiceCard extends StatelessWidget {
   final GameEventChoice choice;
   final bool isSelected;
   final EventChoiceForecast? forecast;
+  final EventChoiceForecast? defaultForecast;
   final VoidCallback onTap;
 
   const EventChoiceCard({
     required this.choice,
     required this.isSelected,
     this.forecast,
+    this.defaultForecast,
     required this.onTap,
     super.key,
   });
@@ -116,13 +119,7 @@ class EventChoiceCard extends StatelessWidget {
                               ),
                             ),
                           ] else if (forecast != null) ...[
-                            Text(
-                              'Прибыль ≈ ${formatMoney(forecast!.netProfit)} · Деньги ≈ ${formatMoney(forecast!.endCash)}',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                            _buildForecastSummary(forecast!, defaultForecast),
                           ] else if (choice.costHint != null &&
                               choice.costHint!.isNotEmpty) ...[
                             Text(
@@ -143,6 +140,65 @@ class EventChoiceCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildForecastSummary(
+    EventChoiceForecast forecast,
+    EventChoiceForecast? baseline,
+  ) {
+    final profitNegative = forecast.netProfit < Money.zero;
+    final cashNegative = forecast.endCash < Money.zero;
+    final delta = baseline != null
+        ? forecast.netProfit - baseline.netProfit
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            style: AppTextStyles.bodySmall.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            children: [
+              TextSpan(
+                text: 'Прибыль ≈ ${formatMoney(forecast.netProfit)}',
+                style: TextStyle(
+                  color: profitNegative ? AppColors.danger : AppColors.primary,
+                ),
+              ),
+              const TextSpan(
+                text: ' · ',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+              TextSpan(
+                text: 'Деньги ≈ ${formatMoney(forecast.endCash)}',
+                style: TextStyle(
+                  color: cashNegative
+                      ? AppColors.danger
+                      : AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (delta != null && delta != Money.zero) ...[
+          const SizedBox(height: 2),
+          Text(
+            delta > Money.zero
+                ? 'Выгоднее на +${formatMoney(delta)} к варианту по умолчанию'
+                : 'Хуже на ${formatMoney(-delta)} к варианту по умолчанию',
+            style: AppTextStyles.labelSmall.copyWith(
+              color: delta > Money.zero
+                  ? AppColors.primaryDark
+                  : AppColors.danger,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

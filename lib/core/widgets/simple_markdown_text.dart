@@ -7,10 +7,12 @@ import '../../app/theme/app_text_styles.dart';
 /// Виджет для легковесного отображения Markdown без внешних зависимостей.
 ///
 /// Поддерживает:
+/// - Заголовки (`## ` и `### `);
 /// - Абзацы текста;
 /// - Маркированные списки (`- ` или `* ` в начале строки);
 /// - Жирное начертание `**жирный**` (FontWeight.w600);
-/// - Курсивное начертание `*курсив*` (FontStyle.italic).
+/// - Курсивное начертание `*курсив*` (FontStyle.italic);
+/// - Инлайн-код `` `код` ``.
 class SimpleMarkdownText extends StatelessWidget {
   final String text;
   final TextStyle? style;
@@ -45,10 +47,39 @@ class SimpleMarkdownText extends StatelessWidget {
         continue;
       }
 
+      // Заголовки ## и ###
+      final trimmedLeft = line.trimLeft();
+      if (trimmedLeft.startsWith('### ') || trimmedLeft.startsWith('## ')) {
+        final isH2 = trimmedLeft.startsWith('## ');
+        final headingContent = trimmedLeft.substring(isH2 ? 3 : 4).trim();
+        final headingStyle =
+            (isH2 ? AppTextStyles.titleMedium : AppTextStyles.titleSmall)
+                .copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                );
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(
+              top: children.isEmpty ? 0 : AppSpacing.sm,
+              bottom: AppSpacing.xs,
+            ),
+            child: Text.rich(
+              TextSpan(
+                style: headingStyle,
+                children: _parseInlineMarkdown(headingContent, headingStyle),
+              ),
+              textAlign: textAlign ?? TextAlign.start,
+            ),
+          ),
+        );
+        i++;
+        continue;
+      }
+
       // Маркированный список
-      if (line.trimLeft().startsWith('- ') ||
-          line.trimLeft().startsWith('* ')) {
-        final content = line.trimLeft().substring(2).trim();
+      if (trimmedLeft.startsWith('- ') || trimmedLeft.startsWith('* ')) {
+        final content = trimmedLeft.substring(2).trim();
         children.add(
           Padding(
             padding: const EdgeInsets.only(left: 8.0, top: 2.0, bottom: 2.0),
@@ -83,9 +114,12 @@ class SimpleMarkdownText extends StatelessWidget {
       final paragraphLines = <String>[line.trim()];
       while (i + 1 < lines.length) {
         final next = lines[i + 1].trimRight();
+        final nextLeft = next.trimLeft();
         if (next.trim().isEmpty ||
-            next.trimLeft().startsWith('- ') ||
-            next.trimLeft().startsWith('* ')) {
+            nextLeft.startsWith('- ') ||
+            nextLeft.startsWith('* ') ||
+            nextLeft.startsWith('### ') ||
+            nextLeft.startsWith('## ')) {
           break;
         }
         paragraphLines.add(next.trim());
@@ -121,14 +155,14 @@ class SimpleMarkdownText extends StatelessWidget {
     );
   }
 
-  /// Парсит инлайн-разметку: `**жирный**` и `*курсив*`.
+  /// Парсит инлайн-разметку: `**жирный**`, `*курсив*` и `` `код` ``.
   static List<InlineSpan> _parseInlineMarkdown(
     String raw,
     TextStyle baseStyle,
   ) {
     final spans = <InlineSpan>[];
-    // Регулярное выражение для поиска **жирного** или *курсива*
-    final regExp = RegExp(r'(\*\*([^*]+)\*\*|\*([^*]+)\*)');
+    // Регулярное выражение для поиска **жирного**, *курсива* или `кода`
+    final regExp = RegExp(r'(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)');
     int lastMatchEnd = 0;
 
     for (final match in regExp.allMatches(raw)) {
@@ -155,6 +189,19 @@ class SimpleMarkdownText extends StatelessWidget {
           TextSpan(
             text: match.group(3),
             style: baseStyle.copyWith(fontStyle: FontStyle.italic),
+          ),
+        );
+      } else if (match.group(4) != null) {
+        // `код`
+        spans.add(
+          TextSpan(
+            text: match.group(4),
+            style: baseStyle.copyWith(
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryDark,
+              backgroundColor: AppColors.primarySurface,
+            ),
           ),
         );
       }
