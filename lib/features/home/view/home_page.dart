@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/layout/breakpoints.dart';
+import '../../cases/view/cases_launcher_page.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../widgets/first_launch_view.dart';
 import '../widgets/home_dashboard_view.dart';
@@ -12,6 +14,10 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final simState = context.watch<SimulationBloc>().state;
     final isIdle = simState.status == SimulationStatus.idle;
+
+    if (isIdle && isDesktopLayout(context)) {
+      return const CasesLauncherPage(embedded: true);
+    }
 
     return Scaffold(
       body: SafeArea(

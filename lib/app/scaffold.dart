@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/layout/breakpoints.dart';
+import '../features/cases/view/case_debrief_dialog.dart';
 import '../features/simulation/bloc/simulation_bloc.dart';
 import 'router.dart';
 import 'theme/app_colors.dart';
@@ -107,7 +108,7 @@ class AppScaffold extends StatelessWidget {
 /// - сверху командная панель ([TopCommandBar], `60px`)
 /// - в центре рабочая область текущего маршрута
 /// - глобальные горячие клавиши ([DesktopShortcuts]) и слушатель событий/краха.
-class DesktopScaffold extends StatelessWidget {
+class DesktopScaffold extends StatefulWidget {
   const DesktopScaffold({
     required this.navigationShell,
     required this.currentPath,
@@ -120,6 +121,13 @@ class DesktopScaffold extends StatelessWidget {
   static DesktopScaffold? maybeOf(BuildContext context) {
     return context.findAncestorWidgetOfExactType<DesktopScaffold>();
   }
+
+  @override
+  State<DesktopScaffold> createState() => _DesktopScaffoldState();
+}
+
+class _DesktopScaffoldState extends State<DesktopScaffold> {
+  String? _shownDebriefKey;
 
   @override
   Widget build(BuildContext context) {
@@ -137,12 +145,53 @@ class DesktopScaffold extends StatelessWidget {
         final enteredCollapse =
             current.status == SimulationStatus.collapsed &&
             previous.status != SimulationStatus.collapsed;
-        return enteredEvent || enteredCollapse;
+        final prevEval = previous.view?.caseEvaluation;
+        final currEval = current.view?.caseEvaluation;
+        final prevFinished =
+            prevEval != null &&
+            (prevEval.isTermCompleted || prevEval.isCollapsed);
+        final currFinished =
+            currEval != null &&
+            (currEval.isTermCompleted || currEval.isCollapsed);
+        return enteredEvent ||
+            enteredCollapse ||
+            currFinished ||
+            (prevFinished && !currFinished);
       },
       listener: (context, state) {
         if (ModalRoute.of(context)?.isCurrent != true) return;
         final router = GoRouter.maybeOf(context);
         final topPath = router?.routerDelegate.currentConfiguration.uri.path;
+        final eval = state.view?.caseEvaluation;
+        final isCaseFinished =
+            eval != null && (eval.isTermCompleted || eval.isCollapsed);
+
+        if (!isCaseFinished) {
+          _shownDebriefKey = null;
+        } else {
+          final debriefKey =
+              '${eval.caseDefinition.id}_${eval.elapsedMonths}_${eval.isCollapsed}';
+          if (_shownDebriefKey != debriefKey) {
+            _shownDebriefKey = debriefKey;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              final simBloc = context.read<SimulationBloc>();
+              final currentView = simBloc.state.view;
+              final currentEval = currentView?.caseEvaluation;
+              if (currentView == null || currentEval == null) return;
+              showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => CaseDebriefDialog(
+                  evaluation: currentEval,
+                  simView: currentView,
+                  simulation: simBloc.simulation,
+                ),
+              );
+            });
+          }
+          return;
+        }
 
         if (state.status == SimulationStatus.awaitingDecision &&
             state.view?.activeEvent != null) {
@@ -166,13 +215,16 @@ class DesktopScaffold extends StatelessWidget {
           body: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DesktopSidebar(currentPath: currentPath, compact: compactSidebar),
+              DesktopSidebar(
+                currentPath: widget.currentPath,
+                compact: compactSidebar,
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const TopCommandBar(),
-                    Expanded(child: navigationShell),
+                    Expanded(child: widget.navigationShell),
                   ],
                 ),
               ),

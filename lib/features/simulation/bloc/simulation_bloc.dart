@@ -554,6 +554,15 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       );
     }
 
+    if (_simulation!.pendingEvent != null &&
+        (settings.time.pauseOnEvents || targetMode == 'nextEvent')) {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.awaitingDecision,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
     if (currCrisisLevel == CrisisLevel.critical &&
         prevCrisisLevel != CrisisLevel.critical &&
         settings.time.pauseOnOverdue) {
@@ -569,15 +578,6 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
         settings.time.pauseOnCashGap) {
       return const _StepCheckOutcome(
         status: SimulationStatus.paused,
-        needsAutosave: true,
-        shouldBreakLoop: true,
-      );
-    }
-
-    if (_simulation!.pendingEvent != null &&
-        (settings.time.pauseOnEvents || targetMode == 'nextEvent')) {
-      return const _StepCheckOutcome(
-        status: SimulationStatus.awaitingDecision,
         needsAutosave: true,
         shouldBreakLoop: true,
       );
