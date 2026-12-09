@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../../../core/widgets/value_row.dart';
 import '../../../engine/formulas/pricing.dart';
@@ -15,6 +16,7 @@ import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
 import 'decision_preview_card.dart';
 import 'demand_curve_chart.dart';
+import 'evening_discount_card.dart';
 
 /// Вкладка «Цены» (макет N15_management_prices).
 class PricesTab extends StatelessWidget {
@@ -101,19 +103,31 @@ class PricesTab extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
           ],
 
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
 
-          // Предпросмотр на 30 дней
-          DecisionPreviewCard(
-            comparison: state.comparison,
-            isPricesTab: true,
-            preset: preset,
-            draftPlans: state.draftPlans,
-            draftPrices: state.draftPrices,
-            currentPrices: simulation.enterprise.retailPrices,
+          // Вечерняя уценка («после 18:00»)
+          EveningDiscountCard(
+            currentDiscount:
+                state.draftEveningDiscount ?? enterprise.eveningDiscountPercent,
+            isFeatureEnabled:
+                enterprise.settings.realism.weatherAndEveningDiscount,
+            onChanged: cubit.setEveningDiscount,
           ),
 
           const SizedBox(height: AppSpacing.md),
+
+          // Предпросмотр на 30 дней (на ПК показан справа в DesktopPreviewPanel)
+          if (!isDesktopLayout(context)) ...[
+            DecisionPreviewCard(
+              comparison: state.comparison,
+              isPricesTab: true,
+              preset: preset,
+              draftPlans: state.draftPlans,
+              draftPrices: state.draftPrices,
+              currentPrices: simulation.enterprise.retailPrices,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
 
           // Ссылка на теорию в книге
           Center(
@@ -127,7 +141,7 @@ class PricesTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 80), // Отступ для нижней кнопки
+          SizedBox(height: isDesktopLayout(context) ? AppSpacing.lg : 80),
         ],
       ),
     );

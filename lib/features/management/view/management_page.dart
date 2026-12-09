@@ -7,12 +7,15 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/layout/breakpoints.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
+import '../widgets/desktop/desktop_management_view.dart';
 import '../widgets/equipment_tab.dart';
 import '../widgets/finance_tab.dart';
 import '../widgets/hire_sheet.dart';
@@ -65,40 +68,32 @@ class _ManagementPageState extends State<ManagementPage> {
       if (sim == null) return;
 
       if (widget.autoOpenOrderSheet) {
-        showModalBottomSheet<void>(
+        showAdaptiveActionSheet<void>(
           context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (ctx) => BlocProvider<SimulationBloc>.value(
             value: simBloc,
             child: OrderSheet(simulation: sim),
           ),
         );
       } else if (widget.autoOpenHireSheet) {
-        showModalBottomSheet<void>(
+        showAdaptiveActionSheet<void>(
           context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (ctx) => BlocProvider<SimulationBloc>.value(
             value: simBloc,
             child: HireSheet(simulation: sim),
           ),
         );
       } else if (widget.autoOpenRepairSheet) {
-        showModalBottomSheet<void>(
+        showAdaptiveActionSheet<void>(
           context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (ctx) => BlocProvider<SimulationBloc>.value(
             value: simBloc,
             child: RepairEquipmentSheet(simulation: sim),
           ),
         );
       } else if (widget.autoOpenLoanSheet) {
-        showModalBottomSheet<void>(
+        showAdaptiveActionSheet<void>(
           context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
           builder: (ctx) => BlocProvider<SimulationBloc>.value(
             value: simBloc,
             child: LoanSheet(simulation: sim),
@@ -204,6 +199,31 @@ class _ManagementPageState extends State<ManagementPage> {
         builder: (context, state) {
           final cubit = context.read<ManagementCubit>();
           final enterprise = sim.enterprise;
+          final autoOpenBadge = widget.autoOpenOrderSheet
+              ? 'N21_order_sheet'
+              : (widget.autoOpenHireSheet ? 'N20_hire_sheet' : null);
+
+          if (isDesktopLayout(context)) {
+            return PopScope(
+              canPop: canPop,
+              onPopInvokedWithResult: (didPop, result) {
+                if (!didPop) {
+                  context.go(AppRoutePaths.simulator);
+                }
+              },
+              child: Scaffold(
+                backgroundColor: AppColors.background,
+                body: DesktopManagementView(
+                  simulation: sim,
+                  state: state,
+                  cubit: cubit,
+                  tabContent: _buildTabContent(context, sim, state, cubit),
+                  screenId: _getScreenId(state.selectedTabIndex),
+                  autoOpenBadgeText: autoOpenBadge,
+                ),
+              ),
+            );
+          }
 
           return PopScope(
             canPop: canPop,

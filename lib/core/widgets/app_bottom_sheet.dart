@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/theme/app_text_styles.dart';
+import '../layout/breakpoints.dart';
 
 /// Unified base bottom sheet modal container for operational actions
 /// (e.g. hiring staff, purchasing raw materials, applying for loans).
@@ -112,19 +113,22 @@ class AppBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    final maxHeight = mediaQuery.size.height * 0.9;
+    final desktop = isDesktopLayout(context);
+    final maxHeight = mediaQuery.size.height * (desktop ? 0.86 : 0.9);
     final bottomInset = mediaQuery.viewInsets.bottom;
 
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppSpacing.bottomSheetRadius,
+        borderRadius: desktop
+            ? AppSpacing.borderRadiusLg
+            : AppSpacing.bottomSheetRadius,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (showDragHandle) ...[
+          if (showDragHandle && !desktop) ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
               width: 38,
@@ -136,9 +140,9 @@ class AppBottomSheet extends StatelessWidget {
             ),
           ],
           Padding(
-            padding: const EdgeInsets.only(
+            padding: EdgeInsets.only(
               left: AppSpacing.lg,
-              right: AppSpacing.lg,
+              right: (desktop && !showCloseButton) ? 48 : AppSpacing.lg,
               top: AppSpacing.md,
               bottom: AppSpacing.sm,
             ),
@@ -275,5 +279,60 @@ Future<T?> showAppBottomSheet<T>({
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     child: child,
+  );
+}
+
+/// Адаптивное отображение модального окна операционного действия:
+/// - `< 960px` — [showModalBottomSheet] на всю ширину снизу;
+/// - `≥ 960px` — центрированный [Dialog] (`maxWidth: 560px`, скругление 16px, кнопка закрытия `×`).
+Future<T?> showAdaptiveActionSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isDismissible = true,
+}) {
+  if (isDesktopLayout(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierDismissible: isDismissible,
+      builder: (dialogContext) => Dialog(
+        key: const Key('adaptive_desktop_action_dialog'),
+        backgroundColor: AppColors.surface,
+        elevation: 4,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderRadiusLg,
+          side: BorderSide(color: AppColors.cardBorder, width: 1),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 740),
+          child: Stack(
+            children: [
+              builder(dialogContext),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: IconButton(
+                  key: const Key('adaptive_dialog_close_btn'),
+                  tooltip: 'Закрыть (Esc)',
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).maybePop(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: isDismissible,
+    backgroundColor: Colors.transparent,
+    builder: builder,
   );
 }

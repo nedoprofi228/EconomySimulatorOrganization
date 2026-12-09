@@ -7,8 +7,11 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../../../engine/model/employee.dart';
+import '../../../engine/model/enterprise.dart';
 import '../../../engine/money.dart';
 import '../../../engine/reports/staff_shift_forecast.dart';
 import '../../../engine/simulation.dart';
@@ -63,7 +66,9 @@ class StaffTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Карточка предпросмотра эффекта решений на 30 дней (если есть изменения)
-          if (state.hasChanges && state.comparison != null) ...[
+          if (!isDesktopLayout(context) &&
+              state.hasChanges &&
+              state.comparison != null) ...[
             DecisionPreviewCard(
               comparison: state.comparison,
               isPricesTab: false,
@@ -73,6 +78,9 @@ class StaffTab extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
+
+          _buildRoleHealthStrip(enterprise),
+          const SizedBox(height: AppSpacing.md),
 
           // Предупреждение о МЗП (ECONOMIC_MODEL.md §5.1)
           if (employees.any(
@@ -397,10 +405,8 @@ class StaffTab extends StatelessWidget {
                   key: const Key('fire_staff_button'),
                   onPressed: () {
                     final simBloc = context.read<SimulationBloc>();
-                    showModalBottomSheet<void>(
+                    showAdaptiveActionSheet<void>(
                       context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
                       builder: (ctx) => BlocProvider<SimulationBloc>.value(
                         value: simBloc,
                         child: FireEmployeeSheet(simulation: simulation),
@@ -430,10 +436,8 @@ class StaffTab extends StatelessWidget {
                   key: const Key('hire_staff_button'),
                   onPressed: () {
                     final simBloc = context.read<SimulationBloc>();
-                    showModalBottomSheet<void>(
+                    showAdaptiveActionSheet<void>(
                       context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
                       builder: (ctx) => BlocProvider<SimulationBloc>.value(
                         value: simBloc,
                         child: HireSheet(simulation: simulation),
@@ -464,6 +468,85 @@ class StaffTab extends StatelessWidget {
     );
   }
 
+  Widget _buildRoleHealthStrip(Enterprise enterprise) {
+    final activeCashiers = enterprise.employees
+        .where(
+          (e) =>
+              (e.position.toLowerCase().contains('кассир') ||
+                  e.position.toLowerCase().contains('продавец')) &&
+              e.sickDaysRemaining <= 0,
+        )
+        .length;
+    final throughputPct = enterprise.settings.realism.activeStaffRoles
+        ? (activeCashiers >= 2
+              ? 100
+              : activeCashiers == 1
+              ? 75
+              : 20)
+        : 100;
+    final fatiguePct = (enterprise.bakerFatigue * 100).round();
+    final sanitationPct = (enterprise.sanitationScore * 100).round();
+    final internsCount = enterprise.settings.realism.activeStaffRoles
+        ? enterprise.employees
+              .where((e) => (enterprise.dayIndex - e.hiredDayIndex) < 14)
+              .length
+        : 0;
+    final sickCount = enterprise.employees
+        .where((e) => e.sickDaysRemaining > 0)
+        .length;
+
+    return Container(
+      key: const Key('staff_role_health_strip'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Роли и состояние команды',
+            style: AppTextStyles.titleSmall.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              _RoleBadgePill(
+                label: 'Кассиры: $activeCashiers · пропуск $throughputPct%',
+                isWarning: throughputPct < 100,
+              ),
+              _RoleBadgePill(
+                label: 'Санитария: $sanitationPct%',
+                isWarning: sanitationPct < 80,
+              ),
+              _RoleBadgePill(
+                label: 'Усталость пекарей: $fatiguePct%',
+                isWarning: fatiguePct >= 50,
+              ),
+              if (internsCount > 0)
+                _RoleBadgePill(
+                  label: 'Адаптация (×0,75): $internsCount',
+                  isWarning: true,
+                ),
+              if (sickCount > 0)
+                _RoleBadgePill(
+                  label: 'На больничном: $sickCount',
+                  isWarning: true,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   String _formatStaffCount(int count) {
     if (count % 10 == 1 && count % 100 != 11) return 'сотрудник';
     if (count % 10 >= 2 &&
@@ -472,5 +555,33 @@ class StaffTab extends StatelessWidget {
       return 'сотрудника';
     }
     return 'сотрудников';
+  }
+}
+
+class _RoleBadgePill extends StatelessWidget {
+  const _RoleBadgePill({required this.label, this.isWarning = false});
+
+  final String label;
+  final bool isWarning;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: isWarning ? AppColors.warningLight : AppColors.primarySurface,
+        borderRadius: AppSpacing.borderRadiusPill,
+        border: Border.all(
+          color: isWarning ? AppColors.warning : AppColors.cardBorder,
+        ),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.labelSmall.copyWith(
+          color: isWarning ? AppColors.warningDark : AppColors.primaryDark,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

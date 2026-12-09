@@ -15,6 +15,9 @@ class ManagementState {
   /// Черновое изменение переключателя автозаказа (null, если не изменялся).
   final bool? draftAutoOrder;
 
+  /// Черновая настройка вечерней уценки (null, если не изменялась; 0.0 / 0.2 / 0.3 / 0.4).
+  final double? draftEveningDiscount;
+
   /// Раскрытые карточки продуктов на вкладке цен (для аккордеона).
   final Set<String> expandedProductIds;
 
@@ -29,6 +32,7 @@ class ManagementState {
     this.draftPlans = const {},
     this.draftPrices = const {},
     this.draftAutoOrder,
+    this.draftEveningDiscount,
     this.expandedProductIds = const {'baton'},
     this.comparison,
     this.isCalculating = false,
@@ -36,17 +40,24 @@ class ManagementState {
 
   /// Имеются ли неподтверждённые изменения.
   bool get hasChanges =>
-      draftPlans.isNotEmpty || draftPrices.isNotEmpty || draftAutoOrder != null;
+      draftPlans.isNotEmpty ||
+      draftPrices.isNotEmpty ||
+      draftAutoOrder != null ||
+      draftEveningDiscount != null;
 
   /// Общее количество неподтверждённых изменений.
   int get changesCount =>
-      draftPlans.length + draftPrices.length + (draftAutoOrder != null ? 1 : 0);
+      draftPlans.length +
+      draftPrices.length +
+      (draftAutoOrder != null ? 1 : 0) +
+      (draftEveningDiscount != null ? 1 : 0);
 
   ManagementState copyWith({
     int? selectedTabIndex,
     Map<String, int>? draftPlans,
     Map<String, Money>? draftPrices,
     bool? Function()? draftAutoOrder,
+    double? Function()? draftEveningDiscount,
     Set<String>? expandedProductIds,
     DecisionComparison? Function()? comparison,
     bool? isCalculating,
@@ -58,6 +69,9 @@ class ManagementState {
       draftAutoOrder: draftAutoOrder != null
           ? draftAutoOrder()
           : this.draftAutoOrder,
+      draftEveningDiscount: draftEveningDiscount != null
+          ? draftEveningDiscount()
+          : this.draftEveningDiscount,
       expandedProductIds: expandedProductIds ?? this.expandedProductIds,
       comparison: comparison != null ? comparison() : this.comparison,
       isCalculating: isCalculating ?? this.isCalculating,

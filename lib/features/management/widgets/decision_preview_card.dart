@@ -116,32 +116,11 @@ class DecisionPreviewCard extends StatelessWidget {
   }
 
   Widget _buildInsightBox(ForecastReport base, ForecastReport draft) {
-    final deltaProfit = draft.totalNetProfit - base.totalNetProfit;
-    final deltaCash = draft.endCash - base.endCash;
-    final deltaRev = draft.totalRevenueNet - base.totalRevenueNet;
-
-    final String message;
-    final bool isPositive = deltaProfit >= Money.zero;
-
-    if (deltaProfit.kopecks.abs() < 100 && deltaCash.kopecks.abs() < 100) {
-      message =
-          'Изменения пока не влияют на итоговую прибыль и деньги — попробуйте скорректировать цену или план.';
-    } else if (deltaProfit > Money.zero) {
-      final revPart = deltaRev > Money.zero
-          ? 'за счёт роста выручки и маржи'
-          : 'за счёт лучшей маржинальности на единицу';
-      final cashNote = deltaCash < Money.zero
-          ? ' Однако остаток денег снизится на ${formatMoney(-deltaCash)} из-за оборотного капитала.'
-          : ' Остаток денег также вырастет на +${formatMoney(deltaCash)}.';
-      message =
-          'Вывод: прибыль за 30 дней вырастет на +${formatMoney(deltaProfit)} $revPart.$cashNote';
-    } else {
-      final reason = isPricesTab
-          ? 'Спрос реагирует на изменение цены сильнее, чем растёт маржа — проверьте эластичность (урок L03).'
-          : 'Дополнительный выпуск ведёт к списаниям или упирается в мощность — проверьте спрос и склад.';
-      message =
-          'Вывод: прибыль за 30 дней снизится на ${formatMoney(-deltaProfit)}. $reason';
-    }
+    final insight = buildDecisionPreviewInsight(
+      base,
+      draft,
+      isPricesTab: isPricesTab,
+    );
 
     return Container(
       key: const Key('decision_preview_insight'),
@@ -151,11 +130,13 @@ class DecisionPreviewCard extends StatelessWidget {
         vertical: AppSpacing.xs + 2,
       ),
       decoration: BoxDecoration(
-        color: isPositive ? AppColors.primarySurface : AppColors.warningLight,
+        color: insight.isPositive
+            ? AppColors.primarySurface
+            : AppColors.warningLight,
         borderRadius: AppSpacing.borderRadiusSm,
       ),
       child: Text(
-        message,
+        insight.message,
         style: AppTextStyles.bodySmall.copyWith(
           color: AppColors.textPrimary,
           height: 1.35,
@@ -180,10 +161,50 @@ class DecisionPreviewCard extends StatelessWidget {
     );
   }
 
-  Money _calcGrossMargin(ForecastReport report) {
-    if (report.contributionMargin != null) {
-      return report.contributionMargin!;
-    }
-    return report.totalRevenueNet;
-  }
+  Money _calcGrossMargin(ForecastReport report) =>
+      calcDecisionContributionMargin(report);
 }
+
+/// Текстовый вывод «Почему так» для предпросмотра управленческих решений.
+({String message, bool isPositive}) buildDecisionPreviewInsight(
+  ForecastReport base,
+  ForecastReport draft, {
+  required bool isPricesTab,
+}) {
+  final deltaProfit = draft.totalNetProfit - base.totalNetProfit;
+  final deltaCash = draft.endCash - base.endCash;
+  final deltaRev = draft.totalRevenueNet - base.totalRevenueNet;
+
+  if (deltaProfit.kopecks.abs() < 100 && deltaCash.kopecks.abs() < 100) {
+    return (
+      message:
+          'Изменения пока не влияют на итоговую прибыль и деньги — попробуйте скорректировать цену, уценку или план.',
+      isPositive: true,
+    );
+  }
+  if (deltaProfit > Money.zero) {
+    final revPart = deltaRev > Money.zero
+        ? 'за счёт роста выручки и маржи'
+        : 'за счёт лучшей маржинальности на единицу';
+    final cashNote = deltaCash < Money.zero
+        ? ' Однако остаток денег снизится на ${formatMoney(-deltaCash)} из-за оборотного капитала.'
+        : ' Остаток денег также вырастет на +${formatMoney(deltaCash)}.';
+    return (
+      message:
+          'Вывод: прибыль за 30 дней вырастет на +${formatMoney(deltaProfit)} $revPart.$cashNote',
+      isPositive: true,
+    );
+  }
+  final reason = isPricesTab
+      ? 'Спрос реагирует на изменение цены сильнее, чем растёт маржа — проверьте эластичность (урок L03).'
+      : 'Дополнительный выпуск ведёт к списаниям или упирается в мощность — проверьте спрос и склад.';
+  return (
+    message:
+        'Вывод: прибыль за 30 дней снизится на ${formatMoney(-deltaProfit)}. $reason',
+    isPositive: false,
+  );
+}
+
+/// Возвращает маржинальный доход из отчёта прогноза.
+Money calcDecisionContributionMargin(ForecastReport report) =>
+    report.contributionMargin ?? report.totalRevenueNet;

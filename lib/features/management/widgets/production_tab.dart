@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../../../engine/presets/bakery_preset.dart';
@@ -102,17 +103,19 @@ class ProductionTab extends StatelessWidget {
 
           const SizedBox(height: AppSpacing.md),
 
-          // Предпросмотр последствий решений
-          DecisionPreviewCard(
-            comparison: state.comparison,
-            isPricesTab: false,
-            preset: preset,
-            draftPlans: state.draftPlans,
-            draftPrices: state.draftPrices,
-            currentPrices: simulation.enterprise.retailPrices,
-          ),
-
-          const SizedBox(height: 80), // Отступ для нижней кнопки
+          // Предпросмотр последствий решений (на ПК показан справа в DesktopPreviewPanel)
+          if (!isDesktopLayout(context)) ...[
+            DecisionPreviewCard(
+              comparison: state.comparison,
+              isPricesTab: false,
+              preset: preset,
+              draftPlans: state.draftPlans,
+              draftPrices: state.draftPrices,
+              currentPrices: simulation.enterprise.retailPrices,
+            ),
+            const SizedBox(height: 80), // Отступ для нижней кнопки
+          ] else
+            const SizedBox(height: AppSpacing.lg),
         ],
       ),
     );

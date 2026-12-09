@@ -7,7 +7,10 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../engine/model/enterprise.dart';
+import '../../../engine/model/material_lot.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
@@ -34,10 +37,8 @@ class PurchasesTab extends StatelessWidget {
 
   void _openSupplyRuleSheet(BuildContext context, String materialId) {
     final simBloc = context.read<SimulationBloc>();
-    showModalBottomSheet<void>(
+    showAdaptiveActionSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => BlocProvider<SimulationBloc>.value(
         value: simBloc,
         child: SupplyRuleSheet(simulation: simulation, materialId: materialId),
@@ -47,10 +48,8 @@ class PurchasesTab extends StatelessWidget {
 
   void _openOrderSheet(BuildContext context, [String? initialMaterialId]) {
     final simBloc = context.read<SimulationBloc>();
-    showModalBottomSheet<void>(
+    showAdaptiveActionSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => BlocProvider<SimulationBloc>.value(
         value: simBloc,
         child: OrderSheet(
@@ -87,7 +86,9 @@ class PurchasesTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Карточка предпросмотра эффекта решений на 30 дней (если есть изменения)
-          if (state.hasChanges && state.comparison != null) ...[
+          if (!isDesktopLayout(context) &&
+              state.hasChanges &&
+              state.comparison != null) ...[
             DecisionPreviewCard(
               comparison: state.comparison,
               isPricesTab: false,
@@ -469,6 +470,20 @@ class PurchasesTab extends StatelessWidget {
                       : 999.0;
                   final rop = (m.deliveryDays + 2) * dailyConsumption;
                   final isWarning = stock <= rop;
+                  final shelfLife = kPerishableShelfLifeDays[m.id];
+                  int? nearestExpiryDays;
+                  if (shelfLife != null &&
+                      enterprise.settings.realism.perishableMaterials) {
+                    for (final lot in enterprise.materialLots) {
+                      if (lot.materialId == m.id && lot.qty > 0.001) {
+                        final rem = lot.expiryDayIndex - enterprise.dayIndex;
+                        if (nearestExpiryDays == null ||
+                            rem < nearestExpiryDays) {
+                          nearestExpiryDays = rem;
+                        }
+                      }
+                    }
+                  }
 
                   return InkWell(
                     onTap: () => _openSupplyRuleSheet(context, m.id),
@@ -486,9 +501,31 @@ class PurchasesTab extends StatelessWidget {
                         children: [
                           Expanded(
                             flex: 3,
-                            child: Text(
-                              m.name,
-                              style: AppTextStyles.bodyMedium,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(m.name, style: AppTextStyles.bodyMedium),
+                                if (shelfLife != null)
+                                  Text(
+                                    nearestExpiryDays != null
+                                        ? 'Срок $shelfLife дн. · FIFO ост. $nearestExpiryDays дн.'
+                                        : 'Скоропорт · срок $shelfLife дн.',
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      fontSize: 10.5,
+                                      color:
+                                          (nearestExpiryDays != null &&
+                                              nearestExpiryDays <= 3)
+                                          ? AppColors.danger
+                                          : AppColors.textSecondary,
+                                      fontWeight:
+                                          (nearestExpiryDays != null &&
+                                              nearestExpiryDays <= 3)
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           Expanded(
@@ -571,9 +608,16 @@ class PurchasesTab extends StatelessWidget {
             final deliveryLabel = m.deliveryDays == 1
                 ? 'Поставка за 1 день'
                 : 'Поставка за ${m.deliveryDays} дня';
-            final paymentLabel = m.isPrepayment
-                ? 'Предоплата'
-                : 'Отсрочка ${m.deferredPaymentDays} дней';
+            final hasPenalty = enterprise.isSupplierUnderPrepayPenalty(m.id);
+            final penaltyUntil =
+                enterprise.supplierPrepayPenaltyUntilDay[m.id] ??
+                enterprise.dayIndex;
+            final penaltyDaysLeft = penaltyUntil - enterprise.dayIndex;
+            final paymentLabel = hasPenalty
+                ? 'Предоплата за просрочку (ещё $penaltyDaysLeft дн.)'
+                : (m.isPrepayment
+                      ? 'Предоплата'
+                      : 'Отсрочка ${m.deferredPaymentDays} дней');
 
             return InkWell(
               onTap: () => _openSupplyRuleSheet(context, m.id),
@@ -587,19 +631,27 @@ class PurchasesTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.cardBorder),
+                  border: Border.all(
+                    color: hasPenalty
+                        ? AppColors.danger.withValues(alpha: 0.5)
+                        : AppColors.cardBorder,
+                  ),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.xs),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: hasPenalty
+                            ? AppColors.dangerLight
+                            : AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.local_shipping_outlined,
-                        color: AppColors.primary,
+                        color: hasPenalty
+                            ? AppColors.danger
+                            : AppColors.primary,
                         size: 20,
                       ),
                     ),
@@ -615,7 +667,12 @@ class PurchasesTab extends StatelessWidget {
                           Text(
                             paymentLabel,
                             style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
+                              color: hasPenalty
+                                  ? AppColors.danger
+                                  : AppColors.textSecondary,
+                              fontWeight: hasPenalty
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
                             ),
                           ),
                         ],

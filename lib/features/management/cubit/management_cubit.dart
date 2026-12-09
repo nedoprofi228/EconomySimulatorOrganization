@@ -52,7 +52,12 @@ class ManagementCubit extends Cubit<ManagementState> {
       nextPlans[productId] = newPlan;
     }
 
-    _updateComparison(nextPlans, state.draftPrices);
+    _updateComparison(
+      nextPlans,
+      state.draftPrices,
+      state.draftAutoOrder,
+      state.draftEveningDiscount,
+    );
   }
 
   void setRetailPrice(String productId, Money newPrice) {
@@ -70,7 +75,12 @@ class ManagementCubit extends Cubit<ManagementState> {
       nextPrices[productId] = newPrice;
     }
 
-    _updateComparison(state.draftPlans, nextPrices, state.draftAutoOrder);
+    _updateComparison(
+      state.draftPlans,
+      nextPrices,
+      state.draftAutoOrder,
+      state.draftEveningDiscount,
+    );
   }
 
   void toggleAutoOrder(bool enabled) {
@@ -79,12 +89,38 @@ class ManagementCubit extends Cubit<ManagementState> {
     final nextVal = enabled == currentVal ? null : enabled;
 
     emit(state.copyWith(draftAutoOrder: () => nextVal));
-    _updateComparison(state.draftPlans, state.draftPrices, nextVal);
+    _updateComparison(
+      state.draftPlans,
+      state.draftPrices,
+      nextVal,
+      state.draftEveningDiscount,
+    );
+  }
+
+  void setEveningDiscount(double discountPercent) {
+    if (simulation == null) return;
+    final currentVal = simulation!.enterprise.eveningDiscountPercent;
+    final nextVal = (discountPercent - currentVal).abs() < 1e-6
+        ? null
+        : discountPercent;
+
+    emit(state.copyWith(draftEveningDiscount: () => nextVal));
+    _updateComparison(
+      state.draftPlans,
+      state.draftPrices,
+      state.draftAutoOrder,
+      nextVal,
+    );
   }
 
   void resetChanges() {
-    emit(state.copyWith(draftAutoOrder: () => null));
-    _updateComparison(const {}, const {}, null);
+    emit(
+      state.copyWith(
+        draftAutoOrder: () => null,
+        draftEveningDiscount: () => null,
+      ),
+    );
+    _updateComparison(const {}, const {}, null, null);
   }
 
   void applyDecisions(SimulationBloc bloc) {
@@ -121,23 +157,36 @@ class ManagementCubit extends Cubit<ManagementState> {
       );
     }
 
+    if (state.draftEveningDiscount != null) {
+      bloc.add(
+        DecisionSubmitted(
+          SetEveningDiscount(
+            date: curDate,
+            discountPercent: state.draftEveningDiscount!,
+          ),
+        ),
+      );
+    }
+
     emit(
       state.copyWith(
         draftPlans: const {},
         draftPrices: const {},
         draftAutoOrder: () => null,
+        draftEveningDiscount: () => null,
         comparison: () => null,
       ),
     );
 
     // Пересчёт базового прогноза после применения решений
-    _updateComparison(const {}, const {}, null);
+    _updateComparison(const {}, const {}, null, null);
   }
 
   void _updateComparison(
     Map<String, int> nextPlans,
     Map<String, Money> nextPrices, [
     bool? nextAutoOrder,
+    double? nextEveningDiscount,
   ]) {
     final sim = simulation;
     if (sim == null) {
@@ -146,6 +195,7 @@ class ManagementCubit extends Cubit<ManagementState> {
           draftPlans: nextPlans,
           draftPrices: nextPrices,
           draftAutoOrder: () => nextAutoOrder,
+          draftEveningDiscount: () => nextEveningDiscount,
           comparison: () => null,
         ),
       );
@@ -176,6 +226,14 @@ class ManagementCubit extends Cubit<ManagementState> {
         ToggleAutoOrder(date: sim.currentDate, isEnabled: nextAutoOrder),
       );
     }
+    if (nextEveningDiscount != null) {
+      proposed.add(
+        SetEveningDiscount(
+          date: sim.currentDate,
+          discountPercent: nextEveningDiscount,
+        ),
+      );
+    }
 
     final comp = compareForecast(
       simulation: sim,
@@ -189,6 +247,7 @@ class ManagementCubit extends Cubit<ManagementState> {
         draftPlans: nextPlans,
         draftPrices: nextPrices,
         draftAutoOrder: () => nextAutoOrder,
+        draftEveningDiscount: () => nextEveningDiscount,
         comparison: () => comp,
       ),
     );

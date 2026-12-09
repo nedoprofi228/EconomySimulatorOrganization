@@ -143,10 +143,8 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
     final matId = widget.materialId;
 
     Navigator.of(context).pop();
-    showModalBottomSheet<void>(
+    showAdaptiveActionSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => BlocProvider<SimulationBloc>.value(
         value: simBloc,
         child: OrderSheet(simulation: sim, initialMaterialId: matId),
