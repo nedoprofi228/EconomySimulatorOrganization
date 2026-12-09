@@ -39,6 +39,8 @@ sealed class Decision {
         return RepayLoanEarly.fromJson(json);
       case 'ApplyAnticrisisDecision':
         return ApplyAnticrisisDecision.fromJson(json);
+      case 'SetEveningDiscount':
+        return SetEveningDiscount.fromJson(json);
       default:
         throw ArgumentError('Неизвестный тип решения: $type');
     }
@@ -524,4 +526,42 @@ class ApplyAnticrisisDecision extends Decision {
 
   @override
   int get hashCode => Object.hash(date, measureId);
+}
+
+/// Решение о вечерней уценке выпечки «после 18:00» (0%, 20%, 30%, 40%) (§3.6).
+class SetEveningDiscount extends Decision {
+  final double discountPercent;
+
+  const SetEveningDiscount({
+    required super.date,
+    required this.discountPercent,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'SetEveningDiscount',
+    'date': date.toJson(),
+    'discountPercent': discountPercent,
+  };
+
+  factory SetEveningDiscount.fromJson(Map<String, dynamic> json) =>
+      SetEveningDiscount(
+        date: SimDate.fromJson(json['date']),
+        discountPercent: (json['discountPercent'] as num).toDouble(),
+      );
+
+  @override
+  String toString() =>
+      'SetEveningDiscount(date: $date, discount: ${(discountPercent * 100).round()}%)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SetEveningDiscount &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          discountPercent == other.discountPercent;
+
+  @override
+  int get hashCode => Object.hash(date, discountPercent);
 }

@@ -269,9 +269,24 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
 
   // 4. Этап «Продажи и порча»
   final totalSold = ent.dailySales.values.fold<int>(0, (s, v) => s + v);
+  final totalEveningSold = ent.dailyEveningDiscountSales.values.fold<int>(
+    0,
+    (s, v) => s + v,
+  );
   final totalSpoiled = ent.dailySpoilage.values.fold<int>(0, (s, v) => s + v);
   final totalDemand = ent.dailyDemand.values.fold<int>(0, (s, v) => s + v);
-  final totalUnmet = totalDemand > totalSold ? totalDemand - totalSold : 0;
+  var totalUnmet = 0;
+  for (final p in ent.preset.products) {
+    final d = ent.dailyDemand[p.id] ?? 0;
+    final s = ent.dailySales[p.id] ?? 0;
+    final ev = ent.dailyEveningDiscountSales[p.id] ?? 0;
+    final daytimeSold = s > ev ? s - ev : 0;
+    final fallbackUnmet = d > daytimeSold ? d - daytimeSold : 0;
+    final recordedUnmet = ent.dailyUnmetDemand[p.id];
+    totalUnmet += (recordedUnmet != null && recordedUnmet >= fallbackUnmet)
+        ? recordedUnmet
+        : fallbackUnmet;
+  }
 
   final denom = totalProduced > 0 ? totalProduced : (totalSold + totalSpoiled);
   final spoilageRate = denom > 0 ? (totalSpoiled / denom * 100.0) : 0.0;
@@ -298,12 +313,16 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
             ? 'Порча ${spoilageRate.toStringAsFixed(1).replaceAll('.', ',')}%'
             : 'Ожидается запуск дня');
 
+  final salesHeadline = totalEveningSold > 0
+      ? 'Продано $totalSold (уценка $totalEveningSold) · Списано $totalSpoiled'
+      : 'Продано $totalSold · Списано $totalSpoiled';
+
   final salesStage = PipelineStageSnapshot(
     id: 'sales',
     title: 'Продажи и порча',
     status: salesStatus,
     statusLabel: salesStatusLabel,
-    headline: 'Продано $totalSold · Списано $totalSpoiled',
+    headline: salesHeadline,
     detail: salesDetail,
     route: '/simulator/management/prices',
   );

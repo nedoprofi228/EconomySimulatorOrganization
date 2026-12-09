@@ -526,6 +526,18 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
         icon: Icons.warning_amber_rounded,
         lessonId: 'L08_liquidity',
       ),
+      SetEveningDiscount() => _DecisionFormatInfo(
+        title: 'Вечерняя уценка',
+        variant: d.discountPercent <= 0
+            ? 'Отключена'
+            : 'Скидка ${(d.discountPercent * 100).round()}% после 18:00',
+        effectDescription: d.discountPercent <= 0
+            ? 'Реализация по полной цене до конца дня'
+            : 'Распродажа остатков вечером для снижения порчи',
+        category: _DecisionCategory.pricing,
+        icon: Icons.local_offer_outlined,
+        lessonId: '7.1',
+      ),
     };
   }
 

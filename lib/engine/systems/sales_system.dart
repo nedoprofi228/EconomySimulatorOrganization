@@ -3,9 +3,11 @@ import '../accounting/accounts.dart';
 import '../calendar.dart';
 import '../model/enterprise.dart';
 import '../money.dart';
+import '../presets/bakery_preset.dart';
+import '../settings/realism_settings.dart';
 import 'base_system.dart';
 
-/// Подсистема 6: Продажи (F195: реализация готовой продукции, разделение нал/безнал, T+1 эквайринг, B2B-отгрузки).
+/// Подсистема 6: Продажи (F195: реализация готовой продукции, разделение нал/безнал, T+1 эквайринг, B2B-отгрузки, вечерняя уценка).
 class SalesSystem implements SimulationSubsystem {
   const SalesSystem();
 
@@ -15,6 +17,8 @@ class SalesSystem implements SimulationSubsystem {
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
     enterprise.dailySales.clear();
+    enterprise.dailyUnmetDemand.clear();
+    enterprise.dailyEveningDiscountSales.clear();
 
     // 1. Отгрузка по активным B2B договорам (EVENTS.md E07, F11) - до розницы и списания порчи!
     _processContractShipments(enterprise, enterprise.currentDate);
@@ -63,111 +67,207 @@ class SalesSystem implements SimulationSubsystem {
       }
     }
 
-    // 2. Фактические продажи за сегодняшний день по каждому продукту (F195)
+    final realism = enterprise.settings.realism;
+
+    // 3. Дневные розничные продажи за сегодняшний день по каждому продукту (F195)
     for (final product in enterprise.preset.products) {
       final demand = enterprise.dailyDemand[product.id] ?? 0;
       final stock = enterprise.finishedGoodsStock[product.id] ?? 0;
       final sold = demand < stock ? demand : stock;
-      enterprise.dailySales[product.id] = sold;
+      final unmet = demand > sold ? demand - sold : 0;
+      enterprise.dailyUnmetDemand[product.id] = unmet;
 
-      if (sold <= 0) continue;
-      enterprise.monthlySold += sold;
-
-      // Цена и выручка с НДС
       final priceWithVat =
           enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
-      final revenueGross = priceWithVat * sold;
-
-      // НДС для хлебобулочных изделий в РБ (§11.2, §10, F01)
-      final vatRateBp = enterprise.settings.tax.isVatEnabled
-          ? enterprise.settings.tax.vatRateReducedBp
-          : 0;
-      final vatAmount = vatRateBp > 0
-          ? revenueGross.vatFromGross(vatRateBp)
-          : Money.zero;
-
-      // Разделение платежей: 25% наличные (сч. 50), 75% картой (сч. 57)
-      final parts = revenueGross.allocate([25, 75]);
-      final cashAmount = parts[0];
-      final cardAmount = parts[1];
-
-      // Проводки выручки (§2):
-      // Дт 50 Кт 90.Выручка — оплата наличными
-      if (cashAmount > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a50,
-          credit: Account.a90Revenue,
-          amount: cashAmount,
-          description:
-              'Выручка от продажи наличными: ${product.name} ($sold шт)',
-          tags: ['sales', 'revenue', 'cash', product.id],
-        );
-      }
-
-      // Дт 57 Кт 90.Выручка — оплата картой
-      if (cardAmount > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a57,
-          credit: Account.a90Revenue,
-          amount: cardAmount,
-          description:
-              'Выручка от продажи по картам: ${product.name} ($sold шт)',
-          tags: ['sales', 'revenue', 'card', product.id],
-        );
-      }
-
-      // Дт 90.НДС Кт 68.НДС — Начислен НДС с продаж
-      if (vatAmount > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a90Vat,
-          credit: Account.a68Vat,
-          amount: vatAmount,
-          description: 'НДС с реализации: ${product.name}',
-          tags: ['sales', 'vat', product.id],
-        );
-      }
-
-      // Списание себестоимости проданной продукции (Дт 90.Себестоимость Кт 43)
-      final bookVal =
-          enterprise.finishedGoodsBookValue[product.id] ?? Money.zero;
-      Money cogs;
-      if (sold >= stock) {
-        cogs = bookVal;
-        enterprise.finishedGoodsStock[product.id] = 0;
-        enterprise.finishedGoodsBookValue[product.id] = Money.zero;
-      } else {
-        final unitCostKopecks = bookVal.kopecks / stock;
-        cogs = Money((sold * unitCostKopecks).round());
-        if (cogs > bookVal) cogs = bookVal;
-        enterprise.finishedGoodsStock[product.id] = stock - sold;
-        enterprise.finishedGoodsBookValue[product.id] = bookVal - cogs;
-      }
-
-      if (cogs > Money.zero) {
-        enterprise.ledger.post(
-          date: enterprise.currentDate,
-          debit: Account.a90Cost,
-          credit: Account.a43,
-          amount: cogs,
-          description:
-              'Себестоимость реализованной продукции: ${product.name} ($sold шт)',
-          tags: ['sales', 'cogs', product.id],
-        );
-      }
-
-      final revenueNet = revenueGross - vatAmount;
-      enterprise.monthlySoldByProduct[product.id] =
-          (enterprise.monthlySoldByProduct[product.id] ?? 0) + sold;
-      enterprise.monthlyRevenueNetByProduct[product.id] =
-          (enterprise.monthlyRevenueNetByProduct[product.id] ?? Money.zero) +
-          revenueNet;
-      enterprise.monthlyVariableCostByProduct[product.id] =
-          (enterprise.monthlyVariableCostByProduct[product.id] ?? Money.zero) +
-          cogs;
+      _recordRetailSale(
+        enterprise: enterprise,
+        product: product,
+        requestedQty: sold,
+        priceWithVat: priceWithVat,
+      );
     }
+
+    // 4. Механика 5: Вечерняя уценка («После 18:00»), строго до SpoilageSystem (§3.6)
+    if (realism.weatherAndEveningDiscount &&
+        enterprise.eveningDiscountPercent > 0.0) {
+      final discount = enterprise.eveningDiscountPercent;
+      for (final product in enterprise.preset.products) {
+        final remainingStock = enterprise.finishedGoodsStock[product.id] ?? 0;
+        if (remainingStock <= 0) continue;
+
+        final baseDemand =
+            enterprise.dailyDemand[product.id] ?? product.baseDemandDaily;
+        final eveningDemand = (baseDemand * discount * 1.4).round();
+        final eveningSold = remainingStock < eveningDemand
+            ? remainingStock
+            : eveningDemand;
+        if (eveningSold <= 0) continue;
+
+        final fullPrice =
+            enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
+        final discountedPrice = fullPrice.multiplyRate(1.0 - discount);
+
+        _recordRetailSale(
+          enterprise: enterprise,
+          product: product,
+          requestedQty: eveningSold,
+          priceWithVat: discountedPrice,
+          isEveningDiscount: true,
+        );
+      }
+    }
+
+    // 5. Механика 2: Память репутации от дефицита и санитарии (§3.3)
+    if (realism.reputationMemory) {
+      var totalDemand = 0;
+      var totalUnmet = 0;
+      for (final p in enterprise.preset.products) {
+        totalDemand += enterprise.dailyDemand[p.id] ?? 0;
+        totalUnmet += enterprise.dailyUnmetDemand[p.id] ?? 0;
+      }
+      final unmetRatio = totalDemand > 0 ? totalUnmet / totalDemand : 0.0;
+
+      if (unmetRatio > 0.15) {
+        enterprise.consecutiveStockoutDays++;
+        if (enterprise.consecutiveStockoutDays >= 2) {
+          final penalty = realism.difficulty == SimDifficulty.hard
+              ? 0.012
+              : 0.008;
+          enterprise.reputationCoeff -= penalty;
+        }
+      } else {
+        enterprise.consecutiveStockoutDays = 0;
+        if (unmetRatio < 0.05 && enterprise.sanitationScore >= 0.90) {
+          enterprise.reputationCoeff += 0.003;
+        }
+      }
+
+      if (enterprise.sanitationScore < 0.80) {
+        enterprise.reputationCoeff -= 0.005;
+      }
+
+      enterprise.reputationCoeff = enterprise.reputationCoeff.clamp(0.65, 1.18);
+    }
+  }
+
+  void _recordRetailSale({
+    required Enterprise enterprise,
+    required ProductConfig product,
+    required int requestedQty,
+    required Money priceWithVat,
+    bool isEveningDiscount = false,
+  }) {
+    final stock = enterprise.finishedGoodsStock[product.id] ?? 0;
+    final sold = requestedQty < stock ? requestedQty : stock;
+    if (sold <= 0) {
+      enterprise.dailySales[product.id] =
+          enterprise.dailySales[product.id] ?? 0;
+      return;
+    }
+
+    enterprise.dailySales[product.id] =
+        (enterprise.dailySales[product.id] ?? 0) + sold;
+    if (isEveningDiscount) {
+      enterprise.dailyEveningDiscountSales[product.id] =
+          (enterprise.dailyEveningDiscountSales[product.id] ?? 0) + sold;
+    }
+    enterprise.monthlySold += sold;
+
+    final revenueGross = priceWithVat * sold;
+    final vatRateBp = enterprise.settings.tax.isVatEnabled
+        ? enterprise.settings.tax.vatRateReducedBp
+        : 0;
+    final vatAmount = vatRateBp > 0
+        ? revenueGross.vatFromGross(vatRateBp)
+        : Money.zero;
+
+    final parts = revenueGross.allocate([25, 75]);
+    final cashAmount = parts[0];
+    final cardAmount = parts[1];
+    final saleSuffix = isEveningDiscount ? ' (вечерняя уценка)' : '';
+
+    if (cashAmount > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a50,
+        credit: Account.a90Revenue,
+        amount: cashAmount,
+        description:
+            'Выручка от продажи наличными$saleSuffix: ${product.name} ($sold шт)',
+        tags: [
+          'sales',
+          'revenue',
+          'cash',
+          if (isEveningDiscount) 'evening_discount',
+          product.id,
+        ],
+      );
+    }
+
+    if (cardAmount > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a57,
+        credit: Account.a90Revenue,
+        amount: cardAmount,
+        description:
+            'Выручка от продажи по картам$saleSuffix: ${product.name} ($sold шт)',
+        tags: [
+          'sales',
+          'revenue',
+          'card',
+          if (isEveningDiscount) 'evening_discount',
+          product.id,
+        ],
+      );
+    }
+
+    if (vatAmount > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a90Vat,
+        credit: Account.a68Vat,
+        amount: vatAmount,
+        description: 'НДС с реализации$saleSuffix: ${product.name}',
+        tags: ['sales', 'vat', product.id],
+      );
+    }
+
+    final bookVal = enterprise.finishedGoodsBookValue[product.id] ?? Money.zero;
+    Money cogs;
+    if (sold >= stock) {
+      cogs = bookVal;
+      enterprise.finishedGoodsStock[product.id] = 0;
+      enterprise.finishedGoodsBookValue[product.id] = Money.zero;
+    } else {
+      final unitCostKopecks = bookVal.kopecks / stock;
+      cogs = Money((sold * unitCostKopecks).round());
+      if (cogs > bookVal) cogs = bookVal;
+      enterprise.finishedGoodsStock[product.id] = stock - sold;
+      enterprise.finishedGoodsBookValue[product.id] = bookVal - cogs;
+    }
+
+    if (cogs > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a90Cost,
+        credit: Account.a43,
+        amount: cogs,
+        description:
+            'Себестоимость реализованной продукции$saleSuffix: ${product.name} ($sold шт)',
+        tags: ['sales', 'cogs', product.id],
+      );
+    }
+
+    final revenueNet = revenueGross - vatAmount;
+    enterprise.monthlySoldByProduct[product.id] =
+        (enterprise.monthlySoldByProduct[product.id] ?? 0) + sold;
+    enterprise.monthlyRevenueNetByProduct[product.id] =
+        (enterprise.monthlyRevenueNetByProduct[product.id] ?? Money.zero) +
+        revenueNet;
+    enterprise.monthlyVariableCostByProduct[product.id] =
+        (enterprise.monthlyVariableCostByProduct[product.id] ?? Money.zero) +
+        cogs;
   }
 
   /// Обслуживание отгрузок по активным B2B контрактам (EVENTS.md E07, F05, F11).

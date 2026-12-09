@@ -20,6 +20,9 @@ import 'obligation.dart';
 import 'pending_hire.dart';
 import 'supply_rule.dart';
 
+/// Погода дня в модели «Живого предприятия» (§3.6).
+enum WeatherType { normal, bad, good }
+
 /// Состояние предприятия (пекарни) в симуляции.
 class Enterprise {
   SimDate currentDate;
@@ -238,6 +241,24 @@ class Enterprise {
   /// Множитель производительности труда (дефолт 1.0).
   double laborProductivityMultiplier;
 
+  /// Вечерняя уценка после 18:00 (0.0, 0.20, 0.30, 0.40) (§3.6).
+  double eveningDiscountPercent;
+
+  /// Число дней подряд с неудовлетворённым спросом > 15% (§3.3).
+  int consecutiveStockoutDays;
+
+  /// Индекс санитарного состояния [0.4, 1.0] (§3.3).
+  double sanitationScore;
+
+  /// Неудовлетворённый розничный спрос по продуктам за день (шт) (§3.3).
+  final Map<String, int> dailyUnmetDemand;
+
+  /// Продажи по вечерней уценке за день по продуктам (шт) (§3.6).
+  final Map<String, int> dailyEveningDiscountSales;
+
+  /// Погодные условия текущего дня (§3.6).
+  WeatherType weatherToday;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -310,6 +331,12 @@ class Enterprise {
     this.dailyLaborLimitMinutes = 1320.0,
     this.inflationMultiplier = 1.0,
     this.laborProductivityMultiplier = 1.0,
+    this.eveningDiscountPercent = 0.0,
+    this.consecutiveStockoutDays = 0,
+    this.sanitationScore = 1.0,
+    Map<String, int>? dailyUnmetDemand,
+    Map<String, int>? dailyEveningDiscountSales,
+    this.weatherToday = WeatherType.normal,
     List<LoanState>? loans,
     List<PendingHire>? pendingHires,
     int? nextEmployeeId,
@@ -403,7 +430,8 @@ class Enterprise {
        activeContracts = activeContracts ?? [],
        extraRecurringExpenses = extraRecurringExpenses ?? [],
        eventProbabilityModifiers = eventProbabilityModifiers ?? {},
-
+       dailyUnmetDemand = dailyUnmetDemand ?? {},
+       dailyEveningDiscountSales = dailyEveningDiscountSales ?? {},
        supplyRules = supplyRules ?? {};
 
   /// Возвращает действующее правило поставки для указанного материала (§8, U01).
@@ -921,6 +949,22 @@ class Enterprise {
     'dailyLaborLimitMinutes': dailyLaborLimitMinutes,
     'inflationMultiplier': inflationMultiplier,
     'laborProductivityMultiplier': laborProductivityMultiplier,
+    if (eveningDiscountPercent != 0.0)
+      'eveningDiscountPercent': eveningDiscountPercent,
+    if (consecutiveStockoutDays != 0)
+      'consecutiveStockoutDays': consecutiveStockoutDays,
+    if (sanitationScore != 1.0) 'sanitationScore': sanitationScore,
+    if (dailyUnmetDemand.isNotEmpty)
+      'dailyUnmetDemand': Map.fromEntries(
+        dailyUnmetDemand.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+    if (dailyEveningDiscountSales.isNotEmpty)
+      'dailyEveningDiscountSales': Map.fromEntries(
+        dailyEveningDiscountSales.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+    if (weatherToday != WeatherType.normal) 'weatherToday': weatherToday.name,
   };
 
   factory Enterprise.fromJson(
@@ -1344,10 +1388,32 @@ class Enterprise {
           (json['inflationMultiplier'] as num?)?.toDouble() ?? 1.0,
       laborProductivityMultiplier:
           (json['laborProductivityMultiplier'] as num?)?.toDouble() ?? 1.0,
+      eveningDiscountPercent:
+          (json['eveningDiscountPercent'] as num?)?.toDouble() ?? 0.0,
+      consecutiveStockoutDays: json['consecutiveStockoutDays'] as int? ?? 0,
+      sanitationScore: (json['sanitationScore'] as num?)?.toDouble() ?? 1.0,
+      dailyUnmetDemand: _parseIntMap(json['dailyUnmetDemand']),
+      dailyEveningDiscountSales: _parseIntMap(
+        json['dailyEveningDiscountSales'],
+      ),
+      weatherToday: WeatherType.values.firstWhere(
+        (w) => w.name == json['weatherToday'],
+        orElse: () => WeatherType.normal,
+      ),
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;
     }
     return enterprise;
+  }
+
+  static Map<String, int> _parseIntMap(Object? raw) {
+    final map = <String, int>{};
+    if (raw is Map<String, dynamic>) {
+      for (final e in raw.entries) {
+        map[e.key] = (e.value as num).toInt();
+      }
+    }
+    return map;
   }
 }

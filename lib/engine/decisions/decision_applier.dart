@@ -45,6 +45,11 @@ class DecisionApplier {
           measureId: anticrisis.measureId,
           date: anticrisis.date,
         );
+      case final SetEveningDiscount discount:
+        enterprise.eveningDiscountPercent = discount.discountPercent.clamp(
+          0.0,
+          0.40,
+        );
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import '../../../engine/accounting/accounts.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/calendar.dart';
+import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/money.dart';
@@ -300,6 +301,12 @@ class SimView extends Equatable {
       pipeline: pipelineSnapshot,
     );
 
+    final weatherLabel = switch (ent.weatherToday) {
+      WeatherType.good => 'Солнечно (+10%)',
+      WeatherType.bad => 'Непогода (−16%)',
+      WeatherType.normal => 'Обычная погода',
+    };
+
     return SimView(
       date: ent.currentDate,
       dayProgress: dayProgress,
@@ -339,7 +346,7 @@ class SimView extends Equatable {
       estimatedFullMonthProfit: estimatedFullMonthProfit,
       pipelineSnapshot: pipelineSnapshot,
       pulseSignals: pulseSignals,
-      weatherLabel: 'Обычная погода',
+      weatherLabel: weatherLabel,
     );
   }
 

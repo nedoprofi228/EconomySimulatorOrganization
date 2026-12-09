@@ -7,7 +7,9 @@ import 'events/catalog/events_catalog.dart';
 import 'events/event_definition.dart';
 import 'model/enterprise.dart';
 import 'model/game_event.dart';
+import 'money.dart';
 import 'presets/bakery_preset.dart';
+import 'settings/realism_settings.dart';
 import 'settings/sim_settings.dart';
 import 'systems/accruals_system.dart';
 import 'systems/crisis_system.dart';
@@ -90,8 +92,17 @@ class Simulation {
     int seed = 42,
     bool registerEvents = false,
   }) {
-    final effectivePreset = preset ?? BakeryPreset.defaultPreset();
     final effectiveSettings = settings ?? SimSettings.defaults();
+    final basePreset = BakeryPreset.defaultPreset();
+    final effectivePreset =
+        preset ??
+        switch (effectiveSettings.realism.difficulty) {
+          SimDifficulty.textbook => basePreset,
+          SimDifficulty.realistic => basePreset.withInitialCash(
+            const Money(850000),
+          ),
+          SimDifficulty.hard => basePreset.withInitialCash(const Money(600000)),
+        };
 
     final enterprise = Enterprise.fromPreset(
       preset: effectivePreset,

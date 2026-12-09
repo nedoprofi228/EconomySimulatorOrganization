@@ -2,6 +2,7 @@ import '../money.dart';
 import 'crisis_settings.dart';
 import 'depreciation_settings.dart';
 import 'payroll_settings.dart';
+import 'realism_settings.dart';
 import 'tax_settings.dart';
 
 /// Настройки времени и скорости симуляции (§10).
@@ -190,6 +191,7 @@ class SimSettings {
   final AccountingSettings accounting;
   final FinanceSettings finance;
   final CrisisSettings crisis;
+  final RealismSettings realism;
 
   const SimSettings({
     required this.time,
@@ -201,6 +203,7 @@ class SimSettings {
     required this.accounting,
     required this.finance,
     required this.crisis,
+    this.realism = const RealismSettings.textbook(),
   });
 
   /// Создаёт конфигурацию по умолчанию со всеми параметрами из ECONOMIC_MODEL.md §10.
@@ -215,6 +218,43 @@ class SimSettings {
       accounting: AccountingSettings(),
       finance: FinanceSettings(),
       crisis: CrisisSettings(),
+      realism: RealismSettings.textbook(),
+    );
+  }
+
+  /// Создаёт конфигурацию режима «Живое предприятие» (§1).
+  factory SimSettings.realistic() {
+    return const SimSettings(
+      time: TimeSettings(),
+      simulation: SimulationEnvSettings(eventFrequency: 1.5),
+      currency: CurrencySettings(),
+      tax: TaxSettings(),
+      payroll: PayrollSettings(),
+      depreciation: DepreciationSettings(),
+      accounting: AccountingSettings(),
+      finance: FinanceSettings(),
+      crisis: CrisisSettings(),
+      realism: RealismSettings.realistic(),
+    );
+  }
+
+  /// Создаёт конфигурацию режима «Жёсткий» (§1).
+  factory SimSettings.hard() {
+    return const SimSettings(
+      time: TimeSettings(),
+      simulation: SimulationEnvSettings(
+        demandNoise: 0.12,
+        eventFrequency: 1.8,
+        purchaseInflationYearly: 0.12,
+      ),
+      currency: CurrencySettings(),
+      tax: TaxSettings(),
+      payroll: PayrollSettings(),
+      depreciation: DepreciationSettings(),
+      accounting: AccountingSettings(),
+      finance: FinanceSettings(),
+      crisis: CrisisSettings(),
+      realism: RealismSettings.hard(),
     );
   }
 
@@ -228,6 +268,7 @@ class SimSettings {
     AccountingSettings? accounting,
     FinanceSettings? finance,
     CrisisSettings? crisis,
+    RealismSettings? realism,
   }) => SimSettings(
     time: time ?? this.time,
     simulation: simulation ?? this.simulation,
@@ -238,6 +279,7 @@ class SimSettings {
     accounting: accounting ?? this.accounting,
     finance: finance ?? this.finance,
     crisis: crisis ?? this.crisis,
+    realism: realism ?? this.realism,
   );
 
   Map<String, dynamic> toJson() => {
@@ -250,6 +292,7 @@ class SimSettings {
     'accounting': accounting.toJson(),
     'finance': finance.toJson(),
     'crisis': crisis.toJson(),
+    'realism': realism.toJson(),
   };
 
   factory SimSettings.fromJson(Map<String, dynamic> json) {
@@ -281,6 +324,9 @@ class SimSettings {
       crisis: CrisisSettings.fromJson(
         json['crisis'] as Map<String, dynamic>? ?? const {},
       ),
+      realism: json['realism'] is Map<String, dynamic>
+          ? RealismSettings.fromJson(json['realism'] as Map<String, dynamic>)
+          : const RealismSettings.textbook(),
     );
   }
 }

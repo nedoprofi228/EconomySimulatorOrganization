@@ -565,4 +565,30 @@ class BakeryPreset {
     }
     return total;
   }
+
+  /// Создаёт копию пресета с новым стартовым остатком денег и сбалансированным капиталом.
+  BakeryPreset withInitialCash(Money newInitialCash) {
+    final delta = newInitialCash - initialCash;
+    return BakeryPreset(
+      enterpriseName: enterpriseName,
+      location: location,
+      areaM2: areaM2,
+      startDate: startDate,
+      products: products,
+      materials: materials,
+      consumptionNorms: consumptionNorms,
+      variableElectricityPriceNet: variableElectricityPriceNet,
+      variableElectricityVatBp: variableElectricityVatBp,
+      variableElectricityNorms: variableElectricityNorms,
+      equipment: equipment,
+      employees: employees,
+      fixedExpenses: fixedExpenses,
+      initialCharterCapital: initialCharterCapital + delta,
+      initialCash: newInitialCash,
+      loanAmount: loanAmount,
+      loanAnnualRate: loanAnnualRate,
+      loanTermMonths: loanTermMonths,
+      loanMonthlyAnnuity: loanMonthlyAnnuity,
+    );
+  }
 }

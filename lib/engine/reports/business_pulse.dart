@@ -150,12 +150,16 @@ List<PulseSignal> buildBusinessPulse(
       ),
     );
   }
-  if (!pipe.hasCleaner) {
+  if (!pipe.hasCleaner || ent.sanitationScore < 0.80) {
     signals.add(
-      const PulseSignal(
+      PulseSignal(
         role: 'Технолог',
-        severity: PulseSeverity.warning,
-        message: 'В штате нет уборщика — санитарное состояние снижается.',
+        severity: ent.sanitationScore < 0.80
+            ? PulseSeverity.danger
+            : PulseSeverity.warning,
+        message: !pipe.hasCleaner
+            ? 'В штате нет уборщика — санитарное состояние снижается (${(ent.sanitationScore * 100).round()}%).'
+            : 'Санитарное состояние снизилось до ${(ent.sanitationScore * 100).round()}% — падает репутация.',
         actionLabel: 'Штат →',
         actionRoute: '/simulator/management/staff',
       ),
