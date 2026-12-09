@@ -48,8 +48,11 @@ class TopCommandBar extends StatelessWidget {
           key: const Key('top_command_bar'),
           color: AppColors.surface,
           child: Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: 4,
+            ),
             decoration: const BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: AppColors.cardBorder, width: 1),
@@ -744,8 +747,11 @@ class _RightActionsCluster extends StatelessWidget {
               onTap: () => showCashReserveBreakdownDialog(context, view),
               borderRadius: AppSpacing.borderRadiusSm,
               child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceSubtle,
                   borderRadius: AppSpacing.borderRadiusSm,
@@ -757,6 +763,7 @@ class _RightActionsCluster extends StatelessWidget {
                   ),
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../core/layout/breakpoints.dart';
 import '../features/book/view/book_page.dart';
 import '../features/book/view/economic_dictionary_page.dart';
 import '../features/book/view/knowledge_quiz_page.dart';
@@ -403,7 +404,12 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: AppRoutePaths.book,
-                builder: (context, state) => const BookPage(),
+                builder: (context, state) {
+                  final id =
+                      state.uri.queryParameters['id'] ??
+                      state.uri.queryParameters['lessonId'];
+                  return BookPage(initialLessonId: id);
+                },
                 routes: [
                   GoRoute(
                     path: 'lesson',
@@ -411,6 +417,11 @@ GoRouter createAppRouter({
                       final id =
                           state.uri.queryParameters['id'] ??
                           state.uri.queryParameters['lessonId'];
+                      if (isDesktopLayout(context)) {
+                        return BookPage(
+                          initialLessonId: id ?? (state.extra as String?),
+                        );
+                      }
                       final lesson = state.extra is Lesson
                           ? state.extra as Lesson
                           : getLessonById(id ?? (state.extra as String?));

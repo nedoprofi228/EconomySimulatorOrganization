@@ -642,7 +642,7 @@ class TariffChange extends Effect {
     tariff: json['tariff'] as String,
     percent: (json['percent'] as num).toDouble(),
     effectiveDate: json['effectiveDate'] != null
-        ? SimDate.fromJson(json['effectiveDate'] as Map<String, dynamic>)
+        ? SimDate.fromJson(json['effectiveDate'])
         : null,
   );
 }

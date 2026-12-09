@@ -128,12 +128,14 @@ class EquipmentTab extends StatelessWidget {
 
           // 2. Список оборудования
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Единицы оборудования',
-                style: AppTextStyles.titleMedium,
+              const Expanded(
+                child: Text(
+                  'Единицы оборудования',
+                  style: AppTextStyles.titleMedium,
+                ),
               ),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 'Метод: линейный',
                 style: AppTextStyles.bodySmall.copyWith(

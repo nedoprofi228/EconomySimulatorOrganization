@@ -47,6 +47,8 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
   bool _handleKeyEvent(KeyEvent event) {
     if (!mounted) return false;
     if (event is! KeyDownEvent) return false;
+    // Не срабатываем поверх открытых диалогов или полноэкранных оверлеев
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
 
     final hardware = HardwareKeyboard.instance;
     final key = event.logicalKey;

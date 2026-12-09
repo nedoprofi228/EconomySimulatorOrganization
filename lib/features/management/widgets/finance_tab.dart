@@ -134,14 +134,16 @@ class FinanceTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Кредит на открытие бизнеса',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        'Кредит на открытие бизнеса',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.xs),
                     Text(
                       '$paymentsMade/${preset.loanTermMonths} мес.',
                       style: AppTextStyles.bodySmall.copyWith(

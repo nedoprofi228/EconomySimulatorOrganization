@@ -27,6 +27,17 @@ class ManagementCubit extends Cubit<ManagementState> {
     emit(state.copyWith(selectedTabIndex: index));
   }
 
+  /// Пересчитывает предпросмотр после изменений в симуляции извне (модалки, +1 день).
+  void refreshPreview() {
+    if (simulation == null) return;
+    _updateComparison(
+      state.draftPlans,
+      state.draftPrices,
+      state.draftAutoOrder,
+      state.draftEveningDiscount,
+    );
+  }
+
   void toggleProductExpanded(String productId) {
     final next = Set<String>.from(state.expandedProductIds);
     if (next.contains(productId)) {

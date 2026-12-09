@@ -161,7 +161,7 @@ class Obligation {
       id: json['id'] as String,
       description: json['description'] as String,
       type: ObligationType.values.byName(json['type'] as String),
-      dueDate: SimDate.fromJson(json['dueDate'] as Map<String, dynamic>),
+      dueDate: SimDate.fromJson(json['dueDate']),
       originalAmount: Money(json['originalAmount'] as int),
       paidAmount: Money(json['paidAmount'] as int? ?? 0),
       accumulatedPenalty: Money(json['accumulatedPenalty'] as int? ?? 0),

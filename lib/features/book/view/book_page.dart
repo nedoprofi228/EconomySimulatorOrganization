@@ -15,8 +15,9 @@ import 'desktop_book_studio_page.dart';
 /// Вкладка «Книга» — Экономическая библиотека и оглавление 12 разделов (макет 07_economic_library).
 class BookPage extends StatefulWidget {
   final List<BookSection>? sections;
+  final String? initialLessonId;
 
-  const BookPage({super.key, this.sections});
+  const BookPage({super.key, this.sections, this.initialLessonId});
 
   @override
   State<BookPage> createState() => _BookPageState();
@@ -45,7 +46,10 @@ class _BookPageState extends State<BookPage> {
         backgroundColor: AppColors.background,
         body: Stack(
           children: [
-            DesktopBookStudioPage(sections: widget.sections),
+            DesktopBookStudioPage(
+              sections: widget.sections,
+              initialLessonId: widget.initialLessonId,
+            ),
             // Скрытые маркеры для сохранения состояния вкладки в router_test / book_scaffold_test
             Opacity(
               opacity: 0.0,

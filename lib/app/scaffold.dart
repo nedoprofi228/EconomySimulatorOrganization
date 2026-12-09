@@ -133,6 +133,9 @@ class _DesktopScaffoldState extends State<DesktopScaffold> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final compactSidebar = width < kExpandedSidebarBreakpoint;
+    final isIdle = context.select<SimulationBloc, bool>(
+      (b) => b.state.view == null,
+    );
 
     return BlocListener<SimulationBloc, SimulationState>(
       listenWhen: (previous, current) {
@@ -218,6 +221,7 @@ class _DesktopScaffoldState extends State<DesktopScaffold> {
               DesktopSidebar(
                 currentPath: widget.currentPath,
                 compact: compactSidebar,
+                isIdle: isIdle,
               ),
               Expanded(
                 child: Column(

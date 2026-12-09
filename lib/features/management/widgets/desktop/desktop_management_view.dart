@@ -99,22 +99,19 @@ class DesktopManagementView extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // Строка подвкладок сверху
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < tabTitles.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
-                  _DesktopManagementTabChip(
-                    key: Key('mgmt_desktop_tab_$i'),
-                    label: tabTitles[i],
-                    selected: state.selectedTabIndex == i,
-                    onTap: () => cubit.selectTab(i),
-                  ),
-                ],
-              ],
-            ),
+          // Строка подвкладок сверху (перенос на 2 строки при узком окне без скрытых вкладок)
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (var i = 0; i < tabTitles.length; i++)
+                _DesktopManagementTabChip(
+                  key: Key('mgmt_desktop_tab_$i'),
+                  label: tabTitles[i],
+                  selected: state.selectedTabIndex == i,
+                  onTap: () => cubit.selectTab(i),
+                ),
+            ],
           ),
           const SizedBox(height: AppSpacing.lg),
 

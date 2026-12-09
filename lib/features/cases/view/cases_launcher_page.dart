@@ -140,11 +140,17 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
       ),
     );
 
-    if (widget.embedded) return content;
+    final wrapped = BlocListener<SimulationBloc, SimulationState>(
+      listenWhen: (prev, curr) => prev.revision != curr.revision,
+      listener: (_, _) => _loadSaves(),
+      child: content,
+    );
+
+    if (widget.embedded) return wrapped;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(child: content),
+      body: SafeArea(child: wrapped),
     );
   }
 
@@ -650,31 +656,37 @@ class _CaseGridCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: AppSpacing.borderRadiusPill,
-                    ),
-                    child: Text(
-                      caseDef.difficultyBadge,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: badgeFg,
-                        fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: AppSpacing.borderRadiusPill,
+                      ),
+                      child: Text(
+                        caseDef.difficultyBadge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: badgeFg,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  if (isSelected)
+                  if (isSelected) ...[
+                    const SizedBox(width: AppSpacing.xs),
                     const Icon(
                       Icons.check_circle_rounded,
                       color: AppColors.primary,
                       size: 20,
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),

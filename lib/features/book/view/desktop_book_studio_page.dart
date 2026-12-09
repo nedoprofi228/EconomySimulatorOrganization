@@ -60,6 +60,21 @@ class _DesktopBookStudioPageState extends State<DesktopBookStudioPage> {
   }
 
   @override
+  void didUpdateWidget(covariant DesktopBookStudioPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialLessonId != oldWidget.initialLessonId &&
+        widget.initialLessonId != null) {
+      final target = getLessonById(widget.initialLessonId);
+      if (target != null && target.id != _selectedLesson.id) {
+        _selectedLesson = target;
+        _dictionaryMode = false;
+        _readerTabIndex = 0;
+        _expandedSectionIds.add(target.sectionId);
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();

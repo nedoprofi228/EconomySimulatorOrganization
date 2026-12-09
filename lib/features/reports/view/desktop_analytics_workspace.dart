@@ -202,25 +202,20 @@ class _DesktopAnalyticsWorkspaceState extends State<DesktopAnalyticsWorkspace> {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              // 9 подвкладок
+              // 9 подвкладок (без горизонтальной обрезки на ПК)
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _tabs.length; i++) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.xs),
-                          child: ChoiceChip(
-                            key: Key('analytics_desktop_tab_$i'),
-                            label: Text(_tabs[i]),
-                            selected: _selectedTab == i,
-                            onSelected: (_) => setState(() => _selectedTab = i),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (var i = 0; i < _tabs.length; i++)
+                      ChoiceChip(
+                        key: Key('analytics_desktop_tab_$i'),
+                        label: Text(_tabs[i]),
+                        selected: _selectedTab == i,
+                        onSelected: (_) => setState(() => _selectedTab = i),
+                      ),
+                  ],
                 ),
               ),
               if (showPeriodControls) ...[
@@ -1747,46 +1742,51 @@ class _BenchmarkTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
                   value,
                   style: AppTextStyles.tabularMedium.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              if (normLabel != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: normMet == true
-                        ? AppColors.primaryLight
-                        : (normMet == false
-                              ? AppColors.dangerLight
-                              : AppColors.surfaceMuted),
-                    borderRadius: AppSpacing.borderRadiusPill,
-                  ),
-                  child: Text(
-                    normMet == true
-                        ? '$normLabel ✓'
-                        : (normMet == false ? '$normLabel !' : normLabel!),
-                    style: AppTextStyles.labelSmall.copyWith(
+                if (normLabel != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
                       color: normMet == true
-                          ? AppColors.primaryDark
+                          ? AppColors.primaryLight
                           : (normMet == false
-                                ? AppColors.dangerDark
-                                : AppColors.textSecondary),
-                      fontWeight: FontWeight.w700,
+                                ? AppColors.dangerLight
+                                : AppColors.surfaceMuted),
+                      borderRadius: AppSpacing.borderRadiusPill,
+                    ),
+                    child: Text(
+                      normMet == true
+                          ? '$normLabel ✓'
+                          : (normMet == false ? '$normLabel !' : normLabel!),
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: normMet == true
+                            ? AppColors.primaryDark
+                            : (normMet == false
+                                  ? AppColors.dangerDark
+                                  : AppColors.textSecondary),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

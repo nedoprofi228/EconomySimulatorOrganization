@@ -435,31 +435,41 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   if (result == null || result.isUndefined)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: 2,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: AppColors.warningLight,
-                        borderRadius: AppSpacing.borderRadiusSm,
-                      ),
-                      child: Text(
-                        (result is FormulaUndefined)
-                            ? result.reason
-                            : 'Не определено',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.warningDark,
-                          fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: 2,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.warningLight,
+                          borderRadius: AppSpacing.borderRadiusSm,
+                        ),
+                        child: Text(
+                          (result is FormulaUndefined)
+                              ? result.reason
+                              : 'Не определено',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.warningDark,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     )
                   else
-                    Text(
-                      _formatValue(result.valueOrThrow, output.unit),
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
+                    Flexible(
+                      child: Text(
+                        _formatValue(result.valueOrThrow, output.unit),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDark,
+                        ),
                       ),
                     ),
                 ],
@@ -556,11 +566,15 @@ class _MiniSimWidgetState extends State<MiniSimWidget> {
                         size: 20,
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Экономический вывод',
-                        style: AppTextStyles.titleSmall.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          'Экономический вывод',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.titleSmall.copyWith(
+                            color: AppColors.primaryDark,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],

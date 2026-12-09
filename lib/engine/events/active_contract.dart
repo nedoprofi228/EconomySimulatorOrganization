@@ -77,7 +77,7 @@ class ActiveContract {
       json['accumulatedReceivableGross'] as int? ?? 0,
     ),
     paymentDueDate: json['paymentDueDate'] != null
-        ? SimDate.fromJson(json['paymentDueDate'] as Map<String, dynamic>)
+        ? SimDate.fromJson(json['paymentDueDate'])
         : null,
     isPaid: json['isPaid'] as bool? ?? false,
     discountPercent: (json['discountPercent'] as num?)?.toDouble() ?? 0.0,

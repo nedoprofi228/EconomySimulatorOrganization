@@ -8,8 +8,11 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../engine/calendar.dart';
+import '../../../engine/model/enterprise.dart';
+import '../../../engine/model/obligation.dart';
 import '../../../engine/money.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
@@ -118,46 +121,59 @@ class _ReplayFromMonthPageState extends State<ReplayFromMonthPage> {
             ],
           ),
           body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    children: [
-                      // Информационный баннер
-                      _buildInfoBanner(),
-                      const SizedBox(height: AppSpacing.md),
+            child: Builder(
+              builder: (context) {
+                final column = Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        children: [
+                          // Информационный баннер
+                          _buildInfoBanner(),
+                          const SizedBox(height: AppSpacing.md),
 
-                      // Заголовок таймлайна снимков
-                      const Text(
-                        'Ежемесячные контрольные точки',
-                        style: AppTextStyles.titleMedium,
+                          // Заголовок таймлайна снимков
+                          const Text(
+                            'Ежемесячные контрольные точки',
+                            style: AppTextStyles.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+
+                          // Список снимков
+                          ...snapshots.map((point) {
+                            final isSelected = point.index == _selectedIndex;
+                            return _buildSnapshotTile(point, isSelected);
+                          }),
+                          const SizedBox(height: AppSpacing.md),
+
+                          // Карточка отменяемых решений
+                          _buildCancelledDecisionsCard(
+                            effectiveCancelledDecisions,
+                            selectedPoint,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
+                          // Переключатель сохранения линии для сравнения
+                          _buildCompareSwitch(),
+                        ],
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                    ),
 
-                      // Список снимков
-                      ...snapshots.map((point) {
-                        final isSelected = point.index == _selectedIndex;
-                        return _buildSnapshotTile(point, isSelected);
-                      }),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Карточка отменяемых решений
-                      _buildCancelledDecisionsCard(
-                        effectiveCancelledDecisions,
-                        selectedPoint,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Переключатель сохранения линии для сравнения
-                      _buildCompareSwitch(),
-                    ],
-                  ),
-                ),
-
-                // Нижняя кнопка перезапуска
-                _buildBottomButton(context, selectedPoint),
-              ],
+                    // Нижняя кнопка перезапуска
+                    _buildBottomButton(context, selectedPoint),
+                  ],
+                );
+                if (isDesktopLayout(context)) {
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 880),
+                      child: column,
+                    ),
+                  );
+                }
+                return column;
+              },
             ),
           ),
         );
@@ -415,21 +431,33 @@ class _ReplayFromMonthPageState extends State<ReplayFromMonthPage> {
       final list = <SnapshotPoint>[];
       for (var i = 0; i < sim.monthlySnapshots.length; i++) {
         final snap = sim.monthlySnapshots[i];
-        final curDateJson = snap['currentDate'] as Map<String, dynamic>?;
-        final date = curDateJson != null
-            ? SimDate.fromJson(curDateJson)
-            : SimDate(2026, i + 1, 1);
-
-        // Деньги из остатка счёта 51 в снимке
+        SimDate date = SimDate(2026, i + 1, 1);
         Money cash = Money.zero;
-        final accounts =
-            snap['ledger']?['accountBalances'] as Map<String, dynamic>?;
-        if (accounts != null && accounts['51'] != null) {
-          cash = Money((accounts['51'] as num?)?.toInt() ?? 0);
+        CrisisLevel level = CrisisLevel.none;
+
+        try {
+          final snapEnt = Enterprise.fromJson(
+            snap,
+            preset: sim.enterprise.preset,
+          );
+          date = snapEnt.currentDate;
+          cash = snapEnt.totalCash;
+          level = snapEnt.crisisLevel;
+        } catch (_) {
+          final rawDate = snap['currentDate'];
+          if (rawDate is String) {
+            date = SimDate.tryParse(rawDate) ?? date;
+          } else if (rawDate is Map<String, dynamic>) {
+            date = SimDate.fromJson(rawDate);
+          }
         }
 
-        final isCrisis = cash <= Money.zero;
-        final isWarning = cash < const Money(500000);
+        final isCrisis =
+            cash <= Money.zero ||
+            level == CrisisLevel.critical ||
+            level == CrisisLevel.bankruptcy;
+        final isWarning =
+            cash < const Money(500000) || level == CrisisLevel.warning;
 
         list.add(
           SnapshotPoint(

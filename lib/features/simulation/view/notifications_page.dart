@@ -5,7 +5,10 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/chip_tabs.dart';
+import '../../../engine/reports/business_pulse.dart';
 import '../bloc/simulation_bloc.dart';
 
 /// Экран «Уведомления» (макет N13_notifications).
@@ -47,19 +50,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
       ),
       body: BlocBuilder<SimulationBloc, SimulationState>(
         builder: (context, state) {
+          final isDesktop = isDesktopLayout(context);
           final view = state.view;
           final dateStr = view != null
               ? formatSimDate(view.date)
-              : '15 апреля 2026';
+              : (isDesktop ? 'Симуляция не запущена' : '15 апреля 2026');
 
-          // Генерируем элементы списка уведомлений из состояния
-          final notifications = _generateNotifications(view);
+          // На ПК показываем только фактические уведомления без макетных заглушек
+          final notifications = isDesktop
+              ? _generateDesktopRealNotifications(view)
+              : _generateNotifications(view);
           final filtered = _filterNotifications(
             notifications,
             _selectedFilterIndex,
           );
 
-          return ListView(
+          final list = ListView(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             children: [
               // Фильтр-чипы
@@ -106,10 +112,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   padding: const EdgeInsets.all(AppSpacing.xxl),
                   child: Center(
                     child: Text(
-                      'Нет уведомлений в этой категории',
+                      isDesktop && view != null
+                          ? 'Активных уведомлений в этой категории нет — показатели в норме'
+                          : 'Нет уведомлений в этой категории',
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textMuted,
                       ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 )
@@ -125,6 +134,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
             ],
           );
+
+          if (isDesktop) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: list,
+              ),
+            );
+          }
+          return list;
         },
       ),
     );
@@ -237,6 +256,105 @@ class _NotificationsPageState extends State<NotificationsPage> {
         filterCategory: 'Платежи',
       ),
     );
+
+    return list;
+  }
+
+  List<_NotificationData> _generateDesktopRealNotifications(SimView? view) {
+    if (view == null) return const [];
+    final list = <_NotificationData>[];
+
+    for (final w in view.warnings) {
+      list.add(
+        _NotificationData(
+          category: 'Предупреждение',
+          time: view.timeOfDay,
+          title: w,
+          body: 'Требуется внимание руководителя предприятия.',
+          icon: Icons.warning_amber_rounded,
+          iconColor: AppColors.warning,
+          iconBgColor: AppColors.warningLight,
+          hasUnreadDot: true,
+          filterCategory: 'Предупреждения',
+        ),
+      );
+    }
+
+    if (view.activeEvent != null) {
+      list.add(
+        _NotificationData(
+          category: 'Событие',
+          time: view.timeOfDay,
+          title: view.activeEvent!.title,
+          body: view.activeEvent!.description,
+          icon: Icons.bolt,
+          iconColor: AppColors.primary,
+          iconBgColor: AppColors.primaryLight,
+          hasUnreadDot: true,
+          filterCategory: 'События',
+        ),
+      );
+    }
+
+    for (final s in view.pulseSignals) {
+      final isWarn = s.severity != PulseSeverity.info;
+      list.add(
+        _NotificationData(
+          category: s.role,
+          time: view.timeOfDay,
+          title: 'Сигнал: ${s.role}',
+          body: s.message,
+          icon: s.severity == PulseSeverity.danger
+              ? Icons.error_outline_rounded
+              : (isWarn
+                    ? Icons.warning_amber_rounded
+                    : Icons.info_outline_rounded),
+          iconColor: s.severity == PulseSeverity.danger
+              ? AppColors.danger
+              : (isWarn ? AppColors.warning : AppColors.info),
+          iconBgColor: s.severity == PulseSeverity.danger
+              ? AppColors.dangerLight
+              : (isWarn ? AppColors.warningLight : AppColors.infoLight),
+          hasUnreadDot: isWarn,
+          filterCategory: isWarn ? 'Предупреждения' : 'Последствия',
+        ),
+      );
+    }
+
+    for (final p in view.upcomingPaymentItems.take(5)) {
+      list.add(
+        _NotificationData(
+          category: p.isOverdue ? 'Просроченный платёж' : 'Ближайший платёж',
+          time: formatSimDateShort(p.dueDate),
+          title: p.title,
+          body:
+              '${formatSimDate(p.dueDate)} · ${formatMoney(p.amount, showKopecks: false)}',
+          icon: Icons.calendar_today_outlined,
+          iconColor: p.isOverdue ? AppColors.danger : AppColors.primary,
+          iconBgColor: p.isOverdue
+              ? AppColors.dangerLight
+              : AppColors.primaryLight,
+          hasUnreadDot: p.isOverdue,
+          filterCategory: 'Платежи',
+        ),
+      );
+    }
+
+    for (final op in view.recentFeed.take(4)) {
+      list.add(
+        _NotificationData(
+          category: 'Операция',
+          time: formatSimDateShort(op.date),
+          title: op.title,
+          body:
+              '${op.description} · ${formatMoney(op.amount, showKopecks: true)}',
+          icon: Icons.receipt_long_outlined,
+          iconColor: AppColors.info,
+          iconBgColor: AppColors.infoLight,
+          filterCategory: 'Последствия',
+        ),
+      );
+    }
 
     return list;
   }

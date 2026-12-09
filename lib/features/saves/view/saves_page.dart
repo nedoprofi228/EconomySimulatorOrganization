@@ -7,6 +7,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/storage/save_storage.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../engine/calendar.dart';
@@ -156,100 +157,127 @@ class _SavesPageState extends State<SavesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SimulationBloc, SimulationState>(
-      builder: (context, simState) {
-        final bloc = context.read<SimulationBloc>();
-        final isAutosaveEnabled =
-            _autosaveOverride ?? simState.isAutosaveEnabled;
-        final hasActiveSimulation = bloc.simulation != null;
+    return BlocListener<SimulationBloc, SimulationState>(
+      listenWhen: (prev, curr) => prev.revision != curr.revision,
+      listener: (_, _) => _loadSaves(),
+      child: BlocBuilder<SimulationBloc, SimulationState>(
+        builder: (context, simState) {
+          final isDesktop = isDesktopLayout(context);
+          final bloc = context.read<SimulationBloc>();
+          final isAutosaveEnabled =
+              _autosaveOverride ?? simState.isAutosaveEnabled;
+          final hasActiveSimulation = bloc.simulation != null;
 
-        // Сортировка слотов: автосохранение всегда первым
-        final sortedSlots = _saves.keys.toList()
-          ..sort((a, b) {
-            if (a == SaveStorage.autosaveSlot) return -1;
-            if (b == SaveStorage.autosaveSlot) return 1;
-            final saveA = _saves[a]!;
-            final saveB = _saves[b]!;
-            return saveB.createdAt.compareTo(saveA.createdAt);
-          });
+          // Сортировка слотов: автосохранение всегда первым
+          final sortedSlots = _saves.keys.toList()
+            ..sort((a, b) {
+              if (a == SaveStorage.autosaveSlot) return -1;
+              if (b == SaveStorage.autosaveSlot) return 1;
+              final saveA = _saves[a]!;
+              final saveB = _saves[b]!;
+              return saveB.createdAt.compareTo(saveA.createdAt);
+            });
 
-        return Scaffold(
-          body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: AppSpacing.screenPadding,
-                    children: [
-                      PageHeader(
-                        title: 'Сохранения',
-                        onBackPressed: () => context.pop(),
+          final bodyColumn = Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: AppSpacing.screenPadding,
+                  children: [
+                    PageHeader(
+                      title: 'Сохранения',
+                      onBackPressed: isDesktop
+                          ? null
+                          : () {
+                              if (context.canPop()) {
+                                context.pop();
+                              } else {
+                                context.go(AppRoutePaths.more);
+                              }
+                            },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // Переключатель автосохранения (по макету N12)
+                    _buildAutosaveToggleCard(isAutosaveEnabled, (val) {
+                      setState(() => _autosaveOverride = val);
+                      bloc.add(AutosaveToggled(val));
+                    }),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // Кнопка сохранения текущей игры, если игра активна
+                    if (hasActiveSimulation) ...[
+                      OutlinedButton.icon(
+                        onPressed: _onCreateManualSave,
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        label: const Text('Сохранить текущую игру'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-
-                      // Переключатель автосохранения (по макету N12)
-                      _buildAutosaveToggleCard(isAutosaveEnabled, (val) {
-                        setState(() => _autosaveOverride = val);
-                        bloc.add(AutosaveToggled(val));
-                      }),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Кнопка сохранения текущей игры, если игра активна
-                      if (hasActiveSimulation) ...[
-                        OutlinedButton.icon(
-                          onPressed: _onCreateManualSave,
-                          icon: const Icon(Icons.add_circle_outline_rounded),
-                          label: const Text('Сохранить текущую игру'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                      ],
-
-                      if (_isLoading)
-                        const SizedBox.shrink()
-                      else if (_saves.isEmpty)
-                        _buildEmptySavesState()
-                      else
-                        ...sortedSlots.map((slot) {
-                          final save = _saves[slot]!;
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: _buildSaveCard(slot, save),
-                          );
-                        }),
                     ],
-                  ),
-                ),
 
-                // Кнопка «+ Новая игра» внизу экрана (макет N12)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () =>
-                          context.push(AppRoutePaths.chooseBusiness),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('+ Новая игра'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: AppSpacing.borderRadiusMd,
-                        ),
+                    if (_isLoading)
+                      const SizedBox.shrink()
+                    else if (_saves.isEmpty)
+                      _buildEmptySavesState()
+                    else
+                      ...sortedSlots.map((slot) {
+                        final save = _saves[slot]!;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                          child: _buildSaveCard(slot, save),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+
+              // Кнопка «+ Новая игра» внизу экрана (макет N12)
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      if (isDesktop) {
+                        context.go(AppRoutePaths.cases);
+                      } else {
+                        context.push(AppRoutePaths.chooseBusiness);
+                      }
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(
+                      isDesktop ? '+ Запустить новый кейс' : '+ Новая игра',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppSpacing.borderRadiusMd,
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
+            ],
+          );
+
+          return Scaffold(
+            body: SafeArea(
+              child: isDesktop
+                  ? Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 880),
+                        child: bodyColumn,
+                      ),
+                    )
+                  : bodyColumn,
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

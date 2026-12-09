@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../engine/accounting/statements.dart';
@@ -75,7 +76,32 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             backgroundColor: AppColors.background,
             body: Stack(
               children: [
-                const DesktopAnalyticsWorkspace(),
+                if (enterprise == null)
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Аналитика',
+                            style: AppTextStyles.headlineMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          EmptyState(
+                            icon: Icons.bar_chart_outlined,
+                            title: 'Предприятие не запущено',
+                            message:
+                                'Запустите учебный кейс или свободную лабораторию, чтобы формировать ОПиУ, CVP, ДДС, баланс и коэффициенты РБ.',
+                            actionLabel: 'Выбрать кейс',
+                            onAction: () => context.go(AppRoutePaths.cases),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  const DesktopAnalyticsWorkspace(),
                 // Сохраняем скрытый счётчик для регрессионных тестов ShellBranch
                 Opacity(
                   opacity: 0.0,

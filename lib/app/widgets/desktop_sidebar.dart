@@ -31,11 +31,13 @@ class DesktopSidebar extends StatelessWidget {
   const DesktopSidebar({
     required this.currentPath,
     this.compact = false,
+    this.isIdle = false,
     super.key,
   });
 
   final String currentPath;
   final bool compact;
+  final bool isIdle;
 
   static final List<_SidebarItem> _mainItems = [
     _SidebarItem(
@@ -139,7 +141,9 @@ class DesktopSidebar extends StatelessWidget {
                     _SidebarTile(
                       item: item,
                       compact: compact,
-                      selected: item.isActive(currentPath),
+                      selected: isIdle && currentPath == AppRoutePaths.home
+                          ? item.route == AppRoutePaths.cases
+                          : item.isActive(currentPath),
                       onTap: () => context.go(item.route),
                     ),
                     const SizedBox(height: AppSpacing.xs),

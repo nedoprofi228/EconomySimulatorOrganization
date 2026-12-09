@@ -128,64 +128,87 @@ class _ManagementPageState extends State<ManagementPage> {
     final canPop = Navigator.of(context).canPop();
 
     if (sim == null) {
+      final isDesktop = isDesktopLayout(context);
       return PopScope(
         canPop: canPop,
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
-            context.go(AppRoutePaths.simulator);
+            context.go(
+              isDesktop ? AppRoutePaths.cases : AppRoutePaths.simulator,
+            );
           }
         },
         child: Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Назад',
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(AppRoutePaths.simulator);
-                }
-              },
-            ),
-            title: const Text('Управление предприятием'),
-            actions: [
-              Opacity(
-                opacity: 0.0,
-                child: SizedBox(
-                  width: 0,
-                  height: 0,
-                  child: Text(_getScreenId(widget.initialTab)),
-                ),
-              ),
-              if (widget.autoOpenOrderSheet)
-                const Opacity(
-                  opacity: 0.0,
-                  child: SizedBox(
-                    width: 0,
-                    height: 0,
-                    child: Text('N21_order_sheet'),
+          appBar: isDesktop
+              ? null
+              : AppBar(
+                  leading: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Назад',
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppRoutePaths.simulator);
+                      }
+                    },
                   ),
+                  title: const Text('Управление предприятием'),
+                  actions: [
+                    Opacity(
+                      opacity: 0.0,
+                      child: SizedBox(
+                        width: 0,
+                        height: 0,
+                        child: Text(_getScreenId(widget.initialTab)),
+                      ),
+                    ),
+                    if (widget.autoOpenOrderSheet)
+                      const Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          width: 0,
+                          height: 0,
+                          child: Text('N21_order_sheet'),
+                        ),
+                      ),
+                    if (widget.autoOpenHireSheet)
+                      const Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          width: 0,
+                          height: 0,
+                          child: Text('N20_hire_sheet'),
+                        ),
+                      ),
+                  ],
                 ),
-              if (widget.autoOpenHireSheet)
-                const Opacity(
-                  opacity: 0.0,
-                  child: SizedBox(
-                    width: 0,
-                    height: 0,
-                    child: Text('N20_hire_sheet'),
-                  ),
-                ),
-            ],
-          ),
           body: Center(
-            child: EmptyState(
-              icon: Icons.storefront_outlined,
-              title: 'Предприятие не запущено',
-              message:
-                  'Запустите симуляцию предприятия для управления производством, ценами, закупками и персоналом',
-              actionLabel: 'В симулятор',
-              onAction: () => context.go(AppRoutePaths.simulator),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isDesktop) ...[
+                    const Text(
+                      'Управление предприятием',
+                      style: AppTextStyles.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  EmptyState(
+                    icon: Icons.storefront_outlined,
+                    title: 'Предприятие не запущено',
+                    message:
+                        'Запустите учебный кейс или свободную лабораторию для управления производством, ценами, закупками и персоналом.',
+                    actionLabel: isDesktop ? 'Выбрать кейс' : 'В симулятор',
+                    onAction: () => context.go(
+                      isDesktop ? AppRoutePaths.cases : AppRoutePaths.simulator,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -193,17 +216,49 @@ class _ManagementPageState extends State<ManagementPage> {
     }
 
     return BlocProvider(
+      key: ValueKey(identityHashCode(sim)),
       create: (context) =>
           ManagementCubit(simulation: sim, initialTab: widget.initialTab),
-      child: BlocBuilder<ManagementCubit, ManagementState>(
-        builder: (context, state) {
-          final cubit = context.read<ManagementCubit>();
-          final enterprise = sim.enterprise;
-          final autoOpenBadge = widget.autoOpenOrderSheet
-              ? 'N21_order_sheet'
-              : (widget.autoOpenHireSheet ? 'N20_hire_sheet' : null);
+      child: BlocListener<SimulationBloc, SimulationState>(
+        listenWhen: (prev, curr) => prev.revision != curr.revision,
+        listener: (context, _) {
+          if (identical(
+            context.read<ManagementCubit>().simulation,
+            context.read<SimulationBloc>().simulation,
+          )) {
+            context.read<ManagementCubit>().refreshPreview();
+          }
+        },
+        child: BlocBuilder<ManagementCubit, ManagementState>(
+          builder: (context, state) {
+            final cubit = context.read<ManagementCubit>();
+            final enterprise = sim.enterprise;
+            final autoOpenBadge = widget.autoOpenOrderSheet
+                ? 'N21_order_sheet'
+                : (widget.autoOpenHireSheet ? 'N20_hire_sheet' : null);
 
-          if (isDesktopLayout(context)) {
+            if (isDesktopLayout(context)) {
+              return PopScope(
+                canPop: canPop,
+                onPopInvokedWithResult: (didPop, result) {
+                  if (!didPop) {
+                    context.go(AppRoutePaths.simulator);
+                  }
+                },
+                child: Scaffold(
+                  backgroundColor: AppColors.background,
+                  body: DesktopManagementView(
+                    simulation: sim,
+                    state: state,
+                    cubit: cubit,
+                    tabContent: _buildTabContent(context, sim, state, cubit),
+                    screenId: _getScreenId(state.selectedTabIndex),
+                    autoOpenBadgeText: autoOpenBadge,
+                  ),
+                ),
+              );
+            }
+
             return PopScope(
               canPop: canPop,
               onPopInvokedWithResult: (didPop, result) {
@@ -212,165 +267,150 @@ class _ManagementPageState extends State<ManagementPage> {
                 }
               },
               child: Scaffold(
-                backgroundColor: AppColors.background,
-                body: DesktopManagementView(
-                  simulation: sim,
-                  state: state,
-                  cubit: cubit,
-                  tabContent: _buildTabContent(context, sim, state, cubit),
-                  screenId: _getScreenId(state.selectedTabIndex),
-                  autoOpenBadgeText: autoOpenBadge,
-                ),
-              ),
-            );
-          }
-
-          return PopScope(
-            canPop: canPop,
-            onPopInvokedWithResult: (didPop, result) {
-              if (!didPop) {
-                context.go(AppRoutePaths.simulator);
-              }
-            },
-            child: Scaffold(
-              appBar: AppBar(
-                leading: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Назад',
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go(AppRoutePaths.simulator);
-                    }
-                  },
-                ),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Управление предприятием',
-                      style: AppTextStyles.titleLarge,
-                    ),
-                    Text(
-                      '${enterprise.preset.enterpriseName} · ${formatSimDate(enterprise.currentDate)}',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
+                appBar: AppBar(
+                  leading: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Назад',
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppRoutePaths.simulator);
+                      }
+                    },
+                  ),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Управление предприятием',
+                        style: AppTextStyles.titleLarge,
+                      ),
+                      Text(
+                        '${enterprise.preset.enterpriseName} · ${formatSimDate(enterprise.currentDate)}',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    // Идентификатор экрана для автоматизированного тестирования навигации (T02)
+                    Opacity(
+                      opacity: 0.0,
+                      child: SizedBox(
+                        width: 0,
+                        height: 0,
+                        child: Text(_getScreenId(state.selectedTabIndex)),
                       ),
                     ),
+                    if (widget.autoOpenOrderSheet)
+                      const Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          width: 0,
+                          height: 0,
+                          child: Text('N21_order_sheet'),
+                        ),
+                      ),
+                    if (widget.autoOpenHireSheet)
+                      const Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          width: 0,
+                          height: 0,
+                          child: Text('N20_hire_sheet'),
+                        ),
+                      ),
                   ],
                 ),
-                actions: [
-                  // Идентификатор экрана для автоматизированного тестирования навигации (T02)
-                  Opacity(
-                    opacity: 0.0,
-                    child: SizedBox(
-                      width: 0,
-                      height: 0,
-                      child: Text(_getScreenId(state.selectedTabIndex)),
-                    ),
-                  ),
-                  if (widget.autoOpenOrderSheet)
-                    const Opacity(
-                      opacity: 0.0,
-                      child: SizedBox(
-                        width: 0,
-                        height: 0,
-                        child: Text('N21_order_sheet'),
+                body: Column(
+                  children: [
+                    // Горизонтальные чип-табы
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
                       ),
-                    ),
-                  if (widget.autoOpenHireSheet)
-                    const Opacity(
-                      opacity: 0.0,
-                      child: SizedBox(
-                        width: 0,
-                        height: 0,
-                        child: Text('N20_hire_sheet'),
-                      ),
-                    ),
-                ],
-              ),
-              body: Column(
-                children: [
-                  // Горизонтальные чип-табы
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    color: AppColors.surface,
-                    child: ChipTabs(
-                      items: _tabTitles,
-                      selectedIndex: state.selectedTabIndex,
-                      onSelected: cubit.selectTab,
-                    ),
-                  ),
-                  const Divider(height: 1, color: AppColors.divider),
-
-                  // Содержимое активного таба
-                  Expanded(child: _buildTabContent(context, sim, state, cubit)),
-
-                  // Фиксированная нижняя панель с кнопкой применения решений
-                  Container(
-                    decoration: const BoxDecoration(
                       color: AppColors.surface,
-                      border: Border(
-                        top: BorderSide(color: AppColors.cardBorder, width: 1),
+                      child: ChipTabs(
+                        items: _tabTitles,
+                        selectedIndex: state.selectedTabIndex,
+                        onSelected: cubit.selectTab,
                       ),
                     ),
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: ElevatedButton(
-                          onPressed: state.hasChanges
-                              ? () {
-                                  cubit.applyDecisions(simBloc);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Решения приняты и вступят в силу со следующего дня',
-                                      ),
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
-                                }
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.textOnPrimary,
-                            disabledBackgroundColor: AppColors.cardBorder,
-                            disabledForegroundColor: AppColors.textMuted,
-                            minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
+                    const Divider(height: 1, color: AppColors.divider),
+
+                    // Содержимое активного таба
+                    Expanded(
+                      child: _buildTabContent(context, sim, state, cubit),
+                    ),
+
+                    // Фиксированная нижняя панель с кнопкой применения решений
+                    Container(
+                      decoration: const BoxDecoration(
+                        color: AppColors.surface,
+                        border: Border(
+                          top: BorderSide(
+                            color: AppColors.cardBorder,
+                            width: 1,
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.check, size: 20),
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(
-                                'Применить со следующего дня',
-                                style: AppTextStyles.titleMedium.copyWith(
-                                  color: state.hasChanges
-                                      ? AppColors.textOnPrimary
-                                      : AppColors.textMuted,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        ),
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: ElevatedButton(
+                            onPressed: state.hasChanges
+                                ? () {
+                                    cubit.applyDecisions(simBloc);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Решения приняты и вступят в силу со следующего дня',
+                                        ),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.textOnPrimary,
+                              disabledBackgroundColor: AppColors.cardBorder,
+                              disabledForegroundColor: AppColors.textMuted,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                            ],
+                              elevation: 0,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.check, size: 20),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  'Применить со следующего дня',
+                                  style: AppTextStyles.titleMedium.copyWith(
+                                    color: state.hasChanges
+                                        ? AppColors.textOnPrimary
+                                        : AppColors.textMuted,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

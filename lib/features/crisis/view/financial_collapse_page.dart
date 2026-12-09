@@ -9,6 +9,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
@@ -76,33 +77,46 @@ class FinancialCollapsePage extends StatelessWidget {
             ],
           ),
           body: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    children: [
-                      // Баннер остановки симуляции и краха
-                      _buildCollapseBanner(overdueDebt),
-                      const SizedBox(height: AppSpacing.md),
+            child: Builder(
+              builder: (context) {
+                final column = Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        children: [
+                          // Баннер остановки симуляции и краха
+                          _buildCollapseBanner(overdueDebt),
+                          const SizedBox(height: AppSpacing.md),
 
-                      // График остатка денег на счёте
-                      _buildCashTrajectoryChart(),
-                      const SizedBox(height: AppSpacing.md),
+                          // График остатка денег на счёте
+                          _buildCashTrajectoryChart(),
+                          const SizedBox(height: AppSpacing.md),
 
-                      // Карточка хронологии кризиса
-                      _buildTimelineCard(),
-                      const SizedBox(height: AppSpacing.md),
+                          // Карточка хронологии кризиса
+                          _buildTimelineCard(),
+                          const SizedBox(height: AppSpacing.md),
 
-                      // Карточка причин и ссылка на урок
-                      _buildCausesCard(context),
-                    ],
-                  ),
-                ),
+                          // Карточка причин и ссылка на урок
+                          _buildCausesCard(context),
+                        ],
+                      ),
+                    ),
 
-                // Нижние кнопки действий
-                _buildBottomButtons(context),
-              ],
+                    // Нижние кнопки действий
+                    _buildBottomButtons(context),
+                  ],
+                );
+                if (isDesktopLayout(context)) {
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 880),
+                      child: column,
+                    ),
+                  );
+                }
+                return column;
+              },
             ),
           ),
         );
