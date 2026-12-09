@@ -38,7 +38,9 @@ const List<String> _russianWeekdays = [
 
 /// Экран «Календарь платежей» (макет N04_payment_calendar).
 class PaymentCalendarPage extends StatefulWidget {
-  const PaymentCalendarPage({super.key});
+  final bool embedded;
+
+  const PaymentCalendarPage({super.key, this.embedded = false});
 
   @override
   State<PaymentCalendarPage> createState() => _PaymentCalendarPageState();
@@ -104,6 +106,71 @@ class _PaymentCalendarPageState extends State<PaymentCalendarPage> {
       totalPenalties = totalPenalties + o.accumulatedPenalty;
     }
 
+    final body = SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        children: [
+          // 1. Прогноз ликвидности на 30 дней (F214)
+          _buildLiquidityForecastCard(enterprise, forecast),
+          const SizedBox(height: AppSpacing.md),
+
+          // 2. Предупреждение о просрочке (если есть)
+          if (overdueList.isNotEmpty) ...[
+            StatusBanner(
+              type: StatusBannerType.danger,
+              title: 'Внимание: есть просроченная задолженность!',
+              message:
+                  'Просрочено ${overdueList.length} платежей на сумму ${formatMoney(totalOverdue)}. '
+                  'Накопленная пеня: ${formatMoney(totalPenalties)}. '
+                  'Погасите задолженность для предотвращения банкротства (§9).',
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // 3. Панель переключения месяца
+          _buildMonthNavigator(curDate, displayDate, isCurrentMonth),
+          const SizedBox(height: AppSpacing.md),
+
+          // 4. Сводные KPI за выбранный месяц
+          _buildKpiSummaryRow(
+            availableCash: enterprise.availableCash,
+            totalMonth: totalMonthAmount,
+            paidMonth: paidMonthAmount,
+            remainingMonth: remainingMonthAmount,
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // 5. Вкладки фильтрации обязательств
+          ChipTabs(
+            items: _filters,
+            selectedIndex: _selectedFilterIndex,
+            onSelected: (idx) => setState(() => _selectedFilterIndex = idx),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // 6. Список обязательств с группировкой по дням месяца
+          if (filteredItems.isEmpty)
+            const EmptyState(
+              icon: Icons.event_available,
+              title: 'Нет платежей',
+              message:
+                  'В выбранной категории нет обязательств на указанный месяц.',
+            )
+          else
+            ..._buildGroupedDays(context, filteredItems, year, month),
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // 7. Обучающая справка по календарю и нормам РБ
+          _buildEducationalSection(),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+      ),
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: PageHeader(
@@ -133,70 +200,7 @@ class _PaymentCalendarPageState extends State<PaymentCalendarPage> {
           ],
         ),
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm,
-          ),
-          children: [
-            // 1. Прогноз ликвидности на 30 дней (F214)
-            _buildLiquidityForecastCard(enterprise, forecast),
-            const SizedBox(height: AppSpacing.md),
-
-            // 2. Предупреждение о просрочке (если есть)
-            if (overdueList.isNotEmpty) ...[
-              StatusBanner(
-                type: StatusBannerType.danger,
-                title: 'Внимание: есть просроченная задолженность!',
-                message:
-                    'Просрочено ${overdueList.length} платежей на сумму ${formatMoney(totalOverdue)}. '
-                    'Накопленная пеня: ${formatMoney(totalPenalties)}. '
-                    'Погасите задолженность для предотвращения банкротства (§9).',
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-
-            // 3. Панель переключения месяца
-            _buildMonthNavigator(curDate, displayDate, isCurrentMonth),
-            const SizedBox(height: AppSpacing.md),
-
-            // 4. Сводные KPI за выбранный месяц
-            _buildKpiSummaryRow(
-              availableCash: enterprise.availableCash,
-              totalMonth: totalMonthAmount,
-              paidMonth: paidMonthAmount,
-              remainingMonth: remainingMonthAmount,
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 5. Вкладки фильтрации обязательств
-            ChipTabs(
-              items: _filters,
-              selectedIndex: _selectedFilterIndex,
-              onSelected: (idx) => setState(() => _selectedFilterIndex = idx),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 6. Список обязательств с группировкой по дням месяца
-            if (filteredItems.isEmpty)
-              const EmptyState(
-                icon: Icons.event_available,
-                title: 'Нет платежей',
-                message:
-                    'В выбранной категории нет обязательств на указанный месяц.',
-              )
-            else
-              ..._buildGroupedDays(context, filteredItems, year, month),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // 7. Обучающая справка по календарю и нормам РБ
-            _buildEducationalSection(),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
-      ),
+      body: body,
     );
   }
 

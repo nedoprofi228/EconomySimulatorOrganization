@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/section_card.dart';
@@ -22,7 +23,9 @@ import '../widgets/product_efficiency_card.dart';
 
 /// Экран «Экономическая эффективность» (E03).
 class EfficiencyPage extends StatefulWidget {
-  const EfficiencyPage({super.key});
+  final bool embedded;
+
+  const EfficiencyPage({super.key, this.embedded = false});
 
   @override
   State<EfficiencyPage> createState() => _EfficiencyPageState();
@@ -51,14 +54,16 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
         final enterprise = sim?.enterprise;
 
         if (enterprise == null) {
+          const empty = EmptyState(
+            icon: Icons.analytics_outlined,
+            title: 'Симуляция не запущена',
+            description:
+                'Запустите предприятие, чтобы рассчитать показатели эффективности.',
+          );
+          if (widget.embedded) return empty;
           return Scaffold(
             appBar: AppBar(title: const Text('Экономическая эффективность')),
-            body: const EmptyState(
-              icon: Icons.analytics_outlined,
-              title: 'Симуляция не запущена',
-              description:
-                  'Запустите предприятие, чтобы рассчитать показатели эффективности.',
-            ),
+            body: empty,
           );
         }
 
@@ -79,6 +84,88 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
         final periodLabel = report.isClosedMonth
             ? '${formatSimMonthYear(report.to)} · Закрыт'
             : '${formatSimMonthYear(report.to)} (MTD · ${report.periodDays} дн.)';
+
+        final desktop = isDesktopLayout(context);
+        final categoryWidgets = switch (_selectedCategory) {
+          0 => _buildProfitabilityTab(context, report),
+          1 => _buildResourcesTab(context, report),
+          2 => _buildWorkingCapitalTab(context, report),
+          3 => _buildLaborTab(context, report),
+          4 => _buildSolvencyTab(context, report),
+          5 => _buildProductsTab(context, report),
+          _ => _buildProfitabilityTab(context, report),
+        };
+
+        final bodyContent = SafeArea(
+          child: desktop
+              ? _buildDesktopBody(
+                  context: context,
+                  report: report,
+                  periodLabel: periodLabel,
+                  currentPeriodIndex: currentPeriodIndex,
+                  totalPeriods: totalPeriods,
+                  categoryWidgets: categoryWidgets,
+                )
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: ChipTabs(
+                        items: _categories,
+                        selectedIndex: _selectedCategory,
+                        onSelected: (index) {
+                          setState(() {
+                            _selectedCategory = index;
+                          });
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: PeriodSelectorCard(
+                        periodLabel: periodLabel,
+                        onPrevious: currentPeriodIndex > 0
+                            ? () {
+                                setState(() {
+                                  _selectedMonthOffset--;
+                                });
+                              }
+                            : null,
+                        onNext: currentPeriodIndex < totalPeriods - 1
+                            ? () {
+                                setState(() {
+                                  _selectedMonthOffset++;
+                                });
+                              }
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Expanded(
+                      child: ListView(
+                        key: ValueKey(_selectedCategory),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.xs,
+                        ),
+                        children: [
+                          ...categoryWidgets,
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        );
+
+        if (widget.embedded) {
+          return bodyContent;
+        }
 
         return Scaffold(
           appBar: AppBar(
@@ -103,71 +190,105 @@ class _EfficiencyPageState extends State<EfficiencyPage> {
               ],
             ),
           ),
-          body: SafeArea(
-            child: Column(
+          body: bodyContent,
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopBody({
+    required BuildContext context,
+    required EfficiencyReport report,
+    required String periodLabel,
+    required int currentPeriodIndex,
+    required int totalPeriods,
+    required List<Widget> categoryWidgets,
+  }) {
+    final cards = categoryWidgets.where((w) => w is! SizedBox).toList();
+    final leftCards = <Widget>[];
+    final rightCards = <Widget>[];
+    for (var i = 0; i < cards.length; i++) {
+      if (i.isEven) {
+        leftCards.add(cards[i]);
+      } else {
+        rightCards.add(cards[i]);
+      }
+    }
+
+    return Padding(
+      key: const Key('desktop_efficiency_layout'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ChipTabs(
+                  items: _categories,
+                  selectedIndex: _selectedCategory,
+                  onSelected: (index) {
+                    setState(() {
+                      _selectedCategory = index;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              SizedBox(
+                width: 320,
+                child: PeriodSelectorCard(
+                  periodLabel: periodLabel,
+                  onPrevious: currentPeriodIndex > 0
+                      ? () {
+                          setState(() {
+                            _selectedMonthOffset--;
+                          });
+                        }
+                      : null,
+                  onNext: currentPeriodIndex < totalPeriods - 1
+                      ? () {
+                          setState(() {
+                            _selectedMonthOffset++;
+                          });
+                        }
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Expanded(
+            child: Row(
+              key: ValueKey(_selectedCategory),
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: ChipTabs(
-                    items: _categories,
-                    selectedIndex: _selectedCategory,
-                    onSelected: (index) {
-                      setState(() {
-                        _selectedCategory = index;
-                      });
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: PeriodSelectorCard(
-                    periodLabel: periodLabel,
-                    onPrevious: currentPeriodIndex > 0
-                        ? () {
-                            setState(() {
-                              _selectedMonthOffset--;
-                            });
-                          }
-                        : null,
-                    onNext: currentPeriodIndex < totalPeriods - 1
-                        ? () {
-                            setState(() {
-                              _selectedMonthOffset++;
-                            });
-                          }
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
                 Expanded(
-                  child: ListView(
-                    key: ValueKey(_selectedCategory),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.xs,
-                    ),
-                    children: [
-                      ...switch (_selectedCategory) {
-                        0 => _buildProfitabilityTab(context, report),
-                        1 => _buildResourcesTab(context, report),
-                        2 => _buildWorkingCapitalTab(context, report),
-                        3 => _buildLaborTab(context, report),
-                        4 => _buildSolvencyTab(context, report),
-                        5 => _buildProductsTab(context, report),
-                        _ => _buildProfitabilityTab(context, report),
-                      },
-                      const SizedBox(height: AppSpacing.xxl),
-                    ],
+                  flex: 48,
+                  child: ListView.separated(
+                    itemCount: leftCards.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (_, i) => leftCards[i],
                   ),
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  flex: 52,
+                  child: rightCards.isEmpty
+                      ? const SizedBox.shrink()
+                      : ListView.separated(
+                          itemCount: rightCards.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.md),
+                          itemBuilder: (_, i) => rightCards[i],
+                        ),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 

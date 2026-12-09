@@ -17,7 +17,9 @@ import '../../simulation/bloc/simulation_bloc.dart';
 
 /// Экран "История решений" (макет N09_decision_history).
 class DecisionHistoryPage extends StatefulWidget {
-  const DecisionHistoryPage({super.key});
+  final bool embedded;
+
+  const DecisionHistoryPage({super.key, this.embedded = false});
 
   @override
   State<DecisionHistoryPage> createState() => _DecisionHistoryPageState();
@@ -54,6 +56,64 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
           };
         }).toList();
 
+        final body = SafeArea(
+          child: Column(
+            children: [
+              // Фильтры
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ChipTabs(
+                    items: const [
+                      'Все решения',
+                      'Цены',
+                      'Производство',
+                      'Финансы',
+                    ],
+                    selectedIndex: _selectedCategoryIndex,
+                    onSelected: (idx) {
+                      setState(() {
+                        _selectedCategoryIndex = idx;
+                      });
+                    },
+                  ),
+                ),
+              ),
+
+              // Список решений или EmptyState
+              Expanded(
+                child: filteredItems.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.history,
+                        title: 'Решений пока нет',
+                        description:
+                            'Здесь будет сохраняться хронология всех принятых управленческих решений и их результатов.',
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.sm,
+                        ),
+                        itemCount: filteredItems.length,
+                        itemBuilder: (context, index) {
+                          final item = filteredItems[index];
+                          final isFirst = index == 0;
+                          final isLast = index == filteredItems.length - 1;
+
+                          return _buildTimelineCard(item, isFirst, isLast);
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+
+        if (widget.embedded) return body;
+
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -83,61 +143,7 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
               ),
             ],
           ),
-          body: SafeArea(
-            child: Column(
-              children: [
-                // Фильтры
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ChipTabs(
-                      items: const [
-                        'Все решения',
-                        'Цены',
-                        'Производство',
-                        'Финансы',
-                      ],
-                      selectedIndex: _selectedCategoryIndex,
-                      onSelected: (idx) {
-                        setState(() {
-                          _selectedCategoryIndex = idx;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-
-                // Список решений или EmptyState
-                Expanded(
-                  child: filteredItems.isEmpty
-                      ? const EmptyState(
-                          icon: Icons.history,
-                          title: 'Решений пока нет',
-                          description:
-                              'Здесь будет сохраняться хронология всех принятых управленческих решений и их результатов.',
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
-                            vertical: AppSpacing.sm,
-                          ),
-                          itemCount: filteredItems.length,
-                          itemBuilder: (context, index) {
-                            final item = filteredItems[index];
-                            final isFirst = index == 0;
-                            final isLast = index == filteredItems.length - 1;
-
-                            return _buildTimelineCard(item, isFirst, isLast);
-                          },
-                        ),
-                ),
-              ],
-            ),
-          ),
+          body: body,
         );
       },
     );

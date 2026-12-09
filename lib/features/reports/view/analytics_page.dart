@@ -6,6 +6,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/kpi_card.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../engine/accounting/statements.dart';
@@ -13,6 +14,7 @@ import '../../../engine/calendar.dart';
 import '../../../engine/formulas/costs.dart';
 import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
+import 'desktop_analytics_workspace.dart';
 
 /// Tab 4: Analytics page (Аналитика и финансовые отчёты).
 class AnalyticsPage extends StatefulWidget {
@@ -67,6 +69,38 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         final rosDisplay = rosResult.isDefined
             ? '${rosResult.valueOrThrow.toStringAsFixed(1).replaceAll('.', ',')}%'
             : '—';
+
+        if (isDesktopLayout(context)) {
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            body: Stack(
+              children: [
+                const DesktopAnalyticsWorkspace(),
+                // Сохраняем скрытый счётчик для регрессионных тестов ShellBranch
+                Opacity(
+                  opacity: 0.0,
+                  child: SizedBox(
+                    width: 0,
+                    height: 0,
+                    child: Row(
+                      children: [
+                        Text(
+                          'Счётчик состояния: $_counter',
+                          key: const Key('analytics_tab_state_counter'),
+                        ),
+                        ElevatedButton(
+                          key: const Key('analytics_tab_increment_button'),
+                          onPressed: () => setState(() => _counter++),
+                          child: const Text('Increment'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(

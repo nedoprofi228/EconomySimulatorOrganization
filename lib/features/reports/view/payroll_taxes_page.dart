@@ -14,7 +14,9 @@ import '../../simulation/bloc/simulation_bloc.dart';
 
 /// Экран "Зарплата и налоги" (макет N03_payroll_taxes).
 class PayrollTaxesPage extends StatelessWidget {
-  const PayrollTaxesPage({super.key});
+  final bool embedded;
+
+  const PayrollTaxesPage({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +86,348 @@ class PayrollTaxesPage extends StatelessWidget {
         final vatPayable = Money.fromByn(4029.68);
         final profitTax = Money.fromByn(667.00);
 
+        final body = SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              // Карточка "Расчётная ведомость"
+              SectionCard(
+                title: 'Расчётная ведомость',
+                trailing: Text(
+                  'Br · ${formatSimMonthYear(currentDate).toLowerCase()}',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        columnSpacing: 16,
+                        horizontalMargin: 4,
+                        headingRowHeight: 36,
+                        dataRowMinHeight: 32,
+                        dataRowMaxHeight: 40,
+                        columns: const [
+                          DataColumn(
+                            label: Text(
+                              'Сотрудник',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(
+                              'Оклад',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(
+                              'Начислено',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(
+                              'Подоходный 13%',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(
+                              'ФСЗН 1%',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                          DataColumn(
+                            numeric: true,
+                            label: Text(
+                              'К выплате',
+                              style: AppTextStyles.labelSmall,
+                            ),
+                          ),
+                        ],
+                        rows: [
+                          ...payrollRows.map((item) {
+                            return DataRow(
+                              cells: [
+                                DataCell(
+                                  Text(
+                                    item.name,
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatMoney(
+                                      item.baseSalary,
+                                      showKopecks: false,
+                                      symbol: '',
+                                    ),
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatMoney(
+                                      item.accrued,
+                                      showKopecks: false,
+                                      symbol: '',
+                                    ),
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatMoney(
+                                      item.incomeTax,
+                                      showKopecks: false,
+                                      symbol: '',
+                                    ),
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatMoney(
+                                      item.fszn1,
+                                      showKopecks: false,
+                                      symbol: '',
+                                    ),
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    formatMoney(
+                                      item.netSalary,
+                                      showKopecks: false,
+                                      symbol: '',
+                                    ),
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                          // Строка Итого
+                          DataRow(
+                            color: WidgetStateProperty.all(
+                              AppColors.primaryLight,
+                            ),
+                            cells: [
+                              DataCell(
+                                Text(
+                                  'Итого',
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  formatMoney(
+                                    totalGross,
+                                    showKopecks: false,
+                                    symbol: '',
+                                  ),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  formatMoney(
+                                    totalGross,
+                                    showKopecks: false,
+                                    symbol: '',
+                                  ),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  formatMoney(
+                                    totalIncomeTax,
+                                    showKopecks: false,
+                                    symbol: '',
+                                  ),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  formatMoney(
+                                    totalFszn1,
+                                    showKopecks: false,
+                                    symbol: '',
+                                  ),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  formatMoney(
+                                    totalNetSalary,
+                                    showKopecks: false,
+                                    symbol: '',
+                                  ),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'К выплате за месяц, до учёта аванса.',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Карточка "Взносы нанимателя"
+              SectionCard(
+                title: 'Взносы нанимателя',
+                child: Column(
+                  children: [
+                    _buildRow('ФСЗН · 34%', employerFszn),
+                    _buildRow('Белгосстрах · 0,6%', belgossstrah),
+                    const Divider(height: AppSpacing.sm),
+                    _buildHighlightRow(
+                      'Итого · 34,6%',
+                      totalEmployerContributions,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Карточка "Налоги предприятия"
+              SectionCard(
+                title: 'Налоги предприятия',
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'НДС к уплате',
+                                  style: AppTextStyles.bodyMedium,
+                                ),
+                                Text(
+                                  'I квартал · до 22 апреля',
+                                  style: AppTextStyles.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '≈ ${formatMoney(vatPayable)}',
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const Text(
+                                  'Оценка по эталону',
+                                  style: AppTextStyles.labelSmall,
+                                  textAlign: TextAlign.end,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: AppSpacing.md),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Налог на прибыль · 20%',
+                                  style: AppTextStyles.bodyMedium,
+                                ),
+                                Text(
+                                  'Уплата по итогам квартала',
+                                  style: AppTextStyles.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  formatMoney(profitTax),
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const Text(
+                                  'Начислено за апрель',
+                                  style: AppTextStyles.labelSmall,
+                                  textAlign: TextAlign.end,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxl),
+            ],
+          ),
+        );
+        if (embedded) return body;
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -125,347 +469,7 @@ class PayrollTaxesPage extends StatelessWidget {
               ),
             ],
           ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                // Карточка "Расчётная ведомость"
-                SectionCard(
-                  title: 'Расчётная ведомость',
-                  trailing: Text(
-                    'Br · ${formatSimMonthYear(currentDate).toLowerCase()}',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columnSpacing: 16,
-                          horizontalMargin: 4,
-                          headingRowHeight: 36,
-                          dataRowMinHeight: 32,
-                          dataRowMaxHeight: 40,
-                          columns: const [
-                            DataColumn(
-                              label: Text(
-                                'Сотрудник',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                            DataColumn(
-                              numeric: true,
-                              label: Text(
-                                'Оклад',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                            DataColumn(
-                              numeric: true,
-                              label: Text(
-                                'Начислено',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                            DataColumn(
-                              numeric: true,
-                              label: Text(
-                                'Подоходный 13%',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                            DataColumn(
-                              numeric: true,
-                              label: Text(
-                                'ФСЗН 1%',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                            DataColumn(
-                              numeric: true,
-                              label: Text(
-                                'К выплате',
-                                style: AppTextStyles.labelSmall,
-                              ),
-                            ),
-                          ],
-                          rows: [
-                            ...payrollRows.map((item) {
-                              return DataRow(
-                                cells: [
-                                  DataCell(
-                                    Text(
-                                      item.name,
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      formatMoney(
-                                        item.baseSalary,
-                                        showKopecks: false,
-                                        symbol: '',
-                                      ),
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      formatMoney(
-                                        item.accrued,
-                                        showKopecks: false,
-                                        symbol: '',
-                                      ),
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      formatMoney(
-                                        item.incomeTax,
-                                        showKopecks: false,
-                                        symbol: '',
-                                      ),
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      formatMoney(
-                                        item.fszn1,
-                                        showKopecks: false,
-                                        symbol: '',
-                                      ),
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      formatMoney(
-                                        item.netSalary,
-                                        showKopecks: false,
-                                        symbol: '',
-                                      ),
-                                      style: AppTextStyles.bodySmall,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }),
-                            // Строка Итого
-                            DataRow(
-                              color: WidgetStateProperty.all(
-                                AppColors.primaryLight,
-                              ),
-                              cells: [
-                                DataCell(
-                                  Text(
-                                    'Итого',
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    formatMoney(
-                                      totalGross,
-                                      showKopecks: false,
-                                      symbol: '',
-                                    ),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    formatMoney(
-                                      totalGross,
-                                      showKopecks: false,
-                                      symbol: '',
-                                    ),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    formatMoney(
-                                      totalIncomeTax,
-                                      showKopecks: false,
-                                      symbol: '',
-                                    ),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    formatMoney(
-                                      totalFszn1,
-                                      showKopecks: false,
-                                      symbol: '',
-                                    ),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    formatMoney(
-                                      totalNetSalary,
-                                      showKopecks: false,
-                                      symbol: '',
-                                    ),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'К выплате за месяц, до учёта аванса.',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // Карточка "Взносы нанимателя"
-                SectionCard(
-                  title: 'Взносы нанимателя',
-                  child: Column(
-                    children: [
-                      _buildRow('ФСЗН · 34%', employerFszn),
-                      _buildRow('Белгосстрах · 0,6%', belgossstrah),
-                      const Divider(height: AppSpacing.sm),
-                      _buildHighlightRow(
-                        'Итого · 34,6%',
-                        totalEmployerContributions,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // Карточка "Налоги предприятия"
-                SectionCard(
-                  title: 'Налоги предприятия',
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'НДС к уплате',
-                                    style: AppTextStyles.bodyMedium,
-                                  ),
-                                  Text(
-                                    'I квартал · до 22 апреля',
-                                    style: AppTextStyles.labelSmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '≈ ${formatMoney(vatPayable)}',
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const Text(
-                                    'Оценка по эталону',
-                                    style: AppTextStyles.labelSmall,
-                                    textAlign: TextAlign.end,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: AppSpacing.md),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Налог на прибыль · 20%',
-                                    style: AppTextStyles.bodyMedium,
-                                  ),
-                                  Text(
-                                    'Уплата по итогам квартала',
-                                    style: AppTextStyles.labelSmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    formatMoney(profitTax),
-                                    style: AppTextStyles.titleSmall.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const Text(
-                                    'Начислено за апрель',
-                                    style: AppTextStyles.labelSmall,
-                                    textAlign: TextAlign.end,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
-            ),
-          ),
+          body: body,
         );
       },
     );
