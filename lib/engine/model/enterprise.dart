@@ -272,6 +272,9 @@ class Enterprise {
   /// День окончания санкции предоплаты по поставщику материала (dayIndex) (§3.5).
   final Map<String, int> supplierPrepayPenaltyUntilDay;
 
+  /// Идентификатор активного учебного кейса (null для свободной лаборатории, §4).
+  String? activeCaseId;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -354,6 +357,7 @@ class Enterprise {
     this.bakerFatigue = 0.0,
     Map<String, int>? dailyDefectQty,
     Map<String, int>? supplierPrepayPenaltyUntilDay,
+    this.activeCaseId,
     List<LoanState>? loans,
     List<PendingHire>? pendingHires,
     int? nextEmployeeId,
@@ -1053,6 +1057,7 @@ class Enterprise {
         supplierPrepayPenaltyUntilDay.entries.toList()
           ..sort((a, b) => a.key.compareTo(b.key)),
       ),
+    if (activeCaseId != null) 'activeCaseId': activeCaseId,
   };
 
   factory Enterprise.fromJson(
@@ -1496,6 +1501,7 @@ class Enterprise {
       supplierPrepayPenaltyUntilDay: _parseIntMap(
         json['supplierPrepayPenaltyUntilDay'],
       ),
+      activeCaseId: json['activeCaseId'] as String?,
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

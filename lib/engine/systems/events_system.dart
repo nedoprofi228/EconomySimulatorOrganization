@@ -31,6 +31,7 @@ class EventsSystem implements SimulationSubsystem {
   final List<ScheduledEffectItem> scheduledEffects;
   final List<TemporaryEffectItem> temporaryEffects;
   final List<EventHistoryEntry> history;
+  final Map<String, int> forcedEventDays;
 
   EventsSystem({
     this.pendingEvent,
@@ -39,11 +40,13 @@ class EventsSystem implements SimulationSubsystem {
     List<ScheduledEffectItem>? scheduledEffects,
     List<TemporaryEffectItem>? temporaryEffects,
     List<EventHistoryEntry>? history,
+    Map<String, int>? forcedEventDays,
     List<EventDefinition>? definitions,
   }) : lastFiredDay = lastFiredDay ?? {},
        scheduledEffects = scheduledEffects ?? [],
        temporaryEffects = temporaryEffects ?? [],
-       history = history ?? [] {
+       history = history ?? [],
+       forcedEventDays = forcedEventDays ?? {} {
     if (definitions != null) {
       for (final def in definitions) {
         _definitions[def.id] = def;
@@ -100,6 +103,16 @@ class EventsSystem implements SimulationSubsystem {
     final candidates = <EventDefinition>[];
 
     for (final def in sortedDefs) {
+      // Гарантированный триггер события в учебном кейсе (D05)
+      final forcedDay = forcedEventDays[def.id];
+      if (forcedDay != null &&
+          dayIndex >= forcedDay &&
+          !lastFiredDay.containsKey(def.id) &&
+          def.condition(enterprise)) {
+        candidates.add(def);
+        continue;
+      }
+
       // 5.1. Проверка minDay
       if (dayIndex < def.minDay) continue;
 
@@ -693,6 +706,7 @@ class EventsSystem implements SimulationSubsystem {
     if (temporaryEffects.isNotEmpty)
       'temporaryEffects': temporaryEffects.map((t) => t.toJson()).toList(),
     if (history.isNotEmpty) 'history': history.map((h) => h.toJson()).toList(),
+    if (forcedEventDays.isNotEmpty) 'forcedEventDays': forcedEventDays,
   };
 
   factory EventsSystem.fromJson(
@@ -722,6 +736,14 @@ class EventsSystem implements SimulationSubsystem {
         .map((h) => EventHistoryEntry.fromJson(h as Map<String, dynamic>))
         .toList();
 
+    final forced = <String, int>{};
+    if (json.containsKey('forcedEventDays')) {
+      for (final e
+          in (json['forcedEventDays'] as Map<String, dynamic>).entries) {
+        forced[e.key] = e.value as int;
+      }
+    }
+
     return EventsSystem(
       pendingEvent: pending,
       lastFiredDay: fired,
@@ -729,6 +751,7 @@ class EventsSystem implements SimulationSubsystem {
       scheduledEffects: sched,
       temporaryEffects: temp,
       history: hist,
+      forcedEventDays: forced,
       definitions: definitions,
     );
   }

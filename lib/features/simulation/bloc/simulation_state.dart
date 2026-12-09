@@ -2,6 +2,9 @@ import 'package:equatable/equatable.dart';
 import '../../../engine/accounting/accounts.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/calendar.dart';
+import '../../../engine/cases/case_definition.dart';
+import '../../../engine/cases/case_evaluator.dart';
+import '../../../engine/cases/cases_catalog.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
@@ -74,6 +77,7 @@ class SimView extends Equatable {
   final BakeryPipelineSnapshot? pipelineSnapshot;
   final List<PulseSignal> pulseSignals;
   final String weatherLabel;
+  final CaseEvaluationResult? caseEvaluation;
 
   const SimView({
     required this.date,
@@ -115,6 +119,7 @@ class SimView extends Equatable {
     this.pipelineSnapshot,
     this.pulseSignals = const [],
     this.weatherLabel = 'Обычная погода',
+    this.caseEvaluation,
   });
 
   static String _shortMonthLabel(int month) => switch (month) {
@@ -307,6 +312,11 @@ class SimView extends Equatable {
       WeatherType.normal => 'Обычная погода',
     };
 
+    final activeCaseDef = CasesCatalog.findById(ent.activeCaseId);
+    final caseEvaluation = activeCaseDef != null
+        ? evaluateCase(ent, activeCaseDef)
+        : null;
+
     return SimView(
       date: ent.currentDate,
       dayProgress: dayProgress,
@@ -347,6 +357,7 @@ class SimView extends Equatable {
       pipelineSnapshot: pipelineSnapshot,
       pulseSignals: pulseSignals,
       weatherLabel: weatherLabel,
+      caseEvaluation: caseEvaluation,
     );
   }
 
@@ -377,6 +388,9 @@ class SimView extends Equatable {
     estimatedFullMonthProfit,
     pulseSignals.length,
     weatherLabel,
+    caseEvaluation?.caseDefinition.id,
+    caseEvaluation?.achievedCount,
+    caseEvaluation?.isTermCompleted,
   ];
 }
 

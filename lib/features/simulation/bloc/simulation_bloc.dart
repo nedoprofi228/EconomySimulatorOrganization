@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/format/money_format.dart';
 import '../../../core/storage/save_storage.dart';
+import '../../../engine/cases/cases_catalog.dart';
 import '../../../engine/crisis/anticrisis_applier.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
@@ -70,6 +71,8 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     on<ReplayFromMonthRequested>(_onReplayFromMonthRequested);
     on<ApplyAnticrisisMeasures>(_onApplyAnticrisisMeasures);
     on<AppLifecyclePaused>(_onAppLifecyclePaused);
+    on<CaseStarted>(_onCaseStarted);
+    on<ExitCaseToSandboxRequested>(_onExitCaseToSandboxRequested);
     on<Ticked>(_onTicked);
 
     _startTicker();
@@ -118,6 +121,46 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
         speed: 1,
         lastSpeed: 1,
         view: SimView.fromSimulation(_simulation!),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  Future<void> _onCaseStarted(
+    CaseStarted event,
+    Emitter<SimulationState> emit,
+  ) async {
+    _accumulatedVirtualDays = 0.0;
+    _dayProgress = 0.0;
+
+    _simulation = createSimulationForCase(
+      event.caseDefinition,
+      difficulty: event.difficulty,
+      seed: event.seed,
+      baseSettings: event.baseSettings,
+    );
+    defaultCurrencySymbol = _simulation!.enterprise.settings.currency.symbol;
+
+    emit(
+      SimulationState(
+        status: SimulationStatus.running,
+        speed: 1,
+        lastSpeed: 1,
+        view: SimView.fromSimulation(_simulation!),
+        revision: state.revision + 1,
+      ),
+    );
+  }
+
+  void _onExitCaseToSandboxRequested(
+    ExitCaseToSandboxRequested event,
+    Emitter<SimulationState> emit,
+  ) {
+    if (_simulation == null) return;
+    _simulation!.enterprise.activeCaseId = null;
+    emit(
+      state.copyWith(
+        view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
         revision: state.revision + 1,
       ),
     );
@@ -176,6 +219,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       monthlySnapshots: _simulation!.monthlySnapshots,
       pendingEvent: _simulation!.pendingEvent?.toJson(),
       title: event.title ?? 'Пекарня «Успех»',
+      activeCaseId: _simulation!.enterprise.activeCaseId,
     );
     await _saveStorage.saveGame(event.slot, save);
     emit(state.copyWith(revision: state.revision + 1, activeSlot: event.slot));
@@ -539,12 +583,26 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       );
     }
 
-    if (crossedMonth && targetMode == 'monthEnd') {
-      return const _StepCheckOutcome(
-        status: SimulationStatus.paused,
-        needsAutosave: true,
-        shouldBreakLoop: true,
+    if (crossedMonth) {
+      final activeCaseDef = CasesCatalog.findById(
+        _simulation!.enterprise.activeCaseId,
       );
+      if (activeCaseDef != null &&
+          _simulation!.enterprise.monthlyReports.length ==
+              activeCaseDef.durationMonths) {
+        return const _StepCheckOutcome(
+          status: SimulationStatus.paused,
+          needsAutosave: true,
+          shouldBreakLoop: true,
+        );
+      }
+      if (targetMode == 'monthEnd') {
+        return const _StepCheckOutcome(
+          status: SimulationStatus.paused,
+          needsAutosave: true,
+          shouldBreakLoop: true,
+        );
+      }
     }
 
     return _StepCheckOutcome(
@@ -569,6 +627,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       monthlySnapshots: _simulation!.monthlySnapshots,
       pendingEvent: _simulation!.pendingEvent?.toJson(),
       title: 'Пекарня «Успех»',
+      activeCaseId: _simulation!.enterprise.activeCaseId,
     );
     await _saveStorage.saveGame(SaveStorage.autosaveSlot, save);
   }

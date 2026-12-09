@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
+import '../../../engine/cases/case_definition.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/settings/realism_settings.dart';
 import '../../../engine/settings/sim_settings.dart';
 
 /// Базовый класс событий [SimulationBloc] (ARCHITECTURE.md §4).
@@ -162,4 +164,32 @@ class ApplyAnticrisisMeasures extends SimulationEvent {
 /// Пауза жизненного цикла приложения (сворачивание) — триггер автосохранения.
 class AppLifecyclePaused extends SimulationEvent {
   const AppLifecyclePaused();
+}
+
+/// Запуск учебного кейса с заданной сложностью и сидом (D05).
+class CaseStarted extends SimulationEvent {
+  final CaseDefinition caseDefinition;
+  final SimDifficulty? difficulty;
+  final int seed;
+  final SimSettings? baseSettings;
+
+  const CaseStarted({
+    required this.caseDefinition,
+    this.difficulty,
+    this.seed = 42,
+    this.baseSettings,
+  });
+
+  @override
+  List<Object?> get props => [
+    caseDefinition.id,
+    difficulty,
+    seed,
+    baseSettings,
+  ];
+}
+
+/// Перевод активного кейса в свободную лабораторию (после завершения срока).
+class ExitCaseToSandboxRequested extends SimulationEvent {
+  const ExitCaseToSandboxRequested();
 }

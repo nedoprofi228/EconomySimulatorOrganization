@@ -38,6 +38,9 @@ class SimulationSave {
   /// Пользовательское или стандартное название сохранения (например, 'Пекарня «Успех»' или 'До повышения цен').
   final String? title;
 
+  /// Идентификатор учебного кейса, если симуляция запущена в режиме кейса.
+  final String? activeCaseId;
+
   const SimulationSave({
     this.formatVersion = 1,
     required this.presetId,
@@ -50,6 +53,7 @@ class SimulationSave {
     this.monthlySnapshots = const [],
     this.pendingEvent,
     this.title,
+    this.activeCaseId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -64,6 +68,7 @@ class SimulationSave {
     'monthlySnapshots': monthlySnapshots,
     if (pendingEvent != null) 'pendingEvent': pendingEvent,
     if (title != null) 'title': title,
+    if (activeCaseId != null) 'activeCaseId': activeCaseId,
   };
 
   factory SimulationSave.fromJson(Map<String, dynamic> json) {
@@ -83,6 +88,7 @@ class SimulationSave {
           .toList(),
       pendingEvent: json['pendingEvent'] as Map<String, dynamic>?,
       title: json['title'] as String?,
+      activeCaseId: json['activeCaseId'] as String?,
     );
   }
 }
