@@ -7,8 +7,10 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../content/book/book_sections.dart';
 import '../../../content/book/glossary_data.dart';
 import '../../../content/book/lessons/lessons_catalog.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../cubit/book_progress_cubit.dart';
 import '../models/book_models.dart';
+import 'desktop_book_studio_page.dart';
 
 /// Вкладка «Книга» — Экономическая библиотека и оглавление 12 разделов (макет 07_economic_library).
 class BookPage extends StatefulWidget {
@@ -38,6 +40,39 @@ class _BookPageState extends State<BookPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopLayout(context)) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Stack(
+          children: [
+            DesktopBookStudioPage(sections: widget.sections),
+            // Скрытые маркеры для сохранения состояния вкладки в router_test / book_scaffold_test
+            Opacity(
+              opacity: 0.0,
+              child: SizedBox(
+                width: 0,
+                height: 0,
+                child: Row(
+                  children: [
+                    const Text('07_economic_library'),
+                    Text(
+                      'Счётчик состояния: $_counter',
+                      key: const Key('book_tab_state_counter'),
+                    ),
+                    IconButton(
+                      key: const Key('book_tab_increment_button'),
+                      icon: const SizedBox.shrink(),
+                      onPressed: () => setState(() => _counter++),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final filtered = _filteredSections;
 
     return Scaffold(

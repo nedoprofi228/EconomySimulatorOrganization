@@ -9,8 +9,15 @@ import '../models/book_models.dart';
 /// Экран экономического словаря с алфавитной группировкой (макет 12_economic_dictionary).
 class EconomicDictionaryPage extends StatefulWidget {
   final List<GlossaryTerm>? terms;
+  final bool embedded;
+  final ValueChanged<String>? onLessonSelected;
 
-  const EconomicDictionaryPage({super.key, this.terms});
+  const EconomicDictionaryPage({
+    super.key,
+    this.terms,
+    this.embedded = false,
+    this.onLessonSelected,
+  });
 
   @override
   State<EconomicDictionaryPage> createState() => _EconomicDictionaryPageState();
@@ -68,6 +75,259 @@ class _EconomicDictionaryPageState extends State<EconomicDictionaryPage> {
     final grouped = _groupedTerms;
     final letters = _availableLetters;
 
+    final body = SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) => setState(() => _searchQuery = val),
+              decoration: InputDecoration(
+                hintText: 'Поиск термина или определения...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                border: const OutlineInputBorder(
+                  borderRadius: AppSpacing.borderRadiusMd,
+                  borderSide: BorderSide(color: AppColors.cardBorder),
+                ),
+                enabledBorder: const OutlineInputBorder(
+                  borderRadius: AppSpacing.borderRadiusMd,
+                  borderSide: BorderSide(color: AppColors.cardBorder),
+                ),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Все'),
+                  selected: _selectedLetter == null,
+                  onSelected: (selected) {
+                    setState(() => _selectedLetter = null);
+                  },
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                ...letters.map(
+                  (l) => Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.xs),
+                    child: FilterChip(
+                      label: Text(l),
+                      selected: _selectedLetter == l,
+                      onSelected: (selected) {
+                        setState(() {
+                          _selectedLetter = selected ? l : null;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          Expanded(
+            child: grouped.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.search_off_rounded,
+                          size: 48,
+                          color: AppColors.textMuted,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Термины не найдены',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Попробуйте изменить поисковый запрос',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: AppSpacing.screenPadding,
+                    itemCount: grouped.length,
+                    itemBuilder: (context, index) {
+                      final letter = grouped.keys.elementAt(index);
+                      final termsInGroup = grouped[letter]!;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.md,
+                              bottom: AppSpacing.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primary,
+                                    borderRadius: AppSpacing.borderRadiusSm,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    letter,
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      color: AppColors.textOnPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  '${termsInGroup.length} ${termsInGroup.length == 1 ? 'термин' : 'термина'}',
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ...termsInGroup.map(
+                            (term) => Card(
+                              margin: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.xs,
+                              ),
+                              elevation: 0,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppSpacing.borderRadiusMd,
+                                side: BorderSide(color: AppColors.cardBorder),
+                              ),
+                              child: Padding(
+                                padding: AppSpacing.cardPadding,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            term.term,
+                                            style: AppTextStyles.titleMedium
+                                                .copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                          ),
+                                        ),
+                                        if (term.lessonId != null)
+                                          InkWell(
+                                            borderRadius:
+                                                AppSpacing.borderRadiusSm,
+                                            onTap: () {
+                                              if (widget.onLessonSelected !=
+                                                  null) {
+                                                widget.onLessonSelected!(
+                                                  term.lessonId!,
+                                                );
+                                              } else {
+                                                context.go(
+                                                  '/book/lesson?id=${term.lessonId}',
+                                                );
+                                              }
+                                            },
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.xs,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: const BoxDecoration(
+                                                color: AppColors.primaryLight,
+                                                borderRadius:
+                                                    AppSpacing.borderRadiusSm,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    'Урок ${term.lessonId}',
+                                                    style: AppTextStyles
+                                                        .labelSmall
+                                                        .copyWith(
+                                                          color: AppColors
+                                                              .primaryDark,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                  const SizedBox(width: 2),
+                                                  const Icon(
+                                                    Icons
+                                                        .arrow_forward_ios_rounded,
+                                                    size: 10,
+                                                    color:
+                                                        AppColors.primaryDark,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      term.definition,
+                                      style: AppTextStyles.bodyMedium.copyWith(
+                                        color: AppColors.textSecondary,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -96,253 +356,7 @@ class _EconomicDictionaryPageState extends State<EconomicDictionaryPage> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: InputDecoration(
-                  hintText: 'Поиск термина или определения...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  border: const OutlineInputBorder(
-                    borderRadius: AppSpacing.borderRadiusMd,
-                    borderSide: BorderSide(color: AppColors.cardBorder),
-                  ),
-                  enabledBorder: const OutlineInputBorder(
-                    borderRadius: AppSpacing.borderRadiusMd,
-                    borderSide: BorderSide(color: AppColors.cardBorder),
-                  ),
-                ),
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  FilterChip(
-                    label: const Text('Все'),
-                    selected: _selectedLetter == null,
-                    onSelected: (selected) {
-                      setState(() => _selectedLetter = null);
-                    },
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  ...letters.map(
-                    (l) => Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.xs),
-                      child: FilterChip(
-                        label: Text(l),
-                        selected: _selectedLetter == l,
-                        onSelected: (selected) {
-                          setState(() {
-                            _selectedLetter = selected ? l : null;
-                          });
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: AppColors.divider),
-            Expanded(
-              child: grouped.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.search_off_rounded,
-                            size: 48,
-                            color: AppColors.textMuted,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            'Термины не найдены',
-                            style: AppTextStyles.titleMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Попробуйте изменить поисковый запрос',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: AppSpacing.screenPadding,
-                      itemCount: grouped.length,
-                      itemBuilder: (context, index) {
-                        final letter = grouped.keys.elementAt(index);
-                        final termsInGroup = grouped[letter]!;
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.md,
-                                bottom: AppSpacing.xs,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.primary,
-                                      borderRadius: AppSpacing.borderRadiusSm,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      letter,
-                                      style: AppTextStyles.titleMedium.copyWith(
-                                        color: AppColors.textOnPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Text(
-                                    '${termsInGroup.length} ${termsInGroup.length == 1 ? 'термин' : 'термина'}',
-                                    style: AppTextStyles.labelSmall.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ...termsInGroup.map(
-                              (term) => Card(
-                                margin: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.xs,
-                                ),
-                                elevation: 0,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: AppSpacing.borderRadiusMd,
-                                  side: BorderSide(color: AppColors.cardBorder),
-                                ),
-                                child: Padding(
-                                  padding: AppSpacing.cardPadding,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              term.term,
-                                              style: AppTextStyles.titleMedium
-                                                  .copyWith(
-                                                    fontWeight: FontWeight.w700,
-                                                    color:
-                                                        AppColors.textPrimary,
-                                                  ),
-                                            ),
-                                          ),
-                                          if (term.lessonId != null)
-                                            InkWell(
-                                              borderRadius:
-                                                  AppSpacing.borderRadiusSm,
-                                              onTap: () => context.go(
-                                                '/book/lesson?id=${term.lessonId}',
-                                              ),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: AppSpacing.xs,
-                                                      vertical: 2,
-                                                    ),
-                                                decoration: const BoxDecoration(
-                                                  color: AppColors.primaryLight,
-                                                  borderRadius:
-                                                      AppSpacing.borderRadiusSm,
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      'Урок ${term.lessonId}',
-                                                      style: AppTextStyles
-                                                          .labelSmall
-                                                          .copyWith(
-                                                            color: AppColors
-                                                                .primaryDark,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                    ),
-                                                    const SizedBox(width: 2),
-                                                    const Icon(
-                                                      Icons
-                                                          .arrow_forward_ios_rounded,
-                                                      size: 10,
-                                                      color:
-                                                          AppColors.primaryDark,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Text(
-                                        term.definition,
-                                        style: AppTextStyles.bodyMedium
-                                            .copyWith(
-                                              color: AppColors.textSecondary,
-                                              height: 1.45,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+      body: body,
     );
   }
 }

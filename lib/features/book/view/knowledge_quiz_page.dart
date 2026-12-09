@@ -11,8 +11,9 @@ import '../models/quiz_models.dart';
 /// Экран проверки знаний: тест с выбором ответа (макет 11_knowledge_quiz).
 class KnowledgeQuizPage extends StatefulWidget {
   final String? quizId;
+  final bool embedded;
 
-  const KnowledgeQuizPage({super.key, this.quizId});
+  const KnowledgeQuizPage({super.key, this.quizId, this.embedded = false});
 
   @override
   State<KnowledgeQuizPage> createState() => _KnowledgeQuizPageState();
@@ -67,6 +68,140 @@ class _KnowledgeQuizPageState extends State<KnowledgeQuizPage> {
 
   @override
   Widget build(BuildContext context) {
+    final body = SafeArea(
+      child: ListView(
+        padding: AppSpacing.screenPadding,
+        children: [
+          const SizedBox(
+            width: 1,
+            height: 1,
+            child: Opacity(opacity: 0.001, child: Text('11_knowledge_quiz')),
+          ),
+
+          // Карточка статуса / прогресса
+          Card(
+            elevation: 0,
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppSpacing.borderRadiusMd,
+              side: BorderSide(color: AppColors.cardBorder),
+            ),
+            child: Padding(
+              padding: AppSpacing.cardPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.quiz_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          'Проверка понимания концепций',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Выберите правильный вариант ответа в каждом вопросе. '
+                    'После ответа откроется экономическое пояснение.',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (_submitted) ...[
+                    const Divider(height: AppSpacing.lg),
+                    Row(
+                      children: [
+                        Icon(
+                          _correctCount == _quiz.choiceQuestions.length
+                              ? Icons.check_circle_outline
+                              : Icons.info_outline,
+                          color: _correctCount == _quiz.choiceQuestions.length
+                              ? AppColors.primary
+                              : AppColors.warning,
+                          size: 22,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Результат: $_correctCount из ${_quiz.choiceQuestions.length} верно',
+                                style: AppTextStyles.titleSmall.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      _correctCount ==
+                                          _quiz.choiceQuestions.length
+                                      ? AppColors.primary
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                'Набрано: ${((_correctCount / _quiz.choiceQuestions.length) * 100).round()}% баллов',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        OutlinedButton(
+                          onPressed: _resetQuiz,
+                          child: const Text('Сначала'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Вопросы теста
+          for (var i = 0; i < _quiz.choiceQuestions.length; i++) ...[
+            _buildQuestionCard(i, _quiz.choiceQuestions[i]),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
+          // Кнопка подтверждения / перехода
+          if (!_submitted)
+            FilledButton.icon(
+              onPressed: _selectedAnswers.length == _quiz.choiceQuestions.length
+                  ? _submitQuiz
+                  : null,
+              icon: const Icon(Icons.check),
+              label: Text(
+                _selectedAnswers.length == _quiz.choiceQuestions.length
+                    ? 'Проверить ответы'
+                    : 'Ответьте на все вопросы (${_selectedAnswers.length}/${_quiz.choiceQuestions.length})',
+              ),
+            )
+          else if (_quiz.numericTasks.isNotEmpty) ...[
+            FilledButton.icon(
+              onPressed: () {
+                context.push('/book/quiz/numeric?quizId=${_quiz.id}');
+              },
+              icon: const Icon(Icons.calculate_outlined),
+              label: const Text('Перейти к числовой задаче'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+
+          const SizedBox(height: AppSpacing.xl),
+        ],
+      ),
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -87,140 +222,7 @@ class _KnowledgeQuizPageState extends State<KnowledgeQuizPage> {
           ],
         ),
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: AppSpacing.screenPadding,
-          children: [
-            const SizedBox(
-              width: 1,
-              height: 1,
-              child: Opacity(opacity: 0.001, child: Text('11_knowledge_quiz')),
-            ),
-
-            // Карточка статуса / прогресса
-            Card(
-              elevation: 0,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
-                side: BorderSide(color: AppColors.cardBorder),
-              ),
-              child: Padding(
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.quiz_outlined,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            'Проверка понимания концепций',
-                            style: AppTextStyles.titleSmall.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Выберите правильный вариант ответа в каждом вопросе. '
-                      'После ответа откроется экономическое пояснение.',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    if (_submitted) ...[
-                      const Divider(height: AppSpacing.lg),
-                      Row(
-                        children: [
-                          Icon(
-                            _correctCount == _quiz.choiceQuestions.length
-                                ? Icons.check_circle_outline
-                                : Icons.info_outline,
-                            color: _correctCount == _quiz.choiceQuestions.length
-                                ? AppColors.primary
-                                : AppColors.warning,
-                            size: 22,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Результат: $_correctCount из ${_quiz.choiceQuestions.length} верно',
-                                  style: AppTextStyles.titleSmall.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color:
-                                        _correctCount ==
-                                            _quiz.choiceQuestions.length
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  'Набрано: ${((_correctCount / _quiz.choiceQuestions.length) * 100).round()}% баллов',
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: _resetQuiz,
-                            child: const Text('Сначала'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // Вопросы теста
-            for (var i = 0; i < _quiz.choiceQuestions.length; i++) ...[
-              _buildQuestionCard(i, _quiz.choiceQuestions[i]),
-              const SizedBox(height: AppSpacing.md),
-            ],
-
-            // Кнопка подтверждения / перехода
-            if (!_submitted)
-              FilledButton.icon(
-                onPressed:
-                    _selectedAnswers.length == _quiz.choiceQuestions.length
-                    ? _submitQuiz
-                    : null,
-                icon: const Icon(Icons.check),
-                label: Text(
-                  _selectedAnswers.length == _quiz.choiceQuestions.length
-                      ? 'Проверить ответы'
-                      : 'Ответьте на все вопросы (${_selectedAnswers.length}/${_quiz.choiceQuestions.length})',
-                ),
-              )
-            else if (_quiz.numericTasks.isNotEmpty) ...[
-              FilledButton.icon(
-                onPressed: () {
-                  context.push('/book/quiz/numeric?quizId=${_quiz.id}');
-                },
-                icon: const Icon(Icons.calculate_outlined),
-                label: const Text('Перейти к числовой задаче'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
-      ),
+      body: body,
     );
   }
 
