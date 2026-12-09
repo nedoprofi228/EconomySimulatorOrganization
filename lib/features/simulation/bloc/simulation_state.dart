@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import '../../../engine/accounting/accounts.dart';
 import '../../../engine/accounting/statements.dart';
@@ -5,6 +7,7 @@ import '../../../engine/calendar.dart';
 import '../../../engine/cases/case_definition.dart';
 import '../../../engine/cases/case_evaluator.dart';
 import '../../../engine/cases/cases_catalog.dart';
+import '../../../engine/formulas/costs.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
@@ -34,6 +37,62 @@ class MonthlyProfitPoint extends Equatable {
 
   @override
   List<Object?> get props => [label, profitThousands, isCurrent];
+}
+
+/// Точка на 30-дневном графике денег («Факт» или «Прогноз»).
+class CashTimelinePoint extends Equatable {
+  final int dayOffset;
+  final SimDate date;
+  final Money balance;
+  final List<String> eventLabels;
+
+  const CashTimelinePoint({
+    required this.dayOffset,
+    required this.date,
+    required this.balance,
+    this.eventLabels = const [],
+  });
+
+  @override
+  List<Object?> get props => [dayOffset, date, balance, eventLabels];
+}
+
+/// Вертикальный маркер крупного платежа на 30-дневном графике денег.
+class CashPinMarker extends Equatable {
+  final int xIndex;
+  final SimDate date;
+  final String shortLabel;
+  final Money amount;
+
+  const CashPinMarker({
+    required this.xIndex,
+    required this.date,
+    required this.shortLabel,
+    required this.amount,
+  });
+
+  @override
+  List<Object?> get props => [xIndex, date, shortLabel, amount];
+}
+
+/// Запланированный или просроченный платёж для карточки «Ближайшие платежи (7 дн.)».
+class UpcomingPaymentItem extends Equatable {
+  final String id;
+  final SimDate dueDate;
+  final String title;
+  final Money amount;
+  final bool isOverdue;
+
+  const UpcomingPaymentItem({
+    required this.id,
+    required this.dueDate,
+    required this.title,
+    required this.amount,
+    this.isOverdue = false,
+  });
+
+  @override
+  List<Object?> get props => [id, dueDate, title, amount, isOverdue];
 }
 
 /// Неизменяемая проекция состояния симуляции для отображения в интерфейсе.
@@ -78,6 +137,16 @@ class SimView extends Equatable {
   final List<PulseSignal> pulseSignals;
   final String weatherLabel;
   final CaseEvaluationResult? caseEvaluation;
+  final double? revenueDeltaPercent;
+  final Money breakEvenRevenue;
+  final double? safetyMarginPercent;
+  final int reputationPercent;
+  final int sanitationPercent;
+  final int fatiguePercent;
+  final List<CashTimelinePoint> cashHistoryPoints;
+  final List<CashTimelinePoint> cashForecastPoints;
+  final List<CashPinMarker> cashPinMarkers;
+  final List<UpcomingPaymentItem> upcomingPaymentItems;
 
   const SimView({
     required this.date,
@@ -120,6 +189,16 @@ class SimView extends Equatable {
     this.pulseSignals = const [],
     this.weatherLabel = 'Обычная погода',
     this.caseEvaluation,
+    this.revenueDeltaPercent,
+    this.breakEvenRevenue = Money.zero,
+    this.safetyMarginPercent,
+    this.reputationPercent = 100,
+    this.sanitationPercent = 100,
+    this.fatiguePercent = 0,
+    this.cashHistoryPoints = const [],
+    this.cashForecastPoints = const [],
+    this.cashPinMarkers = const [],
+    this.upcomingPaymentItems = const [],
   });
 
   static String _shortMonthLabel(int month) => switch (month) {
@@ -317,6 +396,208 @@ class SimView extends Equatable {
         ? evaluateCase(ent, activeCaseDef)
         : null;
 
+    // Безубыточность и запас прочности для KPI «Запас прочности»
+    final mtdMarginal = generateMarginalStatement(
+      ent.ledger,
+      from: startOfMonth,
+      to: ent.currentDate,
+    );
+    final daysInMonth = ent.currentDate.daysInMonth;
+    final dayOfMonth = ent.currentDate.day;
+    final prevReport = ent.monthlyReports.isNotEmpty
+        ? ent.monthlyReports.last
+        : null;
+
+    double? revenueDeltaPercent;
+    if (prevReport != null &&
+        monthRevenueNet > Money.zero &&
+        prevReport.incomeStatement.revenueNet > Money.zero &&
+        dayOfMonth > 0) {
+      final curDailyKopecks = monthRevenueNet.kopecks / dayOfMonth;
+      final prevDailyKopecks =
+          prevReport.incomeStatement.revenueNet.kopecks /
+          prevReport.month.daysInMonth;
+      if (prevDailyKopecks > 0) {
+        revenueDeltaPercent =
+            ((curDailyKopecks - prevDailyKopecks) / prevDailyKopecks) * 100.0;
+      }
+    }
+
+    var breakEvenRev = Money.zero;
+    double? safetyMarginPct;
+    final estimatedFullMonthRev = dayOfMonth >= 3
+        ? Money(((monthRevenueNet.kopecks * daysInMonth) / dayOfMonth).round())
+        : (prevReport?.incomeStatement.revenueNet ?? Money.zero);
+    final estFullMonthFixed = mtdMarginal.fixedCosts + unaccruedFixed;
+    final cmRatio = mtdMarginal.revenueNet > Money.zero
+        ? mtdMarginal.contributionMarginRatio
+        : 0.0;
+    if (cmRatio > 0 && estFullMonthFixed > Money.zero) {
+      final bepRes = breakEvenRevenueFromRatio(
+        fixedCosts: estFullMonthFixed,
+        contributionMarginRatio: cmRatio,
+      );
+      if (bepRes.isDefined) {
+        breakEvenRev = bepRes.valueOrThrow;
+        if (estimatedFullMonthRev > Money.zero) {
+          safetyMarginPct =
+              ((estimatedFullMonthRev.kopecks - breakEvenRev.kopecks) /
+                  estimatedFullMonthRev.kopecks) *
+              100.0;
+        }
+      }
+    }
+
+    // Список ближайших платежей на 7 дней + активная просрочка для инспектора
+    final upcomingItems = <UpcomingPaymentItem>[];
+    final seenObIds = <String>{};
+    final horizon7End = ent.currentDate.addDays(7);
+    for (final ob in ent.obligations) {
+      if (ob.isFullyPaid) continue;
+      if (ob.isOverdue || ob.dueDate.compareTo(horizon7End) <= 0) {
+        seenObIds.add(ob.id);
+        upcomingItems.add(
+          UpcomingPaymentItem(
+            id: ob.id,
+            dueDate: ob.dueDate,
+            title: ob.description,
+            amount: ob.remainingAmount,
+            isOverdue: ob.isOverdue,
+          ),
+        );
+      }
+    }
+    for (var d = 0; d < 7; d++) {
+      final targetDate = ent.currentDate.addDays(d);
+      final scheduled = ObligationsCalendar.getScheduledObligationsForDate(
+        ent,
+        targetDate,
+        forCashForecast: true,
+      );
+      for (final ob in scheduled) {
+        if (!seenObIds.contains(ob.id)) {
+          seenObIds.add(ob.id);
+          upcomingItems.add(
+            UpcomingPaymentItem(
+              id: ob.id,
+              dueDate: ob.dueDate,
+              title: ob.description,
+              amount: ob.originalAmount,
+            ),
+          );
+        }
+      }
+    }
+    upcomingItems.sort((a, b) {
+      if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
+      final dateCmp = a.dueDate.compareTo(b.dueDate);
+      if (dateCmp != 0) return dateCmp;
+      return b.amount.kopecks.compareTo(a.amount.kopecks);
+    });
+
+    // История денег за последние <= 10 дней из главной книги (сч. 50 + сч. 51)
+    final histDays = math.min(10, ent.dayIndex);
+    final histStart = ent.currentDate.addDays(-histDays);
+    final dailyCashDelta = <SimDate, int>{};
+    for (final p in ent.ledger.postings) {
+      if (p.date.compareTo(histStart) < 0 ||
+          p.date.compareTo(ent.currentDate) > 0) {
+        continue;
+      }
+      final debitCash = p.debit == Account.a50 || p.debit == Account.a51;
+      final creditCash = p.credit == Account.a50 || p.credit == Account.a51;
+      if (debitCash == creditCash) continue;
+      final sign = debitCash ? 1 : -1;
+      dailyCashDelta[p.date] =
+          (dailyCashDelta[p.date] ?? 0) + (sign * p.amount.kopecks);
+    }
+    final reversedHist = <CashTimelinePoint>[];
+    var runningCashKopecks = totalCash.kopecks;
+    for (var offset = 0; offset >= -histDays; offset--) {
+      final dDate = ent.currentDate.addDays(offset);
+      reversedHist.add(
+        CashTimelinePoint(
+          dayOffset: offset,
+          date: dDate,
+          balance: Money(runningCashKopecks),
+        ),
+      );
+      runningCashKopecks -= dailyCashDelta[dDate] ?? 0;
+    }
+    final cashHistoryPoints = reversedHist.reversed.toList();
+
+    // 30-дневный прогноз ДДС + ключевые пины обязательств
+    final forecast30 = ObligationsCalendar.computeForecast(
+      ent,
+      horizonDays: 30,
+    );
+    final forecastLen = math.min(30, forecast30.dailyBalances.length);
+    final cashForecastPoints = <CashTimelinePoint>[
+      CashTimelinePoint(
+        dayOffset: 0,
+        date: ent.currentDate,
+        balance: totalCash,
+      ),
+    ];
+    final candidatePins = <CashPinMarker>[];
+    for (var d = 1; d <= forecastLen; d++) {
+      final fDate = ent.currentDate.addDays(d);
+      final bal = forecast30.dailyBalances[d - 1];
+      final scheduled = ObligationsCalendar.getScheduledObligationsForDate(
+        ent,
+        fDate,
+        forCashForecast: true,
+      );
+      final labels = <String>[];
+      Obligation? topPin;
+      for (final ob in scheduled) {
+        labels.add(ob.description);
+        if (topPin == null ||
+            ob.originalAmount.kopecks > topPin.originalAmount.kopecks) {
+          topPin = ob;
+        }
+      }
+      cashForecastPoints.add(
+        CashTimelinePoint(
+          dayOffset: d,
+          date: fDate,
+          balance: bal,
+          eventLabels: labels,
+        ),
+      );
+      if (topPin != null && topPin.originalAmount >= const Money(50000)) {
+        final shortLabel = switch (topPin.type) {
+          ObligationType.payrollAdvance => 'Аванс',
+          ObligationType.payrollSalary ||
+          ObligationType.payrollFszn ||
+          ObligationType.payrollIncomeTax => 'Зарплата',
+          ObligationType.vatTax => 'НДС',
+          ObligationType.profitTax => 'Налог',
+          ObligationType.loanAnnuity => 'Кредит',
+          ObligationType.rent => 'Аренда',
+          ObligationType.supplierOrder => 'Поставка',
+          _ => 'Платёж',
+        };
+        candidatePins.add(
+          CashPinMarker(
+            xIndex: d,
+            date: fDate,
+            shortLabel: shortLabel,
+            amount: topPin.originalAmount,
+          ),
+        );
+      }
+    }
+    final cashPinMarkers = <CashPinMarker>[];
+    for (final pin in candidatePins) {
+      final tooClose = cashPinMarkers.any(
+        (existing) => (pin.xIndex - existing.xIndex).abs() < 4,
+      );
+      if (!tooClose && cashPinMarkers.length < 4) {
+        cashPinMarkers.add(pin);
+      }
+    }
+
     return SimView(
       date: ent.currentDate,
       dayProgress: dayProgress,
@@ -358,6 +639,16 @@ class SimView extends Equatable {
       pulseSignals: pulseSignals,
       weatherLabel: weatherLabel,
       caseEvaluation: caseEvaluation,
+      revenueDeltaPercent: revenueDeltaPercent,
+      breakEvenRevenue: breakEvenRev,
+      safetyMarginPercent: safetyMarginPct,
+      reputationPercent: (ent.reputationCoeff * 100).round(),
+      sanitationPercent: (ent.sanitationScore * 100).round(),
+      fatiguePercent: (ent.bakerFatigue * 100).round(),
+      cashHistoryPoints: cashHistoryPoints,
+      cashForecastPoints: cashForecastPoints,
+      cashPinMarkers: cashPinMarkers,
+      upcomingPaymentItems: upcomingItems,
     );
   }
 
@@ -391,6 +682,12 @@ class SimView extends Equatable {
     caseEvaluation?.caseDefinition.id,
     caseEvaluation?.achievedCount,
     caseEvaluation?.isTermCompleted,
+    safetyMarginPercent,
+    cashForecastPoints.length,
+    upcomingPaymentItems.length,
+    reputationPercent,
+    sanitationPercent,
+    fatiguePercent,
   ];
 }
 

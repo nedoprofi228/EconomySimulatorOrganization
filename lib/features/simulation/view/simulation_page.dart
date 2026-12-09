@@ -8,8 +8,10 @@ import '../../../app/scaffold.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../bloc/simulation_bloc.dart';
+import '../widgets/desktop/desktop_dashboard_view.dart';
 import '../widgets/finance_tab.dart';
 import '../widgets/overview_tab.dart';
 import '../widgets/production_tab.dart';
@@ -89,6 +91,69 @@ class _SimulationPageState extends State<SimulationPage> {
         final view = state.view;
         final isCrisis = view != null && view.crisisLevel.index >= 2;
         final isBottomBarVisible = isCrisis || _showBottomAction;
+
+        if (isDesktopLayout(context)) {
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            body: view == null
+                ? Center(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xxl),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.storefront_outlined,
+                                size: 56,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              const Text(
+                                'Предприятие ещё не запущено',
+                                style: AppTextStyles.headlineMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                'Запустите один из учебных кейсов или настройте пекарню вручную.',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.xl),
+                              Wrap(
+                                spacing: AppSpacing.md,
+                                runSpacing: AppSpacing.sm,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () =>
+                                        context.go(AppRoutePaths.cases),
+                                    icon: const Icon(Icons.school_outlined),
+                                    label: const Text('Выбрать учебный кейс'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => context.go(
+                                      AppRoutePaths.chooseBusiness,
+                                    ),
+                                    icon: const Icon(Icons.tune_outlined),
+                                    label: const Text('Настроить вручную'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : DesktopDashboardView(state: state, view: view),
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(

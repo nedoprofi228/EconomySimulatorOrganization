@@ -741,7 +741,7 @@ class _RightActionsCluster extends StatelessWidget {
             cursor: SystemMouseCursors.click,
             child: InkWell(
               key: const Key('top_bar_wallet_pill'),
-              onTap: () => _showReserveBreakdownDialog(context, view),
+              onTap: () => showCashReserveBreakdownDialog(context, view),
               borderRadius: AppSpacing.borderRadiusSm,
               child: Container(
                 height: 40,
@@ -829,104 +829,108 @@ class _RightActionsCluster extends StatelessWidget {
       ],
     );
   }
+}
 
-  Future<void> _showReserveBreakdownDialog(BuildContext context, SimView view) {
-    final reserve = view.cashReserve;
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppSpacing.borderRadiusLg,
-          side: BorderSide(color: AppColors.cardBorder, width: 1),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.account_balance_wallet_outlined,
-                      size: 20,
-                      color: AppColors.primaryDark,
+/// Открывает диалог подробной разбивки остатка денег и обязательных резервов.
+Future<void> showCashReserveBreakdownDialog(
+  BuildContext context,
+  SimView view,
+) {
+  final reserve = view.cashReserve;
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusLg,
+        side: BorderSide(color: AppColors.cardBorder, width: 1),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 20,
+                    color: AppColors.primaryDark,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  const Expanded(
+                    child: Text(
+                      'Разбивка денег и резерва',
+                      style: AppTextStyles.titleLarge,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    const Expanded(
-                      child: Text(
-                        'Разбивка денег и резерва',
-                        style: AppTextStyles.titleLarge,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      icon: const Icon(Icons.close, size: 18),
-                    ),
-                  ],
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: AppSpacing.sm),
+              _ReserveRow(
+                label: 'Деньги на счёте и в кассе',
+                value: formatMoney(reserve?.totalCash ?? view.cash),
+                bold: true,
+              ),
+              if (reserve != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                _ReserveRow(
+                  label: '− ФОТ, ФСЗН и подоходный налог',
+                  value: formatMoney(reserve.accruedPayrollAndContributions),
+                  muted: true,
                 ),
+                _ReserveRow(
+                  label: '− НДС и налог на прибыль к уплате',
+                  value: formatMoney(reserve.vatAndTaxesReserve),
+                  muted: true,
+                ),
+                _ReserveRow(
+                  label: '− Долг поставщикам (сч. 60)',
+                  value: formatMoney(reserve.suppliersPayable),
+                  muted: true,
+                ),
+                _ReserveRow(
+                  label: '− Ближайший аннуитет по кредиту',
+                  value: formatMoney(reserve.nextLoanAnnuity),
+                  muted: true,
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 const Divider(),
                 const SizedBox(height: AppSpacing.sm),
                 _ReserveRow(
-                  label: 'Деньги на счёте и в кассе',
-                  value: formatMoney(reserve?.totalCash ?? view.cash),
-                  bold: true,
-                ),
-                if (reserve != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  _ReserveRow(
-                    label: '− ФОТ, ФСЗН и подоходный налог',
-                    value: formatMoney(reserve.accruedPayrollAndContributions),
-                    muted: true,
-                  ),
-                  _ReserveRow(
-                    label: '− НДС и налог на прибыль к уплате',
-                    value: formatMoney(reserve.vatAndTaxesReserve),
-                    muted: true,
-                  ),
-                  _ReserveRow(
-                    label: '− Долг поставщикам (сч. 60)',
-                    value: formatMoney(reserve.suppliersPayable),
-                    muted: true,
-                  ),
-                  _ReserveRow(
-                    label: '− Ближайший аннуитет по кредиту',
-                    value: formatMoney(reserve.nextLoanAnnuity),
-                    muted: true,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  const Divider(),
-                  const SizedBox(height: AppSpacing.sm),
-                  _ReserveRow(
-                    label: 'Итого зарезервировано',
-                    value: formatMoney(reserve.reservedTotal),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.xs),
-                _ReserveRow(
-                  label: 'Свободные деньги сейчас',
-                  value: formatMoney(reserve?.freeCash ?? view.freeCash),
-                  bold: true,
-                  valueColor: (reserve?.freeCash ?? view.freeCash) < Money.zero
-                      ? AppColors.danger
-                      : AppColors.primaryDark,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                const Text(
-                  'Свободные деньги показывают остаток после вычета начисленных '
-                  'обязательств месяца и помогают избежать кассового разрыва.',
-                  style: AppTextStyles.bodySmall,
+                  label: 'Итого зарезервировано',
+                  value: formatMoney(reserve.reservedTotal),
                 ),
               ],
-            ),
+              const SizedBox(height: AppSpacing.xs),
+              _ReserveRow(
+                label: 'Свободные деньги сейчас',
+                value: formatMoney(reserve?.freeCash ?? view.freeCash),
+                bold: true,
+                valueColor: (reserve?.freeCash ?? view.freeCash) < Money.zero
+                    ? AppColors.danger
+                    : AppColors.primaryDark,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Свободные деньги показывают остаток после вычета начисленных '
+                'обязательств месяца и помогают избежать кассового разрыва.',
+                style: AppTextStyles.bodySmall,
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _ReserveRow extends StatelessWidget {
