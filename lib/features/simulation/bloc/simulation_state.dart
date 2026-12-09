@@ -5,6 +5,9 @@ import '../../../engine/calendar.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/money.dart';
+import '../../../engine/reports/bakery_pipeline.dart';
+import '../../../engine/reports/business_pulse.dart';
+import '../../../engine/reports/cash_reserve.dart';
 import '../../../engine/reports/month_summary.dart';
 import '../../../engine/reports/operation_feed.dart';
 import '../../../engine/simulation.dart';
@@ -64,6 +67,12 @@ class SimView extends Equatable {
   final Map<String, int> finishedGoodsStock;
   final Map<String, double> materialStock;
   final Map<String, double> equipmentCondition;
+  final Money freeCash;
+  final CashReserveBreakdown? cashReserve;
+  final Money estimatedFullMonthProfit;
+  final BakeryPipelineSnapshot? pipelineSnapshot;
+  final List<PulseSignal> pulseSignals;
+  final String weatherLabel;
 
   const SimView({
     required this.date,
@@ -99,6 +108,12 @@ class SimView extends Equatable {
     this.finishedGoodsStock = const {},
     this.materialStock = const {},
     this.equipmentCondition = const {},
+    this.freeCash = Money.zero,
+    this.cashReserve,
+    this.estimatedFullMonthProfit = Money.zero,
+    this.pipelineSnapshot,
+    this.pulseSignals = const [],
+    this.weatherLabel = 'Обычная погода',
   });
 
   static String _shortMonthLabel(int month) => switch (month) {
@@ -275,6 +290,16 @@ class SimView extends Equatable {
       warnings.add('Оборудование вышло из строя: $eqName');
     }
 
+    final cashReserve = computeCashReserve(ent);
+    final freeCash = cashReserve.freeCash;
+    final estimatedFullMonthProfit = computeEstimatedFullMonthProfit(ent);
+    final pipelineSnapshot = buildBakeryPipeline(ent);
+    final pulseSignals = buildBusinessPulse(
+      ent,
+      reserve: cashReserve,
+      pipeline: pipelineSnapshot,
+    );
+
     return SimView(
       date: ent.currentDate,
       dayProgress: dayProgress,
@@ -309,6 +334,12 @@ class SimView extends Equatable {
       finishedGoodsStock: Map.from(ent.finishedGoodsStock),
       materialStock: Map.from(ent.materialStock),
       equipmentCondition: Map.from(ent.equipmentCondition),
+      freeCash: freeCash,
+      cashReserve: cashReserve,
+      estimatedFullMonthProfit: estimatedFullMonthProfit,
+      pipelineSnapshot: pipelineSnapshot,
+      pulseSignals: pulseSignals,
+      weatherLabel: 'Обычная погода',
     );
   }
 
@@ -335,6 +366,10 @@ class SimView extends Equatable {
     activeEvent?.id,
     warnings,
     daysInSimulation,
+    freeCash,
+    estimatedFullMonthProfit,
+    pulseSignals.length,
+    weatherLabel,
   ];
 }
 

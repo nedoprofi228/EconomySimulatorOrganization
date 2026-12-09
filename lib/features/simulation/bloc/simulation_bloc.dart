@@ -63,6 +63,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     on<SpeedChanged>(_onSpeedChanged);
     on<RunToNextEventRequested>(_onRunToNextEventRequested);
     on<RunToMonthEndRequested>(_onRunToMonthEndRequested);
+    on<StepOneDayRequested>(_onStepOneDayRequested);
     on<DecisionSubmitted>(_onDecisionSubmitted);
     on<EventChoiceSelected>(_onEventChoiceSelected);
     on<ReplayFromMonthRequested>(_onReplayFromMonthRequested);
@@ -272,6 +273,45 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     );
   }
 
+  Future<void> _onStepOneDayRequested(
+    StepOneDayRequested event,
+    Emitter<SimulationState> emit,
+  ) async {
+    if (_isProcessingTick ||
+        _simulation == null ||
+        state.status == SimulationStatus.awaitingDecision ||
+        state.status == SimulationStatus.collapsed ||
+        _simulation!.pendingEvent != null) {
+      return;
+    }
+
+    _isProcessingTick = true;
+    try {
+      _accumulatedVirtualDays = 0.0;
+      _dayProgress = 0.0;
+
+      final outcome = _runSingleStepAndCheck(
+        targetMode: null,
+        pauseOnStepEnd: true,
+      );
+
+      emit(
+        state.copyWith(
+          status: outcome.status,
+          targetMode: () => null,
+          view: SimView.fromSimulation(_simulation!, dayProgress: 0.0),
+          revision: state.revision + 1,
+        ),
+      );
+
+      if (outcome.needsAutosave) {
+        await _autosave();
+      }
+    } finally {
+      _isProcessingTick = false;
+    }
+  }
+
   void _onDecisionSubmitted(
     DecisionSubmitted event,
     Emitter<SimulationState> emit,
@@ -404,59 +444,17 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       var needsAutosave = false;
 
       for (var i = 0; i < steps; i++) {
-        final prevMonth = _simulation!.currentDate.month;
-        final prevCrisisLevel = _simulation!.enterprise.crisisLevel;
-        _simulation!.step();
-        final currMonth = _simulation!.currentDate.month;
-        final currCrisisLevel = _simulation!.enterprise.crisisLevel;
-        final settings = _simulation!.enterprise.settings;
-
-        // Банкротство
-        if (currCrisisLevel == CrisisLevel.bankruptcy) {
-          nextStatus = SimulationStatus.collapsed;
+        final outcome = _runSingleStepAndCheck(
+          targetMode: state.targetMode,
+          pauseOnStepEnd: false,
+        );
+        if (outcome.needsAutosave) {
+          needsAutosave = true;
+        }
+        if (outcome.shouldBreakLoop) {
+          nextStatus = outcome.status;
           nextTarget = null;
-          needsAutosave = true;
           break;
-        }
-
-        // Переход в критический кризис (просрочка)
-        if (currCrisisLevel == CrisisLevel.critical &&
-            prevCrisisLevel != CrisisLevel.critical &&
-            settings.time.pauseOnOverdue) {
-          nextStatus = SimulationStatus.paused;
-          nextTarget = null;
-          needsAutosave = true;
-          break;
-        }
-
-        // Переход в предупреждение (кассовый разрыв)
-        if (currCrisisLevel == CrisisLevel.warning &&
-            prevCrisisLevel == CrisisLevel.none &&
-            settings.time.pauseOnCashGap) {
-          nextStatus = SimulationStatus.paused;
-          nextTarget = null;
-          needsAutosave = true;
-          break;
-        }
-
-        // Событие (пауза посреди пачки шагов)
-        if (_simulation!.pendingEvent != null) {
-          if (settings.time.pauseOnEvents || state.targetMode == 'nextEvent') {
-            nextStatus = SimulationStatus.awaitingDecision;
-            nextTarget = null;
-            needsAutosave = true;
-            break;
-          }
-        }
-
-        // Закрытие месяца / Режим «До конца месяца»
-        if (currMonth != prevMonth) {
-          needsAutosave = true;
-          if (state.targetMode == 'monthEnd') {
-            nextStatus = SimulationStatus.paused;
-            nextTarget = null;
-            break;
-          }
         }
       }
 
@@ -485,6 +483,72 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     }
   }
 
+  _StepCheckOutcome _runSingleStepAndCheck({
+    required String? targetMode,
+    required bool pauseOnStepEnd,
+  }) {
+    final prevMonth = _simulation!.currentDate.month;
+    final prevCrisisLevel = _simulation!.enterprise.crisisLevel;
+    _simulation!.step();
+    final currMonth = _simulation!.currentDate.month;
+    final currCrisisLevel = _simulation!.enterprise.crisisLevel;
+    final settings = _simulation!.enterprise.settings;
+    final crossedMonth = currMonth != prevMonth;
+
+    if (currCrisisLevel == CrisisLevel.bankruptcy) {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.collapsed,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
+    if (currCrisisLevel == CrisisLevel.critical &&
+        prevCrisisLevel != CrisisLevel.critical &&
+        settings.time.pauseOnOverdue) {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.paused,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
+    if (currCrisisLevel == CrisisLevel.warning &&
+        prevCrisisLevel == CrisisLevel.none &&
+        settings.time.pauseOnCashGap) {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.paused,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
+    if (_simulation!.pendingEvent != null &&
+        (settings.time.pauseOnEvents || targetMode == 'nextEvent')) {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.awaitingDecision,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
+    if (crossedMonth && targetMode == 'monthEnd') {
+      return const _StepCheckOutcome(
+        status: SimulationStatus.paused,
+        needsAutosave: true,
+        shouldBreakLoop: true,
+      );
+    }
+
+    return _StepCheckOutcome(
+      status: pauseOnStepEnd
+          ? SimulationStatus.paused
+          : SimulationStatus.running,
+      needsAutosave: crossedMonth,
+      shouldBreakLoop: false,
+    );
+  }
+
   Future<void> _autosave() async {
     if (_simulation == null || !_isAutosaveEnabled) return;
     final save = SimulationSave(
@@ -508,4 +572,16 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     _tickerSub = null;
     await super.close();
   }
+}
+
+class _StepCheckOutcome {
+  final SimulationStatus status;
+  final bool needsAutosave;
+  final bool shouldBreakLoop;
+
+  const _StepCheckOutcome({
+    required this.status,
+    required this.needsAutosave,
+    required this.shouldBreakLoop,
+  });
 }

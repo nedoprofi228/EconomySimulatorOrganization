@@ -95,6 +95,11 @@ class RunToMonthEndRequested extends SimulationEvent {
   const RunToMonthEndRequested();
 }
 
+/// Шаг симуляции ровно на один виртуальный день (кнопка «+1 д.» и клавиша `.`).
+class StepOneDayRequested extends SimulationEvent {
+  const StepOneDayRequested();
+}
+
 /// Принятие управленческого решения.
 class DecisionSubmitted extends SimulationEvent {
   final Decision decision;
