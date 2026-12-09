@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/status_banner.dart';
@@ -15,6 +18,7 @@ import '../../../engine/money.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../models/event_forecast.dart';
 import '../widgets/decision_comparison_table.dart';
+import '../widgets/lesson_side_sheet.dart';
 
 /// Экран «Результат решения» (макет 05_decision_result).
 ///
@@ -32,6 +36,7 @@ class DecisionResultPage extends StatefulWidget {
 
 class _DecisionResultPageState extends State<DecisionResultPage> {
   bool _isFormulaExpanded = true;
+  bool _lessonSheetOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +90,30 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
         choice?.explanation ??
         'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
 
+    final consequencesCard = _buildConsequencesCard(
+      deltaVsDefault: deltaVsDefault,
+      impactText: impactText,
+      shortTermText: shortTermText,
+      longTermText: longTermText,
+    );
+    final formulaCard = _buildFormulaCard(withDec);
+    final statusBanner = _buildStatusBanner(
+      withDec,
+      choice?.description ?? choice?.title ?? 'Решение',
+    );
+
+    if (isDesktopLayout(context)) {
+      return _buildDesktopResultLayout(
+        context: context,
+        dateStr: dateStr,
+        comparison: comparison,
+        statusBanner: statusBanner,
+        consequencesCard: consequencesCard,
+        formulaCard: formulaCard,
+        lessonId: event.lessonId ?? 'L01',
+      );
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -119,10 +148,7 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Статус-баннер «Решение применено» / исход вероятностного выбора (макет 05)
-                _buildStatusBanner(
-                  withDec,
-                  choice?.description ?? choice?.title ?? 'Решение',
-                ),
+                statusBanner,
                 const SizedBox(height: AppSpacing.md),
 
                 // 2. Таблица сравнения за 30 дней (макет 05)
@@ -130,141 +156,11 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
                 const SizedBox(height: AppSpacing.md),
 
                 // 3. Единая карточка «Выводы и последствия» (влияние + краткосрочно + долгосрочно)
-                SectionCard(
-                  title: 'Выводы и последствия',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.sm),
-                        decoration: BoxDecoration(
-                          color: deltaVsDefault >= Money.zero
-                              ? AppColors.primarySurface
-                              : AppColors.warningLight,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusSm,
-                          ),
-                          border: Border.all(
-                            color:
-                                (deltaVsDefault >= Money.zero
-                                        ? AppColors.primary
-                                        : AppColors.warning)
-                                    .withAlpha(80),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              deltaVsDefault >= Money.zero
-                                  ? Icons.trending_up_rounded
-                                  : Icons.trending_down_rounded,
-                              color: deltaVsDefault >= Money.zero
-                                  ? AppColors.primary
-                                  : AppColors.warningDark,
-                              size: 22,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                impactText,
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _buildConsequenceSubsection(
-                        icon: Icons.schedule_outlined,
-                        title: 'Краткосрочно',
-                        body: shortTermText,
-                      ),
-                      const Divider(
-                        height: AppSpacing.lg,
-                        color: AppColors.divider,
-                      ),
-                      _buildConsequenceSubsection(
-                        icon: Icons.people_outline_rounded,
-                        title: 'Долгосрочно',
-                        body: longTermText,
-                      ),
-                    ],
-                  ),
-                ),
+                consequencesCard,
                 const SizedBox(height: AppSpacing.md),
 
                 // 4. Аккордеон «Как посчитано» (макет 05)
-                SectionCard(
-                  title: 'Как посчитано',
-                  trailing: IconButton(
-                    icon: Icon(
-                      _isFormulaExpanded
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isFormulaExpanded = !_isFormulaExpanded;
-                      });
-                    },
-                  ),
-                  child: _isFormulaExpanded
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              withDec.otherIncome > Money.zero
-                                  ? 'Чистая прибыль = выручка − сырьё − прочие расходы + прочие доходы − налог'
-                                  : 'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: AppSpacing.sm,
-                              ),
-                              decoration: BoxDecoration(
-                                color: withDec.netProfit < Money.zero
-                                    ? AppColors.dangerLight
-                                    : AppColors.primarySurface,
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.radiusSm,
-                                ),
-                              ),
-                              child: Text(
-                                withDec.otherIncome > Money.zero
-                                    ? '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} + ${formatMoney(withDec.otherIncome)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}'
-                                    : '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: withDec.netProfit < Money.zero
-                                      ? AppColors.danger
-                                      : AppColors.primaryDark,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              'Сырьё — прямые материальные затраты и порча. Прочие расходы — ФОТ с взносами, аренда, коммунальные, амортизация, проценты и разовые затраты.',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
-                ),
+                formulaCard,
                 const SizedBox(height: AppSpacing.md),
 
                 // 7. Подпись оценки модели (AGENTS.md §5, SCREENS.md §53)
@@ -303,23 +199,406 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
 
                 // 10. Кнопка «Продолжить симуляцию ×8» (первичная)
                 FilledButton.icon(
-                  onPressed: () {
-                    // Возобновляем симуляцию на скорости ×8
-                    final bloc = context.read<SimulationBloc>();
-                    bloc.add(const SpeedChanged(8));
-                    if (bloc.state.status != SimulationStatus.running) {
-                      bloc.add(const PauseToggled());
-                    }
-
-                    // Возвращаемся на панель предприятия
-                    _navigateToSimulator(context);
-                  },
+                  onPressed: () => _continueSimulation(context),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Продолжить симуляцию ×8'),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _continueSimulation(BuildContext context) {
+    final bloc = context.read<SimulationBloc>();
+    bloc.add(const SpeedChanged(8));
+    if (bloc.state.status != SimulationStatus.running) {
+      bloc.add(const PauseToggled());
+    }
+    _navigateToSimulator(context);
+  }
+
+  Widget _buildConsequencesCard({
+    required Money deltaVsDefault,
+    required String impactText,
+    required String shortTermText,
+    required String longTermText,
+  }) {
+    return SectionCard(
+      title: 'Выводы и последствия',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: deltaVsDefault >= Money.zero
+                  ? AppColors.primarySurface
+                  : AppColors.warningLight,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              border: Border.all(
+                color:
+                    (deltaVsDefault >= Money.zero
+                            ? AppColors.primary
+                            : AppColors.warning)
+                        .withAlpha(80),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  deltaVsDefault >= Money.zero
+                      ? Icons.trending_up_rounded
+                      : Icons.trending_down_rounded,
+                  color: deltaVsDefault >= Money.zero
+                      ? AppColors.primary
+                      : AppColors.warningDark,
+                  size: 22,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    impactText,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildConsequenceSubsection(
+            icon: Icons.schedule_outlined,
+            title: 'Краткосрочно',
+            body: shortTermText,
+          ),
+          const Divider(height: AppSpacing.lg, color: AppColors.divider),
+          _buildConsequenceSubsection(
+            icon: Icons.people_outline_rounded,
+            title: 'Долгосрочно',
+            body: longTermText,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormulaCard(EventChoiceForecast withDec) {
+    return SectionCard(
+      title: 'Как посчитано',
+      trailing: IconButton(
+        icon: Icon(
+          _isFormulaExpanded
+              ? Icons.keyboard_arrow_up
+              : Icons.keyboard_arrow_down,
+          color: AppColors.textSecondary,
+        ),
+        onPressed: () {
+          setState(() {
+            _isFormulaExpanded = !_isFormulaExpanded;
+          });
+        },
+      ),
+      child: _isFormulaExpanded
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  withDec.otherIncome > Money.zero
+                      ? 'Чистая прибыль = выручка − сырьё − прочие расходы + прочие доходы − налог'
+                      : 'Чистая прибыль = выручка − сырьё − прочие расходы − налог',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: withDec.netProfit < Money.zero
+                        ? AppColors.dangerLight
+                        : AppColors.primarySurface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: Text(
+                    withDec.otherIncome > Money.zero
+                        ? '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} + ${formatMoney(withDec.otherIncome)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}'
+                        : '${formatMoney(withDec.revenueNet)} − ${formatMoney(withDec.rawMaterialsCost)} − ${formatMoney(withDec.otherExpenses)} − ${formatMoney(withDec.incomeTax)} = ${formatMoney(withDec.netProfit)}',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: withDec.netProfit < Money.zero
+                          ? AppColors.danger
+                          : AppColors.primaryDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Сырьё — прямые материальные затраты и порча. Прочие расходы — ФОТ с взносами, аренда, коммунальные, амортизация, проценты и разовые затраты.',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildDesktopResultLayout({
+    required BuildContext context,
+    required String dateStr,
+    required EventComparisonResult comparison,
+    required Widget statusBanner,
+    required Widget consequencesCard,
+    required Widget formulaCard,
+    required String lessonId,
+  }) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    final maxHeight = math.min(screenH * 0.90, 780.0);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _navigateToSimulator(context);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.scrim,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: ConstrainedBox(
+                    key: const Key('desktop_decision_result_modal'),
+                    constraints: BoxConstraints(
+                      maxWidth: 1120,
+                      maxHeight: math.max(460.0, maxHeight),
+                    ),
+                    child: Material(
+                      color: AppColors.surface,
+                      elevation: 18,
+                      shadowColor: AppColors.textPrimary.withValues(
+                        alpha: 0.22,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusLg,
+                        ),
+                        side: const BorderSide(color: AppColors.cardBorder),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Шапка результата
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xl,
+                              vertical: AppSpacing.md,
+                            ),
+                            color: AppColors.surface,
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'На панель предприятия',
+                                  icon: const Icon(Icons.arrow_back),
+                                  onPressed: () =>
+                                      _navigateToSimulator(context),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Результат решения',
+                                        style: AppTextStyles.headlineMedium,
+                                      ),
+                                      Text(
+                                        '${comparison.event.title} · $dateStr',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      setState(() => _lessonSheetOpen = true),
+                                  icon: const Icon(
+                                    Icons.menu_book_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Урок рядом →'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+
+                          // 2-колоночный разбор
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 54,
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.lg,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        statusBanner,
+                                        const SizedBox(height: AppSpacing.md),
+                                        DecisionComparisonTable(
+                                          comparison: comparison,
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        formulaCard,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const VerticalDivider(width: 1),
+                                Expanded(
+                                  flex: 46,
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.lg,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        consequencesCard,
+                                        const SizedBox(height: AppSpacing.md),
+                                        Center(
+                                          child: Text(
+                                            'Прогноз модели на 30 дней, не гарантия',
+                                            style: AppTextStyles.bodySmall
+                                                .copyWith(
+                                                  color: AppColors.textMuted,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const Divider(height: 1),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xl,
+                              vertical: AppSpacing.md,
+                            ),
+                            color: AppColors.surfaceSubtle,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        key: const Key(
+                                          'decision_result_management_button',
+                                        ),
+                                        onPressed: () =>
+                                            _navigateToManagement(context),
+                                        icon: const Icon(Icons.tune, size: 18),
+                                        label: const Text(
+                                          'Управление предприятием',
+                                        ),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () {
+                                          final router = GoRouter.maybeOf(
+                                            context,
+                                          );
+                                          if (router != null) {
+                                            router.go(
+                                              '/book/lesson?id=$lessonId',
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.menu_book_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text(
+                                          'Открыть тему в книге',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                FilledButton.icon(
+                                  onPressed: () => _continueSimulation(context),
+                                  icon: const Icon(Icons.play_arrow_rounded),
+                                  label: const Text('Продолжить симуляцию ×8'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_lessonSheetOpen) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _lessonSheetOpen = false),
+                    child: Container(color: AppColors.scrim),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  child: LessonSideSheet(
+                    lessonId: lessonId,
+                    fallbackTitle: comparison.event.title,
+                    onClose: () => setState(() => _lessonSheetOpen = false),
+                    onOpenFullLesson: () {
+                      setState(() => _lessonSheetOpen = false);
+                      final router = GoRouter.maybeOf(context);
+                      if (router != null) {
+                        router.go('/book/lesson?id=$lessonId');
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

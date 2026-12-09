@@ -7,12 +7,14 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/money.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../models/event_forecast.dart';
+import '../widgets/desktop_event_modal.dart';
 import '../widgets/event_choice_card.dart';
 import '../widgets/event_key_figures_card.dart';
 
@@ -186,6 +188,42 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
         ? formatSimDate(sim.currentDate)
         : '15 апреля 2026';
     final lessonTitle = _lessonTopicNames[event.lessonId] ?? 'Себестоимость';
+
+    if (isDesktopLayout(context)) {
+      return PopScope(
+        canPop: canPop,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) {
+            context.go(AppRoutePaths.home);
+          }
+        },
+        child: Scaffold(
+          backgroundColor: AppColors.scrim,
+          body: SafeArea(
+            child: DesktopEventModal(
+              event: event,
+              simulation: sim,
+              dateStr: dateStr,
+              categoryBadge: _formatCategoryBadge(event),
+              banner: _buildEventBanner(event, includeTextLabels: false),
+              lessonTitle: lessonTitle,
+              forecasts: _forecasts,
+              selectedChoiceId: _selectedChoiceId,
+              isSubmitting: _isSubmitting,
+              onSelectChoice: (choiceId) {
+                setState(() {
+                  _selectedChoiceId = choiceId;
+                });
+              },
+              onApplyDecision:
+                  !_isSubmitting && _selectedChoiceId.isNotEmpty && sim != null
+                  ? () => _applyDecision(context, event, sim)
+                  : null,
+            ),
+          ),
+        ),
+      );
+    }
 
     return PopScope(
       canPop: canPop,
@@ -438,7 +476,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     );
   }
 
-  Widget _buildEventBanner(GameEvent event) {
+  Widget _buildEventBanner(GameEvent event, {bool includeTextLabels = true}) {
     IconData icon;
     Color gradientStart;
     Color gradientEnd;
@@ -470,7 +508,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     }
 
     return Container(
-      height: 108,
+      height: includeTextLabels ? 108 : 96,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -487,55 +525,67 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
             bottom: -15,
             child: Icon(icon, size: 130, color: Colors.white.withAlpha(40)),
           ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2.0,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(60),
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusXs,
+          if (includeTextLabels)
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: 2.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(60),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusXs,
+                          ),
+                        ),
+                        child: Text(
+                          _formatCategoryBadge(event),
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        _formatCategoryBadge(event),
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Icon(icon, color: Colors.white, size: 28),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          event.title,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ],
+              ),
+            )
+          else
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(35),
+                  shape: BoxShape.circle,
                 ),
-                Row(
-                  children: [
-                    Icon(icon, color: Colors.white, size: 28),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        event.title,
-                        style: AppTextStyles.titleMedium.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                child: Icon(icon, color: Colors.white, size: 36),
+              ),
             ),
-          ),
         ],
       ),
     );

@@ -8,12 +8,14 @@ import '../../../engine/model/game_event.dart';
 import '../../../engine/money.dart';
 import '../models/event_forecast.dart';
 
-/// Интерактивная карточка варианта управленческого решения (макет 04_economic_event).
+/// Интерактивная карточка варианта управленческого решения (макет 04_economic_event и desktop_03_event_modal).
 class EventChoiceCard extends StatelessWidget {
   final GameEventChoice choice;
   final bool isSelected;
   final EventChoiceForecast? forecast;
   final EventChoiceForecast? defaultForecast;
+  final bool uncertainForecasts;
+  final bool showRiskChip;
   final VoidCallback onTap;
 
   const EventChoiceCard({
@@ -21,9 +23,29 @@ class EventChoiceCard extends StatelessWidget {
     required this.isSelected,
     this.forecast,
     this.defaultForecast,
+    this.uncertainForecasts = false,
+    this.showRiskChip = false,
     required this.onTap,
     super.key,
   });
+
+  /// Округляет сумму до ближайших 50 Br (5 000 копеек) для оценочной вилки.
+  static Money roundTo50Br(Money value) {
+    final units = (value.kopecks / 5000.0).round();
+    return Money(units * 5000);
+  }
+
+  /// Форматирует оценочную вилку ±15%, округлённую до 50 Br.
+  static (Money min, Money max) profitUncertaintyRange(Money center) {
+    final delta = (center.kopecks.abs() * 0.15).round();
+    var low = roundTo50Br(Money(center.kopecks - delta));
+    var high = roundTo50Br(Money(center.kopecks + delta));
+    if (low >= high) {
+      low = Money(low.kopecks - 5000);
+      high = Money(high.kopecks + 5000);
+    }
+    return (low, high);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,14 +110,27 @@ class EventChoiceCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            choice.title,
-                            style: AppTextStyles.titleSmall.copyWith(
-                              color: enabled
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  choice.title,
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: enabled
+                                        ? AppColors.textPrimary
+                                        : AppColors.textSecondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (showRiskChip &&
+                                  choice.risk != null &&
+                                  choice.risk!.isNotEmpty) ...[
+                                const SizedBox(width: AppSpacing.sm),
+                                _RiskBadge(riskText: choice.risk!),
+                              ],
+                            ],
                           ),
                           if (choice.description != null &&
                               choice.description!.isNotEmpty) ...[
@@ -156,6 +191,87 @@ class EventChoiceCard extends StatelessWidget {
         ? (forecast.successProbability! * 100).round()
         : null;
 
+    if (uncertainForecasts) {
+      final (lowProfit, highProfit) = profitUncertaintyRange(
+        forecast.netProfit,
+      );
+      final roundedCash = roundTo50Br(forecast.endCash);
+      final rangeNegative = highProfit < Money.zero;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (probPct != null) ...[
+            Text(
+              'Прогноз при успехе (шанс $probPct%):',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
+          if (choice.costHint != null && choice.costHint!.isNotEmpty) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.warningLight,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
+              ),
+              child: Text(
+                'Денежный эффект: ${choice.costHint}',
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: AppColors.warningDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          Text.rich(
+            TextSpan(
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+              children: [
+                TextSpan(
+                  text:
+                      'Прибыль ≈ ${_signedBynNoKopecks(lowProfit)} – ${_signedBynNoKopecks(highProfit)}',
+                  style: TextStyle(
+                    color: rangeNegative
+                        ? AppColors.danger
+                        : (lowProfit < Money.zero
+                              ? AppColors.warningDark
+                              : AppColors.primary),
+                  ),
+                ),
+                const TextSpan(
+                  text: ' · ',
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+                TextSpan(
+                  text: 'Деньги ≈ ${_signedBynNoKopecks(roundedCash)}',
+                  style: TextStyle(
+                    color: cashNegative
+                        ? AppColors.danger
+                        : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Вилка ±15% (оценка до 50 Br) · возможны рыночные колебания',
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -212,6 +328,64 @@ class EventChoiceCard extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  String _signedBynNoKopecks(Money value) {
+    final sign = value < Money.zero ? '−' : '';
+    return '$sign${formatMoney(value.abs(), showKopecks: false)}';
+  }
+}
+
+class _RiskBadge extends StatelessWidget {
+  const _RiskBadge({required this.riskText});
+
+  final String riskText;
+
+  @override
+  Widget build(BuildContext context) {
+    final lower = riskText.toLowerCase();
+    final isDanger =
+        lower.contains('высок') ||
+        lower.contains('касс') ||
+        lower.contains('крит') ||
+        lower.contains('ликвид');
+    final isWarning =
+        !isDanger &&
+        (lower.contains('сред') ||
+            lower.contains('риск') ||
+            lower.contains('кач') ||
+            lower.contains('репут'));
+
+    final bg = isDanger
+        ? AppColors.dangerLight
+        : isWarning
+        ? AppColors.warningLight
+        : AppColors.surfaceMuted;
+    final fg = isDanger
+        ? AppColors.dangerDark
+        : isWarning
+        ? AppColors.warningDark
+        : AppColors.textSecondary;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 180),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+        ),
+        child: Text(
+          riskText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.labelSmall.copyWith(
+            color: fg,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }
