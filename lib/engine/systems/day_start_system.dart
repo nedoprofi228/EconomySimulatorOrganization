@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import '../accounting/accounts.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
 import '../model/supply_rule.dart';
+import '../money.dart';
 import 'base_system.dart';
 import 'payroll_system.dart';
 import 'tax_system.dart';
@@ -51,13 +53,76 @@ class DayStartSystem implements SimulationSubsystem {
             monthlySalary: h.monthlySalary,
             schedule: h.schedule,
             departmentAccountCode: h.departmentAccountCode,
+            hiredDayIndex: dayIndex,
           ),
         );
       }
       enterprise.pendingHires.removeWhere((h) => ready.contains(h));
     }
 
+    // 4. Списание просроченных партий скоропортящегося сырья (§3.5)
+    if (enterprise.settings.realism.perishableMaterials) {
+      _expirePerishableLots(enterprise, dayIndex);
+    }
+
     _processSupplyRules(enterprise, dayIndex);
+  }
+
+  void _expirePerishableLots(Enterprise enterprise, int dayIndex) {
+    final expiredLots = enterprise.materialLots
+        .where((lot) => lot.isExpiredAt(dayIndex))
+        .toList();
+    if (expiredLots.isEmpty) return;
+
+    final expiredQtyByMat = <String, double>{};
+    final expiredCostByMat = <String, Money>{};
+    for (final lot in expiredLots) {
+      expiredQtyByMat[lot.materialId] =
+          (expiredQtyByMat[lot.materialId] ?? 0.0) + lot.qty;
+      expiredCostByMat[lot.materialId] =
+          (expiredCostByMat[lot.materialId] ?? Money.zero) + lot.totalCostNet;
+    }
+    enterprise.materialLots.removeWhere((lot) => lot.isExpiredAt(dayIndex));
+
+    for (final matId in expiredQtyByMat.keys) {
+      final qty = expiredQtyByMat[matId] ?? 0.0;
+      final cost = expiredCostByMat[matId] ?? Money.zero;
+      final hasRemainingLots = enterprise.materialLots.any(
+        (l) => l.materialId == matId && l.qty > 1e-6,
+      );
+
+      final curStock = enterprise.materialStock[matId] ?? 0.0;
+      final curBook = enterprise.materialBookValue[matId] ?? Money.zero;
+
+      final Money writeOff;
+      if (!hasRemainingLots || qty >= curStock - 1e-6) {
+        enterprise.materialStock[matId] = 0.0;
+        enterprise.materialBookValue[matId] = Money.zero;
+        writeOff = curBook;
+      } else {
+        enterprise.materialStock[matId] = curStock - qty;
+        writeOff = cost > curBook ? curBook : cost;
+        enterprise.materialBookValue[matId] = curBook - writeOff;
+      }
+
+      if (writeOff > Money.zero) {
+        final matName =
+            enterprise.preset.materials
+                .where((m) => m.id == matId)
+                .firstOrNull
+                ?.name ??
+            matId;
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a90Spoilage,
+          credit: Account.a10,
+          amount: writeOff,
+          description:
+              'Списание просроченного сырья: $matName (${qty.toStringAsFixed(1)})',
+          tags: ['spoilage', 'material_expired', matId],
+        );
+      }
+    }
   }
 
   void _processSupplyRules(Enterprise enterprise, int dayIndex) {
@@ -101,6 +166,11 @@ class DayStartSystem implements SimulationSubsystem {
                 : material.minBatch;
           }
           orderQty = (orderQty * 10).round() / 10.0;
+          if (enterprise.settings.realism.perishableMaterials) {
+            final cap = enterprise.availableWarehouseCapacity(material.id);
+            if (cap < material.minBatch) continue;
+            if (orderQty > cap) orderQty = cap;
+          }
 
           enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
         }
@@ -114,6 +184,11 @@ class DayStartSystem implements SimulationSubsystem {
             rule.orderQuantity ?? material.minBatch,
           );
           orderQty = (orderQty * 10).round() / 10.0;
+          if (enterprise.settings.realism.perishableMaterials) {
+            final cap = enterprise.availableWarehouseCapacity(material.id);
+            if (cap < material.minBatch) continue;
+            if (orderQty > cap) orderQty = cap;
+          }
 
           enterprise.orderMaterial(materialId: material.id, quantity: orderQty);
           enterprise.supplyRules[material.id] = rule.copyWith(

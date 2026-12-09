@@ -26,6 +26,12 @@ class EmployeeState {
   /// Выданный аванс за текущий месяц (до окончательного начисления и удержаний в конце месяца).
   Money pendingAdvance;
 
+  /// Индекс дня симуляции, когда сотрудник вышел на работу (-30 для стартового штата, §3.4).
+  int hiredDayIndex;
+
+  /// Оставшееся число дней больничного (0 = на смене, §3.4).
+  int sickDaysRemaining;
+
   EmployeeState({
     required this.id,
     required this.position,
@@ -35,6 +41,8 @@ class EmployeeState {
     this.cumulativeYearlyIncome = Money.zero,
     this.cumulativeYearlyPitPaid = Money.zero,
     this.pendingAdvance = Money.zero,
+    this.hiredDayIndex = -30,
+    this.sickDaysRemaining = 0,
   });
 
   EmployeeState copyWith({
@@ -46,6 +54,8 @@ class EmployeeState {
     Money? cumulativeYearlyIncome,
     Money? cumulativeYearlyPitPaid,
     Money? pendingAdvance,
+    int? hiredDayIndex,
+    int? sickDaysRemaining,
   }) {
     return EmployeeState(
       id: id ?? this.id,
@@ -59,6 +69,8 @@ class EmployeeState {
       cumulativeYearlyPitPaid:
           cumulativeYearlyPitPaid ?? this.cumulativeYearlyPitPaid,
       pendingAdvance: pendingAdvance ?? this.pendingAdvance,
+      hiredDayIndex: hiredDayIndex ?? this.hiredDayIndex,
+      sickDaysRemaining: sickDaysRemaining ?? this.sickDaysRemaining,
     );
   }
 
@@ -71,6 +83,8 @@ class EmployeeState {
     'cumulativeYearlyIncome': cumulativeYearlyIncome.kopecks,
     'cumulativeYearlyPitPaid': cumulativeYearlyPitPaid.kopecks,
     'pendingAdvance': pendingAdvance.kopecks,
+    if (hiredDayIndex != -30) 'hiredDayIndex': hiredDayIndex,
+    if (sickDaysRemaining != 0) 'sickDaysRemaining': sickDaysRemaining,
   };
 
   factory EmployeeState.fromJson(Map<String, dynamic> json) {
@@ -87,6 +101,8 @@ class EmployeeState {
         json['cumulativeYearlyPitPaid'] as int? ?? 0,
       ),
       pendingAdvance: Money(json['pendingAdvance'] as int? ?? 0),
+      hiredDayIndex: json['hiredDayIndex'] as int? ?? -30,
+      sickDaysRemaining: json['sickDaysRemaining'] as int? ?? 0,
     );
   }
 

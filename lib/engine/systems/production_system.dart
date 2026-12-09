@@ -14,6 +14,7 @@ class ProductionSystem implements SimulationSubsystem {
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
     enterprise.lastDailyProduction.clear();
+    enterprise.dailyDefectQty.clear();
 
     // 1. Проверка поломок оборудования (§11.4, EVENTS.md)
     // Тестомес: "без него выпуск 0"
@@ -148,12 +149,20 @@ class ProductionSystem implements SimulationSubsystem {
         cost = bookVal;
         enterprise.materialStock[mat.id] = 0.0;
         enterprise.materialBookValue[mat.id] = Money.zero;
+        if (enterprise.settings.realism.perishableMaterials) {
+          enterprise.materialLots.removeWhere((l) => l.materialId == mat.id);
+        }
       } else {
         final unitCostKopecks = bookVal.kopecks / stock;
         cost = Money((consumedQty * unitCostKopecks).round());
         if (cost > bookVal) cost = bookVal;
-        enterprise.materialStock[mat.id] = stock - consumedQty;
-        enterprise.materialBookValue[mat.id] = bookVal - cost;
+        final newStock = stock - consumedQty;
+        final newBookVal = bookVal - cost;
+        enterprise.materialStock[mat.id] = newStock;
+        enterprise.materialBookValue[mat.id] = newBookVal;
+        if (enterprise.settings.realism.perishableMaterials) {
+          _consumeMaterialLotsFifo(enterprise, mat.id, consumedQty, newBookVal);
+        }
       }
 
       totalMaterialCost += cost;
@@ -170,15 +179,25 @@ class ProductionSystem implements SimulationSubsystem {
       );
     }
 
-    // 5. Начисление переменной электроэнергии на выпечку (Дт 43 Кт 76) (§11.2)
+    // 5. Начисление переменной электроэнергии на выпечку (Дт 43 Кт 76) (§11.2, §3.7)
+    final ovenCond =
+        enterprise.equipmentCondition['oven'] ??
+        enterprise.equipmentCondition['oven_deck'] ??
+        1.0;
+    final wearEnergyMult =
+        (enterprise.settings.realism.realisticWearAndEvents && ovenCond < 0.75)
+        ? 1.10
+        : 1.0;
+
     var totalElectricityKWh = 0.0;
     for (final p in enterprise.preset.products) {
       final qty = actualProduction[p.id] ?? 0;
       final norm = enterprise.preset.variableElectricityNorms[p.id] ?? 0.0;
       final energyMult =
           (enterprise.energyIntensityMultipliers[p.id] ??
-          enterprise.energyIntensityMultipliers['all'] ??
-          1.0);
+              enterprise.energyIntensityMultipliers['all'] ??
+              1.0) *
+          wearEnergyMult;
       totalElectricityKWh += qty * norm * energyMult;
     }
 
@@ -256,8 +275,9 @@ class ProductionSystem implements SimulationSubsystem {
       final elecNorm = enterprise.preset.variableElectricityNorms[p.id] ?? 0.0;
       final energyMult =
           (enterprise.energyIntensityMultipliers[p.id] ??
-          enterprise.energyIntensityMultipliers['all'] ??
-          1.0);
+              enterprise.energyIntensityMultipliers['all'] ??
+              1.0) *
+          wearEnergyMult;
       final elecCost = elecNorm * energyMult * electricityPriceKopecks;
       final totalUnitCost = (unitMatCost + elecCost).round();
       directCostKopecks[p.id] = totalUnitCost > 0 ? totalUnitCost : 500;
@@ -273,25 +293,119 @@ class ProductionSystem implements SimulationSubsystem {
       }
     }
 
+    final allocatedByProd = <String, Money>{};
     if (weights.isNotEmpty && totalBatchCost > Money.zero) {
       final allocated = totalBatchCost.allocate(weights);
       for (var i = 0; i < activeProducts.length; i++) {
-        final prodId = activeProducts[i];
-        enterprise.finishedGoodsBookValue[prodId] =
-            (enterprise.finishedGoodsBookValue[prodId] ?? Money.zero) +
-            allocated[i];
+        allocatedByProd[activeProducts[i]] = allocated[i];
       }
     }
 
+    // Расчёт производственного брака при активных ролях персонала (§3.4 п. 3)
+    var defectRate = 0.0;
+    if (enterprise.settings.realism.activeStaffRoles) {
+      final hasTechnologist = enterprise.employees.any((e) {
+        final pos = e.position.toLowerCase();
+        return pos.contains('технолог') || pos.contains('technologist');
+      });
+      if (!hasTechnologist) {
+        defectRate += 0.03;
+      }
+      if (enterprise.bakerFatigue > 0.4) {
+        defectRate += (enterprise.bakerFatigue - 0.4) * 0.08;
+      }
+      defectRate = defectRate.clamp(0.0, 0.20);
+    }
+
+    var totalDefectCost = Money.zero;
     for (final p in enterprise.preset.products) {
       final qty = actualProduction[p.id] ?? 0;
-      if (qty > 0) {
-        enterprise.finishedGoodsStock[p.id] =
-            (enterprise.finishedGoodsStock[p.id] ?? 0) + qty;
-        enterprise.monthlyProduced += qty;
-        enterprise.monthlyProducedByProduct[p.id] =
-            (enterprise.monthlyProducedByProduct[p.id] ?? 0) + qty;
+      if (qty <= 0) continue;
+
+      final prodCost = allocatedByProd[p.id] ?? Money.zero;
+      final defectQty = defectRate > 0.0
+          ? (qty * defectRate).round().clamp(0, qty)
+          : 0;
+      final goodQty = qty - defectQty;
+
+      Money defectCost = Money.zero;
+      if (defectQty > 0) {
+        enterprise.dailyDefectQty[p.id] = defectQty;
+        defectCost = defectQty == qty
+            ? prodCost
+            : Money((prodCost.kopecks * (defectQty / qty)).round());
+        if (defectCost > prodCost) defectCost = prodCost;
+        totalDefectCost += defectCost;
       }
+      final goodCost = prodCost - defectCost;
+
+      if (goodCost > Money.zero) {
+        enterprise.finishedGoodsBookValue[p.id] =
+            (enterprise.finishedGoodsBookValue[p.id] ?? Money.zero) + goodCost;
+      }
+      if (goodQty > 0) {
+        enterprise.finishedGoodsStock[p.id] =
+            (enterprise.finishedGoodsStock[p.id] ?? 0) + goodQty;
+        enterprise.lastDailyProduction[p.id] = goodQty;
+        enterprise.monthlyProduced += goodQty;
+        enterprise.monthlyProducedByProduct[p.id] =
+            (enterprise.monthlyProducedByProduct[p.id] ?? 0) + goodQty;
+      } else {
+        enterprise.lastDailyProduction[p.id] = 0;
+      }
+    }
+
+    if (totalDefectCost > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a90Spoilage,
+        credit: Account.a43,
+        amount: totalDefectCost,
+        description: 'Списание производственного брака выпечки',
+        tags: ['spoilage', 'defect'],
+      );
+    }
+  }
+
+  void _consumeMaterialLotsFifo(
+    Enterprise enterprise,
+    String materialId,
+    double consumedQty,
+    Money remainingBookValue,
+  ) {
+    final matching =
+        enterprise.materialLots
+            .where((l) => l.materialId == materialId)
+            .toList()
+          ..sort((a, b) => a.receivedDayIndex.compareTo(b.receivedDayIndex));
+    if (matching.isEmpty) return;
+
+    var toDeduct = consumedQty;
+    for (final lot in matching) {
+      if (toDeduct <= 1e-9) break;
+      if (lot.qty <= toDeduct + 1e-9) {
+        toDeduct -= lot.qty;
+        enterprise.materialLots.remove(lot);
+      } else {
+        lot.qty -= toDeduct;
+        toDeduct = 0.0;
+      }
+    }
+
+    final survivors = enterprise.materialLots
+        .where((l) => l.materialId == materialId)
+        .toList();
+    if (survivors.isEmpty) return;
+    if (survivors.length == 1) {
+      survivors.first.totalCostNet = remainingBookValue;
+      return;
+    }
+    final weights = survivors
+        .map((l) => math.max(1, (l.qty * 1000).round()))
+        .toList();
+    final allocated = remainingBookValue.allocate(weights);
+    for (var i = 0; i < survivors.length; i++) {
+      survivors[i].totalCostNet = allocated[i];
     }
   }
 }

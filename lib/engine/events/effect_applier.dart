@@ -6,6 +6,7 @@ import '../formulas/investments.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
 import '../model/equipment.dart';
+import '../model/material_lot.dart';
 import '../model/obligation.dart';
 import '../model/pending_hire.dart';
 import '../money.dart';
@@ -120,6 +121,20 @@ class EffectApplier {
         enterprise.materialBookValue[effect.materialId] =
             (enterprise.materialBookValue[effect.materialId] ?? Money.zero) +
             net;
+        final shelfLife = kPerishableShelfLifeDays[effect.materialId];
+        if (enterprise.settings.realism.perishableMaterials &&
+            shelfLife != null &&
+            effect.qty > 0) {
+          enterprise.materialLots.add(
+            MaterialLot(
+              materialId: effect.materialId,
+              qty: effect.qty,
+              totalCostNet: net,
+              receivedDayIndex: enterprise.dayIndex,
+              shelfLifeDays: shelfLife,
+            ),
+          );
+        }
 
       // 2. Спрос, цены и репутация
       case DemandShift():
@@ -548,6 +563,7 @@ class EffectApplier {
               monthlySalary: effect.salary,
               schedule: '2/2 12ч',
               departmentAccountCode: deptCode,
+              hiredDayIndex: enterprise.dayIndex,
             ),
           );
         }

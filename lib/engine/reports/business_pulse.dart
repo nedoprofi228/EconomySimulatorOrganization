@@ -165,7 +165,18 @@ List<PulseSignal> buildBusinessPulse(
       ),
     );
   }
-  if (pipe.laborUtilization > 0.95) {
+  if (ent.bakerFatigue > 0.55) {
+    signals.add(
+      PulseSignal(
+        role: 'Технолог',
+        severity: PulseSeverity.warning,
+        message:
+            'Пекари работают на пределе (усталость ${(ent.bakerFatigue * 100).round()}%) — вырос брак.',
+        actionLabel: 'Штат →',
+        actionRoute: '/simulator/management/staff',
+      ),
+    );
+  } else if (pipe.laborUtilization > 0.95) {
     signals.add(
       PulseSignal(
         role: 'Технолог',

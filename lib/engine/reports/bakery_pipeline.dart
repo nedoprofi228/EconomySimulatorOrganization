@@ -256,6 +256,10 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
   final displayedOutput = ent.dayIndex == 0 && totalProduced == 0
       ? totalPlannedToday
       : totalProduced;
+  final totalDefect = ent.dailyDefectQty.values.fold<int>(0, (s, v) => s + v);
+  final productionDetail = totalDefect > 0
+      ? 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty · Брак $totalDefect'
+      : 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty';
 
   final productionStage = PipelineStageSnapshot(
     id: 'production',
@@ -263,7 +267,7 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
     status: productionStatus,
     statusLabel: productionStatusLabel,
     headline: '$displayedOutput шт./день',
-    detail: 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty',
+    detail: productionDetail,
     route: '/simulator/management',
   );
 

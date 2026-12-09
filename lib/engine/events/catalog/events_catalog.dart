@@ -526,6 +526,22 @@ class EventsCatalog {
           return limit > 0 && (needed / limit) > 0.90;
         },
       ),
+      EventProbabilityModifierDefinition(
+        id: 'wage_inflation_lag',
+        deltaP: 0.003,
+        condition: (e) {
+          if (!e.settings.realism.activeStaffRoles) return false;
+          if (e.inflationMultiplier <= 1.10) return false;
+          final baseSalary = e.preset.employees
+              .where((emp) => emp.position.toLowerCase().contains('пекарь'))
+              .firstOrNull
+              ?.monthlySalary;
+          if (baseSalary == null) return false;
+          return e.employees
+              .where((emp) => emp.position.toLowerCase().contains('пекарь'))
+              .any((emp) => emp.monthlySalary <= baseSalary);
+        },
+      ),
     ],
     condition: (e) =>
         e.employees

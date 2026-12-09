@@ -135,8 +135,11 @@ class EquipmentWearSystem implements SimulationSubsystem {
       }
     }
 
-    // 4. Плановое ТО 20-го числа: восстанавливаем +0.05 только исправному оборудованию
+    // 4. Плановое ТО 20-го числа: +0.05 (textbook) или +0.025 (realisticWearAndEvents)
     if (isMaintenanceDay) {
+      final restoration = enterprise.settings.realism.realisticWearAndEvents
+          ? 0.025
+          : 0.05;
       for (final eq in enterprise.equipment) {
         if (enterprise.brokenEquipment.contains(eq.id)) continue;
         final isMaintenanceEnabled =
@@ -148,7 +151,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
         enterprise.equipmentCondition[eq.id] = updateEquipmentCondition(
           initialCondition: currentCond,
           dailyWear: 0.0,
-          repairRestoration: 0.05,
+          repairRestoration: restoration,
         ).valueOrThrow;
       }
     }

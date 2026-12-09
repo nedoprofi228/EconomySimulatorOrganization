@@ -69,11 +69,34 @@ class SalesSystem implements SimulationSubsystem {
 
     final realism = enterprise.settings.realism;
 
+    // Коэффициент пропускной способности кассиров при активных ролях персонала (§3.4 п. 4)
+    var cashierCapacityFactor = 1.0;
+    if (realism.activeStaffRoles) {
+      final activeCashiers = enterprise.employees.where((e) {
+        final pos = e.position.toLowerCase();
+        final id = e.id.toLowerCase();
+        return (pos.contains('кассир') ||
+                pos.contains('cashier') ||
+                id.contains('cashier')) &&
+            e.sickDaysRemaining == 0;
+      }).length;
+      if (activeCashiers >= 2) {
+        cashierCapacityFactor = 1.0;
+      } else if (activeCashiers == 1) {
+        cashierCapacityFactor = 0.75;
+      } else {
+        cashierCapacityFactor = 0.20;
+      }
+    }
+
     // 3. Дневные розничные продажи за сегодняшний день по каждому продукту (F195)
     for (final product in enterprise.preset.products) {
       final demand = enterprise.dailyDemand[product.id] ?? 0;
+      final effectiveDemand = cashierCapacityFactor == 1.0
+          ? demand
+          : (demand * cashierCapacityFactor).round();
       final stock = enterprise.finishedGoodsStock[product.id] ?? 0;
-      final sold = demand < stock ? demand : stock;
+      final sold = effectiveDemand < stock ? effectiveDemand : stock;
       final unmet = demand > sold ? demand - sold : 0;
       enterprise.dailyUnmetDemand[product.id] = unmet;
 

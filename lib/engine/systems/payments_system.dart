@@ -27,6 +27,11 @@ class PaymentsSystem implements SimulationSubsystem {
     // 3. Оплата поставщикам по наступившим срокам оплаты (§2, §11.3)
     _processSupplierPayments(enterprise);
 
+    // 3.1. Санкции поставщиков при просрочке оплаты > 3 дней (§3.5)
+    if (enterprise.settings.realism.perishableMaterials) {
+      _checkSupplierPrepayPenalties(enterprise, dayIndex);
+    }
+
     // 4. Оплата переменной электроэнергии 15-го числа (§11.2, F01)
     _processVariableElectricityPayment(enterprise);
 
@@ -180,8 +185,33 @@ class PaymentsSystem implements SimulationSubsystem {
                 type: ObligationType.supplierOrder,
                 dueDate: order.paymentDueDate,
                 originalAmount: order.totalCostGross,
+                metadata: {'orderId': order.id, 'materialId': order.materialId},
               ),
             );
+          }
+        }
+      }
+    }
+  }
+
+  void _checkSupplierPrepayPenalties(Enterprise enterprise, int dayIndex) {
+    for (final ob in enterprise.obligations) {
+      if (ob.isFullyPaid || ob.type != ObligationType.supplierOrder) continue;
+      final daysOverdue = enterprise.currentDate.dayIndex - ob.dueDate.dayIndex;
+      if (daysOverdue > 3) {
+        var matId = ob.metadata?['materialId'] as String?;
+        if (matId == null && ob.id.startsWith('order_')) {
+          final order = enterprise.orders
+              .where((o) => 'order_${o.id}' == ob.id)
+              .firstOrNull;
+          matId = order?.materialId;
+        }
+        if (matId != null) {
+          final currentUntil =
+              enterprise.supplierPrepayPenaltyUntilDay[matId] ?? -1;
+          final targetUntil = dayIndex + 30;
+          if (targetUntil > currentUntil) {
+            enterprise.supplierPrepayPenaltyUntilDay[matId] = targetUntil;
           }
         }
       }

@@ -15,6 +15,7 @@ import '../settings/sim_settings.dart';
 import 'employee.dart';
 import 'equipment.dart';
 import 'loan.dart';
+import 'material_lot.dart';
 import 'material_order.dart';
 import 'obligation.dart';
 import 'pending_hire.dart';
@@ -259,6 +260,18 @@ class Enterprise {
   /// Погодные условия текущего дня (§3.6).
   WeatherType weatherToday;
 
+  /// Партии скоропортящегося сырья для учёта срока годности FIFO (§3.5).
+  final List<MaterialLot> materialLots;
+
+  /// Накопленная усталость пекарей [0.0, 1.0] (§3.4).
+  double bakerFatigue;
+
+  /// Суточный производственный брак по продуктам (шт) (§3.4).
+  final Map<String, int> dailyDefectQty;
+
+  /// День окончания санкции предоплаты по поставщику материала (dayIndex) (§3.5).
+  final Map<String, int> supplierPrepayPenaltyUntilDay;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -337,6 +350,10 @@ class Enterprise {
     Map<String, int>? dailyUnmetDemand,
     Map<String, int>? dailyEveningDiscountSales,
     this.weatherToday = WeatherType.normal,
+    List<MaterialLot>? materialLots,
+    this.bakerFatigue = 0.0,
+    Map<String, int>? dailyDefectQty,
+    Map<String, int>? supplierPrepayPenaltyUntilDay,
     List<LoanState>? loans,
     List<PendingHire>? pendingHires,
     int? nextEmployeeId,
@@ -432,6 +449,9 @@ class Enterprise {
        eventProbabilityModifiers = eventProbabilityModifiers ?? {},
        dailyUnmetDemand = dailyUnmetDemand ?? {},
        dailyEveningDiscountSales = dailyEveningDiscountSales ?? {},
+       materialLots = materialLots ?? [],
+       dailyDefectQty = dailyDefectQty ?? {},
+       supplierPrepayPenaltyUntilDay = supplierPrepayPenaltyUntilDay ?? {},
        supplyRules = supplyRules ?? {};
 
   /// Возвращает действующее правило поставки для указанного материала (§8, U01).
@@ -533,6 +553,30 @@ class Enterprise {
     );
   }
 
+  /// Сезонный коэффициент закупочной цены сырья (для масла и яиц в реализме, §3.5).
+  double seasonalMaterialPriceFactor(String materialId) {
+    if (!settings.realism.perishableMaterials) return 1.0;
+    if (materialId != 'butter' && materialId != 'eggs') return 1.0;
+    return 1.0 + 0.05 * sin(2 * pi * (currentDate.month - 1) / 12.0);
+  }
+
+  /// Активна ли штрафная санкция предоплаты у поставщика материала [materialId].
+  bool isSupplierUnderPrepayPenalty(String materialId) {
+    if (!settings.realism.perishableMaterials) return false;
+    final untilDay = supplierPrepayPenaltyUntilDay[materialId];
+    return untilDay != null && dayIndex < untilDay;
+  }
+
+  /// Доступное свободное место на складе под материал [materialId] (§3.5).
+  double availableWarehouseCapacity(String materialId) {
+    final limit = kWarehouseMaterialLimits[materialId];
+    if (limit == null) return double.infinity;
+    final used =
+        (materialStock[materialId] ?? 0.0) + materialOnOrder(materialId);
+    final free = limit - used;
+    return free > 0.0 ? free : 0.0;
+  }
+
   /// Размещает заказ сырья у поставщика (§8, §11.3).
   MaterialOrder orderMaterial({
     required String materialId,
@@ -543,14 +587,24 @@ class Enterprise {
       orElse: () => throw ArgumentError('Неизвестный материал: $materialId'),
     );
 
+    var effectiveQty = quantity;
+    if (settings.realism.perishableMaterials) {
+      final cap = availableWarehouseCapacity(materialId);
+      if (effectiveQty > cap) {
+        effectiveQty = cap;
+      }
+      if (effectiveQty < 0.0) effectiveQty = 0.0;
+    }
+
     final mult =
         (materialPriceMultipliers['all'] ?? 1.0) *
-        (materialPriceMultipliers[materialId] ?? 1.0);
+        (materialPriceMultipliers[materialId] ?? 1.0) *
+        seasonalMaterialPriceFactor(materialId);
     final unitNet = mult == 1.0
         ? material.priceNet
         : material.priceNet.multiplyRate(mult);
 
-    final net = Money((quantity * unitNet.kopecks).round());
+    final net = Money((effectiveQty * unitNet.kopecks).round());
     final vat = settings.tax.isVatEnabled
         ? net.percentBp(material.vatRateBp)
         : Money.zero;
@@ -575,25 +629,27 @@ class Enterprise {
             : 0);
     deferralDays = max(0, deferralDays + extraDays);
 
+    final effectivePrepay =
+        material.isPrepayment || isSupplierUnderPrepayPenalty(materialId);
     final deliveryDate = currentDate.addDays(deliveryDays);
-    final paymentDueDate = material.isPrepayment
+    final paymentDueDate = effectivePrepay
         ? currentDate
         : deliveryDate.addDays(deferralDays);
 
     final order = MaterialOrder(
       id: _nextOrderId++,
       materialId: materialId,
-      quantity: quantity,
+      quantity: effectiveQty,
       orderDate: currentDate,
       deliveryDate: deliveryDate,
       paymentDueDate: paymentDueDate,
       totalCostNet: net,
       vatAmount: vat,
       totalCostGross: gross,
-      isPrepayment: material.isPrepayment,
+      isPrepayment: effectivePrepay,
     );
 
-    if (material.isPrepayment) {
+    if (effectivePrepay && gross > Money.zero) {
       if (availableCash >= gross || isOverdraftEnabled) {
         // Предоплата перечисляется поставщику в день заказа
         ledger.post(
@@ -615,9 +671,13 @@ class Enterprise {
             type: ObligationType.supplierOrder,
             dueDate: currentDate,
             originalAmount: gross,
+            metadata: {'materialId': materialId, 'orderId': order.id},
           ),
         );
       }
+    } else if (gross == Money.zero) {
+      order.isPaid = true;
+      order.isDelivered = true;
     }
 
     orders.add(order);
@@ -690,9 +750,24 @@ class Enterprise {
     // Начальные физические остатки и балансовая стоимость материалов
     final matStock = <String, double>{};
     final matBookValue = <String, Money>{};
+    final initLots = <MaterialLot>[];
     for (final mat in preset.materials) {
       matStock[mat.id] = mat.initialStock;
       matBookValue[mat.id] = mat.initialStockCost;
+      final shelfLife = kPerishableShelfLifeDays[mat.id];
+      if (settings.realism.perishableMaterials &&
+          shelfLife != null &&
+          mat.initialStock > 0) {
+        initLots.add(
+          MaterialLot(
+            materialId: mat.id,
+            qty: mat.initialStock,
+            totalCostNet: mat.initialStockCost,
+            receivedDayIndex: 0,
+            shelfLifeDays: shelfLife,
+          ),
+        );
+      }
     }
 
     // Начальные остатки и стоимость готовой продукции (0 на утро 1 января)
@@ -753,6 +828,7 @@ class Enterprise {
       dailySpoilage: dSpoilage,
       reputationCoeff: 1.0,
       employees: empList,
+      materialLots: initLots,
     );
   }
 
@@ -965,6 +1041,18 @@ class Enterprise {
           ..sort((a, b) => a.key.compareTo(b.key)),
       ),
     if (weatherToday != WeatherType.normal) 'weatherToday': weatherToday.name,
+    if (materialLots.isNotEmpty)
+      'materialLots': materialLots.map((l) => l.toJson()).toList(),
+    if (bakerFatigue != 0.0) 'bakerFatigue': bakerFatigue,
+    if (dailyDefectQty.isNotEmpty)
+      'dailyDefectQty': Map.fromEntries(
+        dailyDefectQty.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+    if (supplierPrepayPenaltyUntilDay.isNotEmpty)
+      'supplierPrepayPenaltyUntilDay': Map.fromEntries(
+        supplierPrepayPenaltyUntilDay.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+      ),
   };
 
   factory Enterprise.fromJson(
@@ -1399,6 +1487,14 @@ class Enterprise {
       weatherToday: WeatherType.values.firstWhere(
         (w) => w.name == json['weatherToday'],
         orElse: () => WeatherType.normal,
+      ),
+      materialLots: (json['materialLots'] as List<dynamic>? ?? const [])
+          .map((item) => MaterialLot.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      bakerFatigue: (json['bakerFatigue'] as num?)?.toDouble() ?? 0.0,
+      dailyDefectQty: _parseIntMap(json['dailyDefectQty']),
+      supplierPrepayPenaltyUntilDay: _parseIntMap(
+        json['supplierPrepayPenaltyUntilDay'],
       ),
     );
     if (json.containsKey('nextOrderId')) {

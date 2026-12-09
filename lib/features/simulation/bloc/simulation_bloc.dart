@@ -7,6 +7,7 @@ import '../../../core/storage/save_storage.dart';
 import '../../../engine/crisis/anticrisis_applier.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
+import '../../../engine/events/catalog/realistic_events_catalog.dart';
 import '../../../engine/formulas/time_scale.dart';
 import '../../../engine/model/obligation.dart';
 import '../../../engine/presets/bakery_preset.dart';
@@ -131,7 +132,13 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
 
     _simulation = Simulation.fromJson(
       save.state,
-      eventDefinitions: EventsCatalog.all,
+      eventDefinitions: [
+        ...EventsCatalog.all,
+        if ((save.state['enterprise']?['settings']?['realism']?['realisticWearAndEvents']
+                as bool?) ??
+            false)
+          ...RealisticEventsCatalog.all,
+      ],
     );
     defaultCurrencySymbol = _simulation!.enterprise.settings.currency.symbol;
     _accumulatedVirtualDays = 0.0;

@@ -172,7 +172,18 @@ class EventsSystem implements SimulationSubsystem {
     final winner = candidates.first;
 
     // 7. Срабатывание выбранного события
-    if (winner.pauseRequired) {
+    if (winner.id == 'E11_holiday_demand' &&
+        enterprise.settings.realism.autoHolidayPlan) {
+      selectChoice(
+        enterprise: enterprise,
+        eventId: winner.id,
+        choiceId: 'A',
+        seed: seed,
+        dayIndex: dayIndex,
+      );
+      lastFiredDay[winner.id] = dayIndex;
+      pendingEvent = null;
+    } else if (winner.pauseRequired) {
       // Событие с решением ставит симуляцию на паузу (§1.1 п. 5)
       pendingEvent = GameEvent(
         id: winner.id,

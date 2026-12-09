@@ -4,6 +4,7 @@ import 'calendar.dart';
 import 'decisions/decision.dart';
 import 'decisions/decision_applier.dart';
 import 'events/catalog/events_catalog.dart';
+import 'events/catalog/realistic_events_catalog.dart';
 import 'events/event_definition.dart';
 import 'model/enterprise.dart';
 import 'model/game_event.dart';
@@ -110,7 +111,13 @@ class Simulation {
     );
 
     final eventsSystem = EventsSystem(
-      definitions: registerEvents ? EventsCatalog.all : null,
+      definitions: registerEvents
+          ? [
+              ...EventsCatalog.all,
+              if (effectiveSettings.realism.realisticWearAndEvents)
+                ...RealisticEventsCatalog.all,
+            ]
+          : null,
     );
 
     return Simulation(

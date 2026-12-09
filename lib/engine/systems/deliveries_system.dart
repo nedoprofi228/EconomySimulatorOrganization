@@ -1,5 +1,6 @@
 import '../accounting/accounts.dart';
 import '../model/enterprise.dart';
+import '../model/material_lot.dart';
 import '../money.dart';
 import 'base_system.dart';
 
@@ -24,6 +25,21 @@ class DeliveriesSystem implements SimulationSubsystem {
         enterprise.materialBookValue[order.materialId] =
             (enterprise.materialBookValue[order.materialId] ?? Money.zero) +
             order.totalCostNet;
+
+        final shelfLife = kPerishableShelfLifeDays[order.materialId];
+        if (enterprise.settings.realism.perishableMaterials &&
+            shelfLife != null &&
+            order.quantity > 0) {
+          enterprise.materialLots.add(
+            MaterialLot(
+              materialId: order.materialId,
+              qty: order.quantity,
+              totalCostNet: order.totalCostNet,
+              receivedDayIndex: dayIndex,
+              shelfLifeDays: shelfLife,
+            ),
+          );
+        }
 
         final material = enterprise.preset.materials.firstWhere(
           (m) => m.id == order.materialId,
