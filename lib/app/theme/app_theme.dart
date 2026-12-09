@@ -187,6 +187,25 @@ abstract final class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 350),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: const BoxDecoration(
+          color: AppColors.textPrimary,
+          borderRadius: AppSpacing.borderRadiusSm,
+        ),
+        textStyle: AppTextStyles.bodySmall.copyWith(
+          color: AppColors.textOnPrimary,
+        ),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: const WidgetStatePropertyAll(false),
+        radius: const Radius.circular(AppSpacing.radiusXs),
+        thickness: const WidgetStatePropertyAll(6),
+        thumbColor: WidgetStatePropertyAll(
+          AppColors.textMuted.withValues(alpha: 0.45),
+        ),
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,

@@ -10,6 +10,7 @@ import '../features/book/view/lesson_theory_page.dart';
 import '../features/book/view/quiz_numeric_page.dart';
 import '../features/book/models/book_models.dart';
 import '../content/book/lessons/lessons_catalog.dart';
+import '../features/cases/view/cases_launcher_page.dart';
 import '../features/debug/view/debug_widgets_page.dart';
 import '../features/home/view/first_launch_page.dart';
 import '../features/home/view/home_page.dart';
@@ -49,6 +50,7 @@ abstract final class AppRoutePaths {
   static const String book = '/book';
   static const String analytics = '/analytics';
   static const String more = '/more';
+  static const String cases = '/cases';
 
   // Home branch
   static const String firstLaunch = '/home/first-launch';
@@ -149,6 +151,7 @@ abstract final class AppRoutePaths {
     scenarioAnalysis,
     efficiency,
     more,
+    cases,
     settings,
     saves,
     about,
@@ -274,10 +277,13 @@ GoRouter createAppRouter({
         ),
       ),
 
-      // StatefulShellRoute for 5 tabs
+      // StatefulShellRoute for tabs
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return AppScaffold(navigationShell: navigationShell);
+          return AppScaffold(
+            navigationShell: navigationShell,
+            currentPath: state.uri.path,
+          );
         },
         branches: [
           // Branch 0: Главная
@@ -582,6 +588,16 @@ GoRouter createAppRouter({
                     builder: (context, state) => const AboutPage(),
                   ),
                 ],
+              ),
+            ],
+          ),
+
+          // Branch 5: Учебные кейсы
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutePaths.cases,
+                builder: (context, state) => const CasesLauncherPage(),
               ),
             ],
           ),

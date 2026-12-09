@@ -1,11 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-/// Root scaffold holding the StatefulNavigationShell and bottom NavigationBar.
+import '../core/layout/breakpoints.dart';
+import '../features/simulation/bloc/simulation_bloc.dart';
+import 'router.dart';
+import 'theme/app_colors.dart';
+import 'widgets/desktop_shortcuts.dart';
+import 'widgets/desktop_sidebar.dart';
+import 'widgets/top_command_bar.dart';
+
+/// Root scaffold adapting between mobile NavigationBar (< 960px)
+/// and desktop 2-pane shell (>= 960px).
 class AppScaffold extends StatelessWidget {
-  const AppScaffold({required this.navigationShell, super.key});
+  const AppScaffold({
+    required this.navigationShell,
+    this.currentPath,
+    super.key,
+  });
 
   final StatefulNavigationShell navigationShell;
+  final String? currentPath;
 
   void _onDestinationSelected(int index) {
     navigationShell.goBranch(
@@ -16,10 +31,20 @@ class AppScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopLayout(context)) {
+      final path =
+          currentPath ?? _fallbackPathForIndex(navigationShell.currentIndex);
+      return DesktopScaffold(
+        navigationShell: navigationShell,
+        currentPath: path,
+      );
+    }
+
+    final mobileIndex = navigationShell.currentIndex.clamp(0, 4);
     return PopScope(
-      canPop: navigationShell.currentIndex == 0,
+      canPop: mobileIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && navigationShell.currentIndex != 0) {
+        if (!didPop && mobileIndex != 0) {
           navigationShell.goBranch(0);
         }
       },
@@ -27,7 +52,7 @@ class AppScaffold extends StatelessWidget {
         body: navigationShell,
         bottomNavigationBar: NavigationBar(
           key: const Key('app_bottom_navigation_bar'),
-          selectedIndex: navigationShell.currentIndex,
+          selectedIndex: mobileIndex,
           onDestinationSelected: _onDestinationSelected,
           destinations: const [
             NavigationDestination(
@@ -61,6 +86,98 @@ class AppScaffold extends StatelessWidget {
               label: 'Ещё',
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  String _fallbackPathForIndex(int index) => switch (index) {
+    0 => AppRoutePaths.home,
+    1 => AppRoutePaths.simulator,
+    2 => AppRoutePaths.book,
+    3 => AppRoutePaths.analytics,
+    4 => AppRoutePaths.more,
+    5 => AppRoutePaths.cases,
+    _ => AppRoutePaths.simulator,
+  };
+}
+
+/// Постоянный каркас десктопной версии:
+/// - слева боковая панель ([DesktopSidebar], `220px` или `68px` при 960–1180px)
+/// - сверху командная панель ([TopCommandBar], `60px`)
+/// - в центре рабочая область текущего маршрута
+/// - глобальные горячие клавиши ([DesktopShortcuts]) и слушатель событий/краха.
+class DesktopScaffold extends StatelessWidget {
+  const DesktopScaffold({
+    required this.navigationShell,
+    required this.currentPath,
+    super.key,
+  });
+
+  final StatefulNavigationShell navigationShell;
+  final String currentPath;
+
+  static DesktopScaffold? maybeOf(BuildContext context) {
+    return context.findAncestorWidgetOfExactType<DesktopScaffold>();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final compactSidebar = width < kExpandedSidebarBreakpoint;
+
+    return BlocListener<SimulationBloc, SimulationState>(
+      listenWhen: (previous, current) {
+        final enteredEvent =
+            current.status == SimulationStatus.awaitingDecision &&
+            current.view?.activeEvent != null &&
+            (previous.status != SimulationStatus.awaitingDecision ||
+                previous.view?.activeEvent?.id !=
+                    current.view?.activeEvent?.id);
+        final enteredCollapse =
+            current.status == SimulationStatus.collapsed &&
+            previous.status != SimulationStatus.collapsed;
+        return enteredEvent || enteredCollapse;
+      },
+      listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        final router = GoRouter.maybeOf(context);
+        final topPath = router?.routerDelegate.currentConfiguration.uri.path;
+
+        if (state.status == SimulationStatus.awaitingDecision &&
+            state.view?.activeEvent != null) {
+          if (topPath == AppRoutePaths.economicEvent ||
+              topPath == AppRoutePaths.decisionResult) {
+            return;
+          }
+          context.push(
+            AppRoutePaths.economicEvent,
+            extra: state.view!.activeEvent,
+          );
+        } else if (state.status == SimulationStatus.collapsed) {
+          if (topPath == AppRoutePaths.financialCollapse) return;
+          context.push(AppRoutePaths.financialCollapse);
+        }
+      },
+      child: DesktopShortcuts(
+        child: Scaffold(
+          key: const Key('desktop_scaffold'),
+          backgroundColor: AppColors.background,
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesktopSidebar(currentPath: currentPath, compact: compactSidebar),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const TopCommandBar(),
+                    Expanded(child: navigationShell),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

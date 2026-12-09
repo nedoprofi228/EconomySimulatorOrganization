@@ -98,12 +98,13 @@ abstract final class AppTextStyles {
     color: AppColors.textMuted,
   );
 
-  // Domain & Financial Metrics
+  // Domain & Financial Metrics (tabularFigures prevent jitter during ticks)
   static const TextStyle metricLarge = TextStyle(
     fontSize: 22,
     fontWeight: FontWeight.w700,
     height: 1.2,
     color: AppColors.textPrimary,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle metricMedium = TextStyle(
@@ -111,6 +112,7 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w700,
     height: 1.25,
     color: AppColors.textPrimary,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle metricSmall = TextStyle(
@@ -118,6 +120,23 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w600,
     height: 1.3,
     color: AppColors.textPrimary,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const TextStyle tabularMedium = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppColors.textPrimary,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static const TextStyle tabularSmall = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 1.25,
+    color: AppColors.textSecondary,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static const TextStyle metricLabel = TextStyle(

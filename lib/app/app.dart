@@ -27,14 +27,18 @@ class EconomicLabApp extends StatelessWidget {
     final storage = saveStorage ?? SaveStorage();
     return MultiBlocProvider(
       providers: [
-        BlocProvider<SimulationBloc>(
-          create: (context) =>
-              simulationBloc ?? SimulationBloc(saveStorage: storage),
-        ),
-        BlocProvider<BookProgressCubit>(
-          create: (context) =>
-              bookProgressCubit ?? BookProgressCubit(saveStorage: storage),
-        ),
+        if (simulationBloc != null)
+          BlocProvider<SimulationBloc>.value(value: simulationBloc!)
+        else
+          BlocProvider<SimulationBloc>(
+            create: (context) => SimulationBloc(saveStorage: storage),
+          ),
+        if (bookProgressCubit != null)
+          BlocProvider<BookProgressCubit>.value(value: bookProgressCubit!)
+        else
+          BlocProvider<BookProgressCubit>(
+            create: (context) => BookProgressCubit(saveStorage: storage),
+          ),
       ],
       child: _AppLifecycleWatcher(
         child: MaterialApp.router(

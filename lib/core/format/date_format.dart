@@ -83,6 +83,26 @@ const List<String> _nominativeCapitalizedMonths = <String>[
   'Декабрь',
 ];
 
+/// Formats a [SimDate] into short Russian weekday (`Пн`..`Вс`).
+String formatSimWeekdayShort(SimDate date) {
+  final dt = DateTime(date.year, date.month, date.day);
+  return _shortWeekdays[dt.weekday - 1];
+}
+
+/// Formats a [SimDate] with weekday: `«15 апреля 2026 · Ср»`.
+String formatSimDateWithWeekday(SimDate date) =>
+    '${formatSimDate(date)} · ${formatSimWeekdayShort(date)}';
+
+const List<String> _shortWeekdays = <String>[
+  'Пн',
+  'Вт',
+  'Ср',
+  'Чт',
+  'Пт',
+  'Сб',
+  'Вс',
+];
+
 const List<String> _shortMonths = <String>[
   'янв.',
   'февр.',
