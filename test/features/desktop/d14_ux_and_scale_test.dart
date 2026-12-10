@@ -5,6 +5,7 @@ import 'package:economic_lab/app/ui_scale.dart';
 import 'package:economic_lab/core/storage/save_storage.dart';
 import 'package:economic_lab/core/widgets/stepper_field.dart';
 import 'package:economic_lab/engine/cases/cases_catalog.dart';
+import 'package:economic_lab/engine/decisions/decision.dart';
 import 'package:economic_lab/engine/events/catalog/events_catalog.dart';
 import 'package:economic_lab/engine/model/game_event.dart';
 import 'package:economic_lab/engine/money.dart';
@@ -407,6 +408,111 @@ void main() {
           find.text('Бесплатно, если поставщик согласится.'),
           findsNothing,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Scaled 1920x1080 & 2560x1440 windows remain clickable across entire screen and apply production changes cleanly',
+      (tester) async {
+        setViewport(tester, const Size(1920, 1080));
+        final storage = SaveStorage(useInMemoryOnly: true);
+        final sim = Simulation.fromPreset(seed: 42);
+        sim.runDays(2);
+        final bloc = SimulationBloc(
+          initialSimulation: sim,
+          saveStorage: storage,
+          tickerStream: const Stream.empty(),
+        );
+        final bookCubit = BookProgressCubit(saveStorage: storage);
+        final router = createAppRouter(
+          initialLocation: AppRoutePaths.management,
+        );
+        addTearDown(bloc.close);
+        addTearDown(bookCubit.close);
+
+        await tester.pumpWidget(
+          EconomicLabApp(
+            router: router,
+            simulationBloc: bloc,
+            bookProgressCubit: bookCubit,
+            saveStorage: storage,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Подтверждаем, что кнопка Применить находится справа внизу (в зоне > width/scale)
+        final applyFinder = find.byKey(const Key('desktop_mgmt_apply_btn'));
+        expect(applyFinder, findsOneWidget);
+        final applyCenter = tester.getCenter(applyFinder);
+        expect(applyCenter.dx, greaterThan(1400));
+        expect(applyCenter.dy, greaterThan(950));
+
+        // 1. Меняем выпуск батона через кнопку "= Спрос (280)" (или вводим через StepperField)
+        await tester.tap(find.text('295\u00A0шт.'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('stepper_direct_input_field')),
+          '150',
+        );
+        await tester.tap(find.byKey(const Key('stepper_direct_input_submit')));
+        await tester.pumpAndSettle();
+        expect(find.text('150\u00A0шт.'), findsOneWidget);
+
+        // 2. Плавное перетаскивание слайдера (debounce не должен ломаться/падать)
+        final sliderFinder = find.byType(Slider).first;
+        await tester.drag(sliderFinder, const Offset(40, 0));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pumpAndSettle();
+
+        // Ставим ровно 150 для предсказуемой проверки применения
+        await tester.tap(
+          find.byType(StepperField).first.evaluate().isNotEmpty
+              ? find.textContaining('\u00A0шт.').first
+              : find.text('150\u00A0шт.'),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('stepper_direct_input_field')),
+          '150',
+        );
+        await tester.tap(find.byKey(const Key('stepper_direct_input_submit')));
+        await tester.pumpAndSettle();
+
+        // 3. Кликаем «Применить со следующего дня» на 1920x1080 (ранее было некликабельно!)
+        await tester.tap(applyFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          sim.pendingDecisions.any(
+            (d) =>
+                d is SetProductionPlan &&
+                d.productId == 'baton' &&
+                d.dailyQuantity == 150,
+          ),
+          isTrue,
+        );
+        // Значение на карточке НЕ сбрасывается назад на 295, а показывает 150 и статус очереди
+        expect(find.text('150\u00A0шт.'), findsOneWidget);
+        expect(find.textContaining('На след. цикл: 150 шт.'), findsOneWidget);
+
+        // 4. Также проверяем клик на правый верхний угол на 2560x1440 (1.35x)
+        tester.view.physicalSize = const Size(2560, 1440);
+        await tester.pumpAndSettle();
+        final helpFinder = find.byKey(const Key('top_bar_help_btn'));
+        final helpCenter = tester.getCenter(helpFinder);
+        expect(helpCenter.dx, greaterThan(2200));
+        await tester.tap(helpFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Горячие клавиши и масштаб'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.close).first);
+        await tester.pumpAndSettle();
+
+        // После прохождения 2 шагов (сегодня + завтра) план реально применяется к выпуску
+        sim.runDays(2);
+        expect(sim.enterprise.productionPlan['baton'], 150);
+        expect(sim.enterprise.lastDailyProduction['baton'], 150);
         expect(tester.takeException(), isNull);
       },
     );

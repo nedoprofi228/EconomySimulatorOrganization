@@ -162,16 +162,13 @@ Widget buildScaledAppViewport({
 
   return MediaQuery(
     data: scaledMq,
-    child: Align(
+    child: FittedBox(
+      fit: BoxFit.fill,
       alignment: Alignment.topLeft,
-      child: Transform.scale(
-        scale: scale,
-        alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: scaledSize.width,
-          height: scaledSize.height,
-          child: child,
-        ),
+      child: SizedBox(
+        width: scaledSize.width,
+        height: scaledSize.height,
+        child: child,
       ),
     ),
   );

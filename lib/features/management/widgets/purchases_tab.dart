@@ -63,12 +63,16 @@ class PurchasesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enterprise = simulation.enterprise;
-    final isAutoOrder = state.draftAutoOrder ?? enterprise.isAutoOrderEnabled;
+    final isAutoOrder = state.draftAutoOrder ?? cubit.scheduledAutoOrder();
+    final effectivePlans = <String, int>{
+      for (final p in enterprise.preset.products)
+        p.id: state.draftPlans[p.id] ?? cubit.scheduledPlanFor(p.id),
+    };
 
     final forecasts = buildSupplyForecast(
       enterprise: enterprise,
-      overridePlans: state.draftPlans,
-      overrideAutoOrder: state.draftAutoOrder,
+      overridePlans: effectivePlans,
+      overrideAutoOrder: state.draftAutoOrder ?? cubit.pendingAutoOrder(),
     );
 
     final pendingOrders = enterprise.orders

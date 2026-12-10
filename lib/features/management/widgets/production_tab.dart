@@ -157,18 +157,20 @@ class ProductionTab extends StatelessWidget {
 
   Widget _buildProductPlanCard(BuildContext context, ProductConfig product) {
     final enterprise = simulation.enterprise;
-    final basePlan =
+    final activePlan =
         enterprise.productionPlan[product.id] ?? product.dailyProductionPlan;
+    final pendingPlan = cubit.pendingPlanFor(product.id);
+    final basePlan = pendingPlan ?? activePlan;
     final currentDraft = state.draftPlans[product.id] ?? basePlan;
     final isModified = state.draftPlans.containsKey(product.id);
+    final hasPendingChange = pendingPlan != null && pendingPlan != activePlan;
 
     final demand =
         enterprise.dailyDemand[product.id] ?? product.baseDemandDaily;
     final stockRemain = currentDraft > demand ? currentDraft - demand : 0;
     final price =
         enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
-    final rawSliderMax = math.max(500, math.max(demand * 2, currentDraft));
-    final sliderMax = ((rawSliderMax / 50).ceil() * 50).toDouble();
+    final sliderMax = math.max(1000, demand * 2).toDouble();
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -195,12 +197,14 @@ class ProductionTab extends StatelessWidget {
                     Text(
                       isModified
                           ? 'Было $basePlan шт./день'
+                          : hasPendingChange
+                          ? 'На след. цикл: $pendingPlan шт. (сейчас $activePlan шт.)'
                           : '${formatMoney(price)} за штуку',
                       style: AppTextStyles.bodySmall.copyWith(
-                        color: isModified
+                        color: (isModified || hasPendingChange)
                             ? AppColors.primary
                             : AppColors.textSecondary,
-                        fontWeight: isModified
+                        fontWeight: (isModified || hasPendingChange)
                             ? FontWeight.w600
                             : FontWeight.normal,
                       ),
@@ -236,8 +240,13 @@ class ProductionTab extends StatelessWidget {
               inactiveColor: AppColors.surfaceMuted,
               onChanged: (v) {
                 final snapped = (v / 5).round() * 5;
-                cubit.setProductionPlan(product.id, snapped);
+                cubit.setProductionPlan(
+                  product.id,
+                  snapped,
+                  immediateForecast: false,
+                );
               },
+              onChangeEnd: (_) => cubit.refreshPreview(),
             ),
           ),
           const Divider(height: 1, color: AppColors.divider),
@@ -303,7 +312,7 @@ class ProductionTab extends StatelessWidget {
 
   bool _hasPlanMismatchWithDemand(Enterprise enterprise, BakeryPreset preset) {
     for (final p in preset.products) {
-      final basePlan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final basePlan = cubit.scheduledPlanFor(p.id);
       final currentDraft = state.draftPlans[p.id] ?? basePlan;
       final demand = enterprise.dailyDemand[p.id] ?? p.baseDemandDaily;
       if (currentDraft != demand) return true;
@@ -323,6 +332,10 @@ class ProductionTab extends StatelessWidget {
     BakeryPreset preset,
   ) {
     final enterprise = simulation.enterprise;
+    final effectivePlans = <String, int>{
+      for (final p in preset.products)
+        p.id: state.draftPlans[p.id] ?? cubit.scheduledPlanFor(p.id),
+    };
 
     var baseOven = 0.0;
     var baseLabor = 0.0;
@@ -335,9 +348,7 @@ class ProductionTab extends StatelessWidget {
     var draftOven = 0.0;
     var draftLabor = 0.0;
     for (final p in preset.products) {
-      final plan =
-          state.draftPlans[p.id] ??
-          (enterprise.productionPlan[p.id] ?? p.dailyProductionPlan);
+      final plan = effectivePlans[p.id] ?? p.dailyProductionPlan;
       draftOven += plan * p.ovenLoadingUnits;
       draftLabor += plan * p.bakerTimeMinutes;
     }
@@ -361,7 +372,7 @@ class ProductionTab extends StatelessWidget {
 
     final forecasts = buildSupplyForecast(
       enterprise: enterprise,
-      overridePlans: state.draftPlans,
+      overridePlans: effectivePlans,
       horizonDays: 14,
     );
 

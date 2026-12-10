@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:go_router/go_router.dart';
 
@@ -41,12 +39,8 @@ class PricesTab extends StatelessWidget {
     // Проверяем, есть ли превышение плана над новым спросом для предупреждения
     String? overproductionWarning;
     for (final p in preset.products) {
-      final basePlan =
-          state.draftPlans[p.id] ??
-          (enterprise.productionPlan[p.id] ?? p.dailyProductionPlan);
-      final newPrice =
-          state.draftPrices[p.id] ??
-          (enterprise.retailPrices[p.id] ?? p.retailPriceWithVat);
+      final basePlan = state.draftPlans[p.id] ?? cubit.scheduledPlanFor(p.id);
+      final newPrice = state.draftPrices[p.id] ?? cubit.scheduledPriceFor(p.id);
 
       final curveResult = LinearDemandCurve.fromReferencePoint(
         q0: p.baseDemandDaily,
@@ -110,7 +104,7 @@ class PricesTab extends StatelessWidget {
           // Вечерняя уценка («после 18:00»)
           EveningDiscountCard(
             currentDiscount:
-                state.draftEveningDiscount ?? enterprise.eveningDiscountPercent,
+                state.draftEveningDiscount ?? cubit.scheduledEveningDiscount(),
             isFeatureEnabled:
                 enterprise.settings.realism.weatherAndEveningDiscount,
             onChanged: cubit.setEveningDiscount,
@@ -151,10 +145,14 @@ class PricesTab extends StatelessWidget {
 
   Widget _buildProductPriceCard(BuildContext context, ProductConfig product) {
     final enterprise = simulation.enterprise;
-    final basePrice =
+    final activePrice =
         enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
+    final pendingPrice = cubit.pendingPriceFor(product.id);
+    final basePrice = pendingPrice ?? activePrice;
     final currentDraft = state.draftPrices[product.id] ?? basePrice;
     final isModified = state.draftPrices.containsKey(product.id);
+    final hasPendingChange =
+        pendingPrice != null && pendingPrice != activePrice;
     final isExpanded = state.expandedProductIds.contains(product.id);
 
     // Расчёт показателей спроса и маржи
@@ -180,10 +178,7 @@ class PricesTab extends StatelessWidget {
     final baseDailyMargin = baseUnitMargin * baseDemand;
     final draftDailyMargin = draftUnitMargin * newDemand;
 
-    final sliderMax = math.max(
-      6.0,
-      math.min(15.0, ((currentDraft.kopecks / 100.0) / 0.5).ceil() * 0.5 + 2.0),
-    );
+    const sliderMax = 15.0;
     final sliderValue = (currentDraft.kopecks / 100.0).clamp(0.50, sliderMax);
 
     return Container(
@@ -218,14 +213,16 @@ class PricesTab extends StatelessWidget {
                             Text(
                               isModified
                                   ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} · спрос $newDemand шт. · маржа ${formatMoney(draftUnitMargin)}'
+                                  : hasPendingChange
+                                  ? 'На след. цикл: ${formatMoney(pendingPrice)} (сейчас ${formatMoney(activePrice)}) · спрос $newDemand шт.'
                                   : 'Спрос: $newDemand шт./день · маржа ${formatMoney(draftUnitMargin)}/шт.',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.bodySmall.copyWith(
-                                color: isModified
+                                color: (isModified || hasPendingChange)
                                     ? AppColors.primary
                                     : AppColors.textSecondary,
-                                fontWeight: isModified
+                                fontWeight: (isModified || hasPendingChange)
                                     ? FontWeight.w600
                                     : FontWeight.normal,
                               ),
@@ -275,13 +272,18 @@ class PricesTab extends StatelessWidget {
               value: sliderValue,
               min: 0.50,
               max: sliderMax,
-              divisions: math.max(10, ((sliderMax - 0.50) * 10).round()),
+              divisions: 145,
               activeColor: AppColors.primary,
               inactiveColor: AppColors.surfaceMuted,
               onChanged: (val) {
                 final snappedKopecks = (val * 10).round() * 10;
-                cubit.setRetailPrice(product.id, Money(snappedKopecks));
+                cubit.setRetailPrice(
+                  product.id,
+                  Money(snappedKopecks),
+                  immediateForecast: false,
+                );
               },
+              onChangeEnd: (_) => cubit.refreshPreview(),
             ),
           ),
 
