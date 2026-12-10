@@ -262,8 +262,11 @@ class _CapacityStageBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = pipeline.capacity;
-    final ovenRatio = (pipeline.ovenUtilization / 100.0).clamp(0.0, 1.0);
-    final laborRatio = (pipeline.laborUtilization / 100.0).clamp(0.0, 1.0);
+    final ovenPct = (pipeline.ovenUtilization * 100.0).round();
+    final laborPct = (pipeline.laborUtilization * 100.0).round();
+    final condPct = (pipeline.ovenCondition * 100.0).round();
+    final ovenRatio = pipeline.ovenUtilization.clamp(0.0, 1.0);
+    final laborRatio = pipeline.laborUtilization.clamp(0.0, 1.0);
 
     return _StageContainer(
       onTap: onTap,
@@ -283,21 +286,17 @@ class _CapacityStageBox extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               _MiniBarRow(
-                label:
-                    'Печь ${pipeline.ovenUtilization.round()}% '
-                    '(изн. ${(pipeline.ovenCondition * 100).round()}%)',
+                label: 'Печь $ovenPct% (сост. $condPct%)',
                 progress: ovenRatio,
-                color: pipeline.ovenCondition < 0.70
+                color: ovenPct > 100 || pipeline.ovenCondition < 0.70
                     ? AppColors.warning
                     : AppColors.primary,
               ),
               const SizedBox(height: 6),
               _MiniBarRow(
-                label: 'Пекари ${pipeline.laborUtilization.round()}%',
+                label: 'Пекари $laborPct%',
                 progress: laborRatio,
-                color: pipeline.laborUtilization > 95
-                    ? AppColors.warning
-                    : AppColors.primary,
+                color: laborPct > 95 ? AppColors.warning : AppColors.primary,
               ),
             ],
           ),

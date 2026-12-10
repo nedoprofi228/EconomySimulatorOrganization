@@ -184,101 +184,158 @@ class SupplyCalendarCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
 
           // Список материалов и их 14-дневных полос
-          ...forecasts.map((f) {
-            final isLast = f == forecasts.last;
-            return Column(
-              children: [
-                InkWell(
-                  onTap: () => onMaterialTap(f.materialId),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Строка: Название, бейдж режима, статус остатка, иконки действий
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Row(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final showActionLabels = constraints.maxWidth >= 460;
+              return Column(
+                children: forecasts.map((f) {
+                  final isLast = f == forecasts.last;
+                  return Column(
+                    children: [
+                      InkWell(
+                        onTap: () => onMaterialTap(f.materialId),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Строка: Название, бейдж режима, статус остатка, понятные кнопки действий
+                              Row(
                                 children: [
-                                  Flexible(
-                                    child: Text(
-                                      _getShortMaterialName(f.materialId),
-                                      style: AppTextStyles.titleSmall.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _getShortMaterialName(f.materialId),
+                                            style: AppTextStyles.titleSmall
+                                                .copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13,
+                                                ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _buildModeBadge(f.effectiveRule),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  _buildModeBadge(f.effectiveRule),
+                                  if (f.stockoutDate != null)
+                                    Text(
+                                      'Просадка ${f.stockoutDate!.day.toString().padLeft(2, '0')}.${f.stockoutDate!.month.toString().padLeft(2, '0')}',
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: AppColors.danger,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )
+                                  else
+                                    Text(
+                                      '${f.daysOfCurrentStock > 99 ? '>99' : f.daysOfCurrentStock.toStringAsFixed(1)} дн.',
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: f.daysOfCurrentStock <= 2.0
+                                            ? AppColors.warning
+                                            : AppColors.textSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  const SizedBox(width: 6),
+                                  if (showActionLabels) ...[
+                                    OutlinedButton(
+                                      onPressed: () =>
+                                          onMaterialTap(f.materialId),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(0, 26),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        side: const BorderSide(
+                                          color: AppColors.cardBorder,
+                                        ),
+                                        foregroundColor:
+                                            AppColors.textSecondary,
+                                        textStyle: AppTextStyles.labelSmall,
+                                      ),
+                                      child: const Text('Правило'),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    FilledButton.tonalIcon(
+                                      key: Key('quick_order_${f.materialId}'),
+                                      onPressed: () =>
+                                          onQuickOrderTap(f.materialId),
+                                      icon: const Icon(
+                                        Icons.add_rounded,
+                                        size: 14,
+                                      ),
+                                      label: const Text('Заказать'),
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 26),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        backgroundColor: AppColors.primaryLight,
+                                        foregroundColor: AppColors.primaryDark,
+                                        textStyle: AppTextStyles.labelSmall
+                                            .copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                  ] else ...[
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.settings_outlined,
+                                        size: 18,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 28,
+                                        minHeight: 28,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      tooltip: 'Настроить правило поставки',
+                                      onPressed: () =>
+                                          onMaterialTap(f.materialId),
+                                    ),
+                                    IconButton(
+                                      key: Key('quick_order_${f.materialId}'),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 18,
+                                        color: AppColors.primary,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 28,
+                                        minHeight: 28,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      tooltip: 'Быстрый заказ',
+                                      onPressed: () =>
+                                          onQuickOrderTap(f.materialId),
+                                    ),
+                                  ],
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            if (f.stockoutDate != null)
-                              Text(
-                                'Просадка ${f.stockoutDate!.day.toString().padLeft(2, '0')}.${f.stockoutDate!.month.toString().padLeft(2, '0')}',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.danger,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            else
-                              Text(
-                                '${f.daysOfCurrentStock > 99 ? '>99' : f.daysOfCurrentStock.toStringAsFixed(1)} дн.',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: f.daysOfCurrentStock <= 2.0
-                                      ? AppColors.warning
-                                      : AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            const SizedBox(width: 2),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.settings_outlined,
-                                size: 18,
-                                color: AppColors.textSecondary,
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                              padding: EdgeInsets.zero,
-                              tooltip: 'Настроить правило поставки',
-                              onPressed: () => onMaterialTap(f.materialId),
-                            ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.add_circle_outline,
-                                size: 18,
-                                color: AppColors.primary,
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                              padding: EdgeInsets.zero,
-                              tooltip: 'Быстрый заказ',
-                              onPressed: () => onQuickOrderTap(f.materialId),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
+                              const SizedBox(height: 4),
 
-                        // 14 цветных ячеек
-                        _buildDaysStrip(f.days),
-                      ],
-                    ),
-                  ),
-                ),
-                if (!isLast) const Divider(height: 8, color: AppColors.divider),
-              ],
-            );
-          }),
+                              // 14 цветных ячеек
+                              _buildDaysStrip(f.days),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (!isLast)
+                        const Divider(height: 8, color: AppColors.divider),
+                    ],
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ],
       ),
     );

@@ -132,8 +132,8 @@ class DesktopSidebar extends StatelessWidget {
             const Divider(height: 1),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? AppSpacing.sm : AppSpacing.md,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
                   vertical: AppSpacing.md,
                 ),
                 children: [
@@ -153,8 +153,8 @@ class DesktopSidebar extends StatelessWidget {
             ),
             const Divider(height: 1),
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? AppSpacing.sm : AppSpacing.md,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
                 vertical: AppSpacing.md,
               ),
               child: Column(
@@ -268,9 +268,10 @@ class _SidebarTileState extends State<_SidebarTile> {
         : AppColors.textPrimary;
 
     final content = Container(
-      height: 40,
+      constraints: const BoxConstraints(minHeight: 40),
       padding: EdgeInsets.symmetric(
-        horizontal: widget.compact ? 0 : AppSpacing.md,
+        horizontal: widget.compact ? 0 : AppSpacing.sm,
+        vertical: 6,
       ),
       decoration: BoxDecoration(
         color: bgColor,
@@ -291,14 +292,15 @@ class _SidebarTileState extends State<_SidebarTile> {
                   size: 19,
                   color: fgColor,
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     widget.item.label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontSize: 13.5,
+                      height: 1.2,
                       fontWeight: widget.selected
                           ? FontWeight.w600
                           : FontWeight.w500,

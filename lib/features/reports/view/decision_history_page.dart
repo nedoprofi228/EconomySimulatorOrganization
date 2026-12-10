@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/chip_tabs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../engine/calendar.dart';
@@ -56,60 +57,69 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
           };
         }).toList();
 
-        final body = SafeArea(
-          child: Column(
-            children: [
-              // Фильтры
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.sm,
-                ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ChipTabs(
-                    items: const [
-                      'Все решения',
-                      'Цены',
-                      'Производство',
-                      'Финансы',
-                    ],
-                    selectedIndex: _selectedCategoryIndex,
-                    onSelected: (idx) {
-                      setState(() {
-                        _selectedCategoryIndex = idx;
-                      });
-                    },
-                  ),
+        final contentCol = Column(
+          children: [
+            // Фильтры
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ChipTabs(
+                  items: const [
+                    'Все решения',
+                    'Цены',
+                    'Производство',
+                    'Финансы',
+                  ],
+                  selectedIndex: _selectedCategoryIndex,
+                  onSelected: (idx) {
+                    setState(() {
+                      _selectedCategoryIndex = idx;
+                    });
+                  },
                 ),
               ),
+            ),
 
-              // Список решений или EmptyState
-              Expanded(
-                child: filteredItems.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.history,
-                        title: 'Решений пока нет',
-                        description:
-                            'Здесь будет сохраняться хронология всех принятых управленческих решений и их результатов.',
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.sm,
-                        ),
-                        itemCount: filteredItems.length,
-                        itemBuilder: (context, index) {
-                          final item = filteredItems[index];
-                          final isFirst = index == 0;
-                          final isLast = index == filteredItems.length - 1;
-
-                          return _buildTimelineCard(item, isFirst, isLast);
-                        },
+            // Список решений или EmptyState
+            Expanded(
+              child: filteredItems.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.history,
+                      title: 'Решений пока нет',
+                      description:
+                          'Здесь будет сохраняться хронология всех принятых управленческих решений и их результатов.',
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.sm,
                       ),
-              ),
-            ],
-          ),
+                      itemCount: filteredItems.length,
+                      itemBuilder: (context, index) {
+                        final item = filteredItems[index];
+                        final isFirst = index == 0;
+                        final isLast = index == filteredItems.length - 1;
+
+                        return _buildTimelineCard(item, isFirst, isLast);
+                      },
+                    ),
+            ),
+          ],
+        );
+
+        final body = SafeArea(
+          child: isDesktopLayout(context)
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: contentCol,
+                  ),
+                )
+              : contentCol,
         );
 
         if (widget.embedded) return body;

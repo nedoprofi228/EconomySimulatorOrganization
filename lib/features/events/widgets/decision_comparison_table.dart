@@ -30,10 +30,10 @@ class DecisionComparisonTable extends StatelessWidget {
       trailing: const ForecastBadge.forecast(),
       child: Table(
         columnWidths: const {
-          0: FlexColumnWidth(2.1),
-          1: FlexColumnWidth(1.65),
-          2: FlexColumnWidth(1.65),
-          3: FlexColumnWidth(1.65),
+          0: FlexColumnWidth(2.0),
+          1: FlexColumnWidth(1.6),
+          2: FlexColumnWidth(1.6),
+          3: FlexColumnWidth(1.75),
         },
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         children: [
@@ -48,7 +48,7 @@ class DecisionComparisonTable extends StatelessWidget {
               _buildHeaderCell('Показатель', align: TextAlign.left),
               _buildHeaderCell('До события'),
               _buildHeaderCell('Без решения\n(прогноз)'),
-              _buildHeaderCell('Ваше решение\n(прогноз)'),
+              _buildHeaderCell('Ваше решение\n(прогноз)', isLast: true),
             ],
           ),
 
@@ -122,13 +122,17 @@ class DecisionComparisonTable extends StatelessWidget {
     );
   }
 
-  Widget _buildHeaderCell(String text, {TextAlign align = TextAlign.right}) {
+  Widget _buildHeaderCell(
+    String text, {
+    TextAlign align = TextAlign.right,
+    bool isLast = false,
+  }) {
     return Padding(
       padding: EdgeInsets.only(
         top: AppSpacing.xs,
         bottom: AppSpacing.xs,
-        left: align == TextAlign.left ? 0.0 : 4.0,
-        right: align == TextAlign.left ? 6.0 : 0.0,
+        left: align == TextAlign.left ? 6.0 : 4.0,
+        right: isLast ? 8.0 : (align == TextAlign.left ? 6.0 : 2.0),
       ),
       child: Text(
         text,
@@ -142,12 +146,17 @@ class DecisionComparisonTable extends StatelessWidget {
     );
   }
 
-  Widget _buildNumberCell(String value, TextStyle style) {
+  Widget _buildNumberCell(
+    String value,
+    TextStyle style, {
+    bool isLast = false,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         top: AppSpacing.sm,
         bottom: AppSpacing.sm,
         left: 4.0,
+        right: isLast ? 8.0 : 2.0,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -184,6 +193,7 @@ class DecisionComparisonTable extends StatelessWidget {
     return TableRow(
       decoration: BoxDecoration(
         color: isHighlighted ? AppColors.primarySurface : null,
+        borderRadius: isHighlighted ? BorderRadius.circular(6) : null,
         border: hasBottomBorder
             ? const Border(
                 bottom: BorderSide(color: AppColors.divider, width: 0.8),
@@ -195,6 +205,7 @@ class DecisionComparisonTable extends StatelessWidget {
           padding: const EdgeInsets.only(
             top: AppSpacing.sm,
             bottom: AppSpacing.sm,
+            left: 6.0,
             right: 6.0,
           ),
           child: Text(
@@ -219,6 +230,7 @@ class DecisionComparisonTable extends StatelessWidget {
         _buildNumberCell(
           withDec,
           withColor != null ? baseStyle.copyWith(color: withColor) : baseStyle,
+          isLast: true,
         ),
       ],
     );

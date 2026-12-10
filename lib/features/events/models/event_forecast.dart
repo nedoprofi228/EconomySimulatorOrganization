@@ -39,6 +39,9 @@ class EventChoiceForecast {
   /// Прогнозный остаток денежных средств на конец 30 дней (сч. 50 + сч. 51).
   final Money endCash;
 
+  /// Минимальный остаток денежных средств за весь 30-дневный период прогноза.
+  final Money minCash;
+
   /// Наступило ли банкротство в течение 30-дневного прогнозного периода.
   final bool bankruptcyOccurred;
 
@@ -58,6 +61,7 @@ class EventChoiceForecast {
     required this.incomeTax,
     required this.netProfit,
     required this.endCash,
+    this.minCash = Money.zero,
     required this.bankruptcyOccurred,
     this.successProbability,
     this.probabilisticSuccess,
@@ -280,12 +284,23 @@ abstract final class EventForecastHelper {
   }) {
     final startDate = cloned.currentDate;
     var bankruptcyOccurred = false;
+    var minCash = cloned.enterprise.totalCash;
 
     for (var i = 0; i < days; i++) {
       // Отключаем случайные будущие поломки оборудования в изолированном прогнозе,
       // чтобы случайная авария не искажала экономический эффект самого решения.
       cloned.step(allowRandomBreakdowns: false);
       cloned.monthlySnapshots.clear();
+      var unpaidDue = Money.zero;
+      for (final ob in cloned.enterprise.obligations) {
+        if (!ob.isFullyPaid && ob.dueDate.compareTo(cloned.currentDate) <= 0) {
+          unpaidDue += ob.remainingAmount;
+        }
+      }
+      final dayCash = cloned.enterprise.totalCash - unpaidDue;
+      if (dayCash < minCash) {
+        minCash = dayCash;
+      }
       if (cloned.enterprise.crisisLevel == CrisisLevel.bankruptcy) {
         bankruptcyOccurred = true;
       }
@@ -330,6 +345,7 @@ abstract final class EventForecastHelper {
       incomeTax: isReport.incomeTax,
       netProfit: isReport.netProfit,
       endCash: cloned.enterprise.totalCash,
+      minCash: minCash,
       bankruptcyOccurred: bankruptcyOccurred,
       successProbability: successProbability,
       probabilisticSuccess: probabilisticSuccess,

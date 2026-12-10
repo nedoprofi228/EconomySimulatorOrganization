@@ -29,6 +29,8 @@ class DesktopEventModal extends StatefulWidget {
   final bool isSubmitting;
   final ValueChanged<String> onSelectChoice;
   final VoidCallback? onApplyDecision;
+  final Map<String, String>? keyFiguresOverride;
+  final Widget? extraLeftSection;
 
   const DesktopEventModal({
     super.key,
@@ -43,6 +45,8 @@ class DesktopEventModal extends StatefulWidget {
     required this.isSubmitting,
     required this.onSelectChoice,
     required this.onApplyDecision,
+    this.keyFiguresOverride,
+    this.extraLeftSection,
   });
 
   @override
@@ -120,12 +124,22 @@ class _DesktopEventModalState extends State<DesktopEventModal> {
                                       height: 1.45,
                                     ),
                                   ),
-                                  if (widget.event.keyFigures != null &&
-                                      widget.event.keyFigures!.isNotEmpty) ...[
+                                  if ((widget.keyFiguresOverride ??
+                                              widget.event.keyFigures) !=
+                                          null &&
+                                      (widget.keyFiguresOverride ??
+                                              widget.event.keyFigures)!
+                                          .isNotEmpty) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     EventKeyFiguresCard(
-                                      keyFigures: widget.event.keyFigures!,
+                                      keyFigures:
+                                          (widget.keyFiguresOverride ??
+                                          widget.event.keyFigures)!,
                                     ),
+                                  ],
+                                  if (widget.extraLeftSection != null) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    widget.extraLeftSection!,
                                   ],
                                   const SizedBox(height: AppSpacing.md),
                                   _buildLessonBanner(
@@ -211,6 +225,15 @@ class _DesktopEventModalState extends State<DesktopEventModal> {
                                       },
                                     ),
                                     const SizedBox(height: AppSpacing.sm),
+                                  ],
+                                  if (isUncertain) ...[
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      'Вилка ±15% (оценка до 50 Br) · возможны рыночные колебания',
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
                                   ],
                                 ],
                               ),

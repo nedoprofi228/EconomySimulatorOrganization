@@ -60,80 +60,86 @@ class DesktopManagementView extends StatelessWidget {
         AppSpacing.xl,
         AppSpacing.lg,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Заголовок + скрытые маркеры screenId для маршрутных регрессий
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Управление предприятием',
-                      style: AppTextStyles.headlineMedium,
+              // Заголовок + скрытые маркеры screenId для маршрутных регрессий
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Управление предприятием',
+                          style: AppTextStyles.headlineMedium,
+                        ),
+                        Text(
+                          '${enterprise.preset.enterpriseName} · '
+                          '${formatSimDate(enterprise.currentDate)}',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${enterprise.preset.enterpriseName} · '
-                      '${formatSimDate(enterprise.currentDate)}',
-                      style: AppTextStyles.bodySmall,
+                  ),
+                  Opacity(
+                    opacity: 0.0,
+                    child: SizedBox(
+                      width: 0,
+                      height: 0,
+                      child: Column(
+                        children: [
+                          Text(screenId),
+                          if (autoOpenBadgeText != null)
+                            Text(autoOpenBadgeText!),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Строка подвкладок сверху (перенос на 2 строки при узком окне без скрытых вкладок)
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (var i = 0; i < tabTitles.length; i++)
+                    _DesktopManagementTabChip(
+                      key: Key('mgmt_desktop_tab_$i'),
+                      label: tabTitles[i],
+                      selected: state.selectedTabIndex == i,
+                      onTap: () => cubit.selectTab(i),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Split-View: слева ~58% контролы выбранной вкладки, справа ~42% закреплённый предпросмотр
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 58, child: tabContent),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      flex: 42,
+                      child: DesktopPreviewPanel(
+                        simulation: simulation,
+                        state: state,
+                        cubit: cubit,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Opacity(
-                opacity: 0.0,
-                child: SizedBox(
-                  width: 0,
-                  height: 0,
-                  child: Column(
-                    children: [
-                      Text(screenId),
-                      if (autoOpenBadgeText != null) Text(autoOpenBadgeText!),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Строка подвкладок сверху (перенос на 2 строки при узком окне без скрытых вкладок)
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (var i = 0; i < tabTitles.length; i++)
-                _DesktopManagementTabChip(
-                  key: Key('mgmt_desktop_tab_$i'),
-                  label: tabTitles[i],
-                  selected: state.selectedTabIndex == i,
-                  onTap: () => cubit.selectTab(i),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Split-View: слева ~58% контролы выбранной вкладки, справа ~42% закреплённый предпросмотр
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(flex: 58, child: tabContent),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  flex: 42,
-                  child: DesktopPreviewPanel(
-                    simulation: simulation,
-                    state: state,
-                    cubit: cubit,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -258,11 +264,20 @@ class DesktopPreviewPanel extends StatelessWidget {
                           ),
                           const SizedBox(height: AppSpacing.md),
                           _InsightBanner(
-                            insight: buildDecisionPreviewInsight(
-                              comp.baseline,
-                              comp.withDecisions,
-                              isPricesTab: state.selectedTabIndex == 1,
-                            ),
+                            insight:
+                                state.selectedTabIndex >= 2 && !state.hasChanges
+                                ? const (
+                                    message:
+                                        'Операции слева (закупки, найм, ремонт, кредиты) '
+                                        'применяются сразу из своих окон. Эта панель '
+                                        'моделирует изменения выпуска, цен, уценки и автозаказа.',
+                                    isPositive: true,
+                                  )
+                                : buildDecisionPreviewInsight(
+                                    comp.baseline,
+                                    comp.withDecisions,
+                                    isPricesTab: state.selectedTabIndex == 1,
+                                  ),
                           ),
                         ],
                       ),
@@ -532,6 +547,17 @@ class _CumulativeProfitComparisonChart extends StatelessWidget {
   final ForecastReport baseline;
   final ForecastReport draft;
 
+  double _niceStep(double rawSpan) {
+    final rough = math.max(100.0, rawSpan / 4.0);
+    if (rough <= 250) return 250;
+    if (rough <= 500) return 500;
+    if (rough <= 1000) return 1000;
+    if (rough <= 2000) return 2000;
+    if (rough <= 2500) return 2500;
+    if (rough <= 5000) return 5000;
+    return 10000;
+  }
+
   @override
   Widget build(BuildContext context) {
     final baseSpots = <FlSpot>[
@@ -548,19 +574,23 @@ class _CumulativeProfitComparisonChart extends StatelessWidget {
         FlSpot((i + 1).toDouble(), draft.dailyTrajectory[i].netProfit.toByn()),
     ];
 
-    var minY = 0.0;
-    var maxY = 100.0;
+    var rawMin = 0.0;
+    var rawMax = 100.0;
     for (final s in [...baseSpots, ...draftSpots]) {
-      if (s.y < minY) minY = s.y;
-      if (s.y > maxY) maxY = s.y;
+      if (s.y < rawMin) rawMin = s.y;
+      if (s.y > rawMax) rawMax = s.y;
     }
-    if (maxY - minY < 100.0) {
-      maxY = minY + 100.0;
+    if (rawMax - rawMin < 200.0) {
+      rawMax = rawMin + 200.0;
     }
-    final pad = (maxY - minY) * 0.12;
-    minY = (minY < 0 ? minY - pad : 0.0);
-    maxY = maxY + pad;
-    final interval = math.max(100.0, ((maxY - minY) / 4.0).roundToDouble());
+    final pad = (rawMax - rawMin) * 0.12;
+    final interval = _niceStep(
+      (rawMax + pad) - (rawMin < 0 ? rawMin - pad : 0.0),
+    );
+    final minY = rawMin < 0
+        ? ((rawMin - pad) / interval).floorToDouble() * interval
+        : 0.0;
+    final maxY = ((rawMax + pad) / interval).ceilToDouble() * interval;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,7 +619,7 @@ class _CumulativeProfitComparisonChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         SizedBox(
-          height: 140,
+          height: 170,
           child: LineChart(
             duration: Duration.zero,
             LineChartData(
@@ -616,12 +646,20 @@ class _CumulativeProfitComparisonChart extends StatelessWidget {
                 leftTitles: AxisTitles(
                   sideTitles: SideTitles(
                     showTitles: true,
-                    reservedSize: 42,
+                    reservedSize: 48,
                     interval: interval,
-                    getTitlesWidget: (value, _) => Text(
-                      value.round().toString(),
-                      style: AppTextStyles.tabularSmall.copyWith(fontSize: 10),
-                    ),
+                    getTitlesWidget: (value, meta) {
+                      if (value != meta.max &&
+                          (meta.max - value).abs() < interval * 0.25) {
+                        return const SizedBox.shrink();
+                      }
+                      return Text(
+                        value.round().toString(),
+                        style: AppTextStyles.tabularSmall.copyWith(
+                          fontSize: 10,
+                        ),
+                      );
+                    },
                   ),
                 ),
                 bottomTitles: AxisTitles(

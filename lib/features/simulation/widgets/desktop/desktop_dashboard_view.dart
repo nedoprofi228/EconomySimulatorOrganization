@@ -36,108 +36,117 @@ class DesktopDashboardView extends StatelessWidget {
     return SingleChildScrollView(
       key: const Key('desktop_dashboard_view'),
       padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (state.status == SimulationStatus.awaitingDecision &&
-              view.activeEvent != null) ...[
-            StatusBanner(
-              type: StatusBannerType.warning,
-              title: 'Событие: ${view.activeEvent!.title}',
-              message:
-                  'Требуется управленческое решение для продолжения работы.',
-              actionLabel: 'Открыть событие',
-              onAction: () => context.push(
-                AppRoutePaths.economicEvent,
-                extra: view.activeEvent,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ] else if (isCrisis) ...[
-            StatusBanner(
-              type: StatusBannerType.danger,
-              title: view.warnings.isNotEmpty
-                  ? view.warnings.first
-                  : 'Критическое состояние предприятия!',
-              message:
-                  'Просрочены обязательные платежи. Начисляется ежедневная пеня.',
-              actionLabel: 'Антикризис',
-              onAction: () => context.push(AppRoutePaths.anticrisisMeasures),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-
-          // Заголовок рабочей области и быстрый переход в управление
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Expanded(
-                child: Text(
-                  'Панель предприятия',
-                  style: AppTextStyles.headlineMedium,
+              if (state.status == SimulationStatus.awaitingDecision &&
+                  view.activeEvent != null) ...[
+                StatusBanner(
+                  type: StatusBannerType.warning,
+                  title: 'Событие: ${view.activeEvent!.title}',
+                  message:
+                      'Требуется управленческое решение для продолжения работы.',
+                  actionLabel: 'Открыть событие',
+                  onAction: () => context.push(
+                    AppRoutePaths.economicEvent,
+                    extra: view.activeEvent,
+                  ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+              ] else if (isCrisis) ...[
+                StatusBanner(
+                  type: StatusBannerType.danger,
+                  title: view.warnings.isNotEmpty
+                      ? view.warnings.first
+                      : 'Критическое состояние предприятия!',
+                  message:
+                      'Просрочены обязательные платежи. Начисляется ежедневная пеня.',
+                  actionLabel: 'Антикризис',
+                  onAction: () =>
+                      context.push(AppRoutePaths.anticrisisMeasures),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+
+              // Заголовок рабочей области и быстрый переход в управление
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Панель предприятия',
+                      style: AppTextStyles.headlineMedium,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('desktop_dashboard_management_btn'),
+                    onPressed: () => context.go(AppRoutePaths.management),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    icon: const Icon(Icons.tune_outlined, size: 17),
+                    label: const Text('Управление предприятием'),
+                  ),
+                ],
               ),
-              OutlinedButton.icon(
-                key: const Key('desktop_dashboard_management_btn'),
-                onPressed: () => context.go(AppRoutePaths.management),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                icon: const Icon(Icons.tune_outlined, size: 17),
-                label: const Text('Управление предприятием'),
+              const SizedBox(height: AppSpacing.md),
+
+              // Верхний ряд: 4 равные KPI-карточки
+              _DesktopKpiRow(view: view),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Основная 2-колоночная область (68% слева / 32% справа)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackColumns = constraints.maxWidth < 860;
+                  final leftColumn = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (view.pipelineSnapshot != null) ...[
+                        BakeryPipelineCard(pipeline: view.pipelineSnapshot!),
+                        const SizedBox(height: AppSpacing.lg),
+                      ] else ...[
+                        const _EmptyPipelinePlaceholder(),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
+                      DesktopCashflowChartCard(view: view),
+                      if (view.lastClosedMonthSummary != null) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        MonthSummaryCard(summary: view.lastClosedMonthSummary!),
+                      ],
+                    ],
+                  );
+
+                  if (stackColumns) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        leftColumn,
+                        const SizedBox(height: AppSpacing.lg),
+                        DesktopInspectorColumn(view: view),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 68, child: leftColumn),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(
+                        flex: 32,
+                        child: DesktopInspectorColumn(view: view),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Верхний ряд: 4 равные KPI-карточки
-          _DesktopKpiRow(view: view),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Основная 2-колоночная область (68% слева / 32% справа)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stackColumns = constraints.maxWidth < 860;
-              final leftColumn = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (view.pipelineSnapshot != null) ...[
-                    BakeryPipelineCard(pipeline: view.pipelineSnapshot!),
-                    const SizedBox(height: AppSpacing.lg),
-                  ] else ...[
-                    const _EmptyPipelinePlaceholder(),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
-                  DesktopCashflowChartCard(view: view),
-                  if (view.lastClosedMonthSummary != null) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    MonthSummaryCard(summary: view.lastClosedMonthSummary!),
-                  ],
-                ],
-              );
-
-              if (stackColumns) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    leftColumn,
-                    const SizedBox(height: AppSpacing.lg),
-                    DesktopInspectorColumn(view: view),
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 68, child: leftColumn),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(flex: 32, child: DesktopInspectorColumn(view: view)),
-                ],
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

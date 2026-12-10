@@ -81,7 +81,7 @@ class DemandCurveMiniChart extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            height: 100,
+            height: 114,
             width: double.infinity,
             child: CustomPaint(
               painter: _DemandCurvePainter(
@@ -147,7 +147,7 @@ class _DemandCurvePainter extends CustomPainter {
     const paddingRight = 36.0;
     final graphWidth = size.width - paddingLeft - paddingRight;
 
-    const topY = 18.0;
+    const topY = 26.0;
     final bottomY = size.height - 24.0;
     final graphHeight = bottomY - topY;
 
@@ -226,13 +226,14 @@ class _DemandCurvePainter extends CustomPainter {
         ..style = PaintingStyle.fill;
       canvas.drawCircle(Offset(x1, y1), 4.5, dotPaint);
 
-      // Подпись нового спроса
+      // Подпись нового спроса (приподнята над кривой с фоновой подложкой)
       _drawText(
         canvas,
         '$newDemand шт.',
-        Offset(x1, y1 - 14),
+        Offset(x1, math.max(2.0, y1 - 21)),
         AppColors.primaryDark,
         FontWeight.bold,
+        withBackdrop: true,
       );
 
       // Подпись новой цены
@@ -245,13 +246,14 @@ class _DemandCurvePainter extends CustomPainter {
       );
     }
 
-    // Подпись базового спроса
+    // Подпись базового спроса (приподнята над кривой с фоновой подложкой)
     _drawText(
       canvas,
       '$baseDemand шт.',
-      Offset(x0, y0 - 14),
+      Offset(x0, math.max(2.0, y0 - 21)),
       AppColors.primary,
       FontWeight.bold,
+      withBackdrop: true,
     );
 
     // Подпись базовой цены
@@ -299,8 +301,9 @@ class _DemandCurvePainter extends CustomPainter {
     String text,
     Offset offset,
     Color color,
-    FontWeight weight,
-  ) {
+    FontWeight weight, {
+    bool withBackdrop = false,
+  }) {
     final textSpan = TextSpan(
       text: text,
       style: TextStyle(color: color, fontSize: 10, fontWeight: weight),
@@ -311,7 +314,23 @@ class _DemandCurvePainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     );
     tp.layout();
-    tp.paint(canvas, Offset(offset.dx - tp.width / 2, offset.dy));
+    final topLeft = Offset(offset.dx - tp.width / 2, offset.dy);
+    if (withBackdrop) {
+      final bgRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          topLeft.dx - 4,
+          topLeft.dy - 1,
+          tp.width + 8,
+          tp.height + 2,
+        ),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        bgRect,
+        Paint()..color = AppColors.surfaceSubtle.withValues(alpha: 0.92),
+      );
+    }
+    tp.paint(canvas, topLeft);
   }
 
   @override

@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../app/ui_scale.dart';
 import '../../../core/format/money_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/money.dart';
@@ -108,91 +110,162 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final bloc = context.watch<SimulationBloc>();
     final settings = _getEffectiveSettings(bloc);
+    final isDesktop = isDesktopLayout(context);
+    final canPop = Navigator.of(context).canPop();
+    final scaleController = UiScaleScope.maybeOf(context);
+
+    final column = Column(
+      children: [
+        PageHeader(
+          title: 'Настройки',
+          subtitle: 'Параметры учебной модели',
+          onBackPressed: (!isDesktop && canPop) ? () => context.pop() : null,
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Предупреждающий баннер (§10)
+        _buildWarningBanner(),
+        const SizedBox(height: AppSpacing.md),
+
+        // Секции настроек
+        if (scaleController != null) ...[
+          _buildSectionCard(
+            title: 'Интерфейс и масштаб',
+            icon: Icons.zoom_in_outlined,
+            child: _buildInterfaceScaleSection(context, scaleController),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+
+        _buildSectionCard(
+          title: 'Время',
+          icon: Icons.schedule_rounded,
+          child: _buildTimeSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Симуляция',
+          icon: Icons.tune_rounded,
+          child: _buildSimulationSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Валюта',
+          icon: Icons.savings_outlined,
+          child: _buildCurrencySection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Налоги',
+          icon: Icons.receipt_long_outlined,
+          child: _buildTaxSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Зарплата и ФОТ',
+          icon: Icons.people_outline_rounded,
+          child: _buildPayrollSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Амортизация',
+          icon: Icons.build_outlined,
+          child: _buildDepreciationSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Учёт',
+          icon: Icons.article_outlined,
+          child: _buildAccountingSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Финансы',
+          icon: Icons.account_balance_outlined,
+          child: _buildFinanceSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        _buildSectionCard(
+          title: 'Кризис',
+          icon: Icons.shield_outlined,
+          child: _buildCrisisSection(settings),
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+      ],
+    );
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppSpacing.screenPadding,
-          child: Column(
-            children: [
-              PageHeader(
-                title: 'Настройки',
-                subtitle: 'Параметры учебной модели',
-                onBackPressed: () => context.pop(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Предупреждающий баннер (§10)
-              _buildWarningBanner(),
-              const SizedBox(height: AppSpacing.md),
-
-              // Секции настроек
-              _buildSectionCard(
-                title: 'Время',
-                icon: Icons.schedule_rounded,
-                child: _buildTimeSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Симуляция',
-                icon: Icons.tune_rounded,
-                child: _buildSimulationSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Валюта',
-                icon: Icons.savings_outlined,
-                child: _buildCurrencySection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Налоги',
-                icon: Icons.receipt_long_outlined,
-                child: _buildTaxSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Зарплата и ФОТ',
-                icon: Icons.people_outline_rounded,
-                child: _buildPayrollSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Амортизация',
-                icon: Icons.build_outlined,
-                child: _buildDepreciationSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Учёт',
-                icon: Icons.article_outlined,
-                child: _buildAccountingSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Финансы',
-                icon: Icons.account_balance_outlined,
-                child: _buildFinanceSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              _buildSectionCard(
-                title: 'Кризис',
-                icon: Icons.shield_outlined,
-                child: _buildCrisisSection(settings),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-            ],
-          ),
+          child: isDesktop
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: column,
+                  ),
+                )
+              : column,
         ),
       ),
+    );
+  }
+
+  Widget _buildInterfaceScaleSection(
+    BuildContext context,
+    UiScaleController controller,
+  ) {
+    final currentEff = (controller.currentEffectiveScale * 100).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Масштаб экрана', style: AppTextStyles.bodyMedium),
+            ),
+            Text(
+              controller.isAuto ? 'Авто ($currentEff%)' : '$currentEff%',
+              style: AppTextStyles.labelMedium.copyWith(
+                color: AppColors.primaryDark,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (final preset in UiScaleController.presets)
+              ChoiceChip(
+                key: Key(
+                  'settings_scale_${preset == null ? 'auto' : (preset * 100).round()}',
+                ),
+                label: Text(UiScaleController.formatLabel(preset)),
+                selected: controller.manualScale == preset,
+                onSelected: (_) => controller.setManualScale(preset),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'На широких экранах режим «Авто» пропорционально увеличивает интерфейс. '
+          'Также работают горячие клавиши Ctrl++ / Ctrl− / Ctrl+0.',
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 

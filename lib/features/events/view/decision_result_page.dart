@@ -85,10 +85,8 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
     // Текст краткосрочного эффекта с разбором причин
     final shortTermText = _buildShortTermText(comparison);
 
-    // Текст долгосрочного эффекта
-    final longTermText =
-        choice?.explanation ??
-        'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
+    // Текст долгосрочного эффекта (с поправкой на отказ вероятностного варианта)
+    final longTermText = _buildLongTermText(comparison, choice);
 
     final consequencesCard = _buildConsequencesCard(
       deltaVsDefault: deltaVsDefault,
@@ -98,6 +96,7 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
     );
     final formulaCard = _buildFormulaCard(withDec);
     final statusBanner = _buildStatusBanner(
+      comparison,
       withDec,
       choice?.description ?? choice?.title ?? 'Решение',
     );
@@ -605,17 +604,24 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
     );
   }
 
-  Widget _buildStatusBanner(EventChoiceForecast withDec, String choiceText) {
+  Widget _buildStatusBanner(
+    EventComparisonResult comparison,
+    EventChoiceForecast withDec,
+    String choiceText,
+  ) {
     final probPct = withDec.successProbability != null
         ? (withDec.successProbability! * 100).round()
         : null;
     if (withDec.probabilisticSuccess == false) {
+      final refusalDetail = _resolveRefusalMessage(
+        comparison.event.id,
+        comparison.selectedChoiceId,
+        probPct,
+      );
       return StatusBanner(
         type: StatusBannerType.warning,
-        title: 'Условие не сработало',
-        message: probPct != null
-            ? 'Попытка с шансом $probPct% не удалась — контрагент отказал, применился запасной сценарий.'
-            : 'Условие не сработало — применился запасной сценарий.',
+        title: 'Договориться не удалось',
+        message: refusalDetail,
       );
     }
     if (withDec.probabilisticSuccess == true && probPct != null) {
@@ -630,6 +636,52 @@ class _DecisionResultPageState extends State<DecisionResultPage> {
       title: 'Решение применено',
       message: choiceText,
     );
+  }
+
+  String _resolveRefusalMessage(String eventId, String choiceId, int? probPct) {
+    final chanceNote = probPct != null ? ' (шанс $probPct% не сработал)' : '';
+    if (eventId == 'E10_cash_gap' && choiceId == 'B') {
+      return 'Поставщик муки отказал в предоставлении отсрочки$chanceNote. '
+          'Условия оплаты по поставкам остались прежними — при необходимости '
+          'откройте кредит или овердрафт в разделе «Управление → Финансы».';
+    }
+    if (eventId == 'E07_big_order' && choiceId == 'B') {
+      return 'Кафе отказалось от договора на условиях предоплаты 50%$chanceNote. '
+          'B2B-поставки не начаты, пекарня продолжает работать на розницу.';
+    }
+    if (eventId == 'E08_payment_delay' && choiceId == 'C') {
+      return 'Заказчик отказался от досрочной оплаты со скидкой 3%$chanceNote — '
+          'срок погашения дебиторской задолженности перенесён на 30 дней.';
+    }
+    if (eventId == 'E15_rent_indexation' && choiceId == 'B') {
+      return 'Арендодатель отказался фиксировать льготный рост +5%$chanceNote — '
+          'действует стандартная индексация аренды +10%.';
+    }
+    return 'Попытка$chanceNote не удалась — контрагент отказал, '
+        'условия остались без льготы.';
+  }
+
+  String _buildLongTermText(EventComparisonResult comparison, dynamic choice) {
+    if (comparison.withDecision.probabilisticSuccess == false) {
+      if (comparison.event.id == 'E10_cash_gap') {
+        return 'Отсрочка не получена. Если свободных денег не хватает до ближайших '
+            'списаний, проверьте «Управление → Финансы» (кредит) или скорректируйте '
+            'план выпуска и объём ближайших закупок.';
+      }
+      if (comparison.event.id == 'E08_payment_delay') {
+        return 'Деньги от контрагента поступят позже на 30 дней: следите за '
+            'платёжным календарём и резервом свободных средств.';
+      }
+      if (comparison.event.id == 'E15_rent_indexation') {
+        return 'Арендная ставка выросла на +10%, что увеличило постоянные затраты '
+            'и порог безубыточности (L02).';
+      }
+      if (comparison.event.id == 'E07_big_order') {
+        return 'Контракт не заключён: дополнительные выручка и нагрузка на печь не добавлены.';
+      }
+    }
+    return (choice?.explanation as String?) ??
+        'Регулярно анализируйте показатели выручки и себестоимости в ежемесячных отчётах.';
   }
 
   Widget _buildConsequenceSubsection({

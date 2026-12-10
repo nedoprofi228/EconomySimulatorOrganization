@@ -133,6 +133,74 @@ class StaffTab extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
 
+          // Быстрые кнопки управления штатом (сразу на виду сверху)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('fire_staff_button'),
+                  onPressed: () {
+                    final simBloc = context.read<SimulationBloc>();
+                    showAdaptiveActionSheet<void>(
+                      context: context,
+                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+                        value: simBloc,
+                        child: FireEmployeeSheet(simulation: simulation),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.remove, color: AppColors.danger),
+                  label: Text(
+                    'Уволить',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.danger, width: 1.5),
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('hire_staff_button'),
+                  onPressed: () {
+                    final simBloc = context.read<SimulationBloc>();
+                    showAdaptiveActionSheet<void>(
+                      context: context,
+                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+                        value: simBloc,
+                        child: HireSheet(simulation: simulation),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: Text(
+                    'Нанять',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
           // Карточки должностей
           ...grouped.entries.map((entry) {
             final position = entry.key;
@@ -393,75 +461,6 @@ class StaffTab extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // 3. Кнопки управления: «— Уволить» и «+ Нанять»
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('fire_staff_button'),
-                  onPressed: () {
-                    final simBloc = context.read<SimulationBloc>();
-                    showAdaptiveActionSheet<void>(
-                      context: context,
-                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
-                        value: simBloc,
-                        child: FireEmployeeSheet(simulation: simulation),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.remove, color: AppColors.danger),
-                  label: Text(
-                    'Уволить',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: AppColors.danger,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.danger, width: 1.5),
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('hire_staff_button'),
-                  onPressed: () {
-                    final simBloc = context.read<SimulationBloc>();
-                    showAdaptiveActionSheet<void>(
-                      context: context,
-                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
-                        value: simBloc,
-                        child: HireSheet(simulation: simulation),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.add, color: Colors.white),
-                  label: Text(
-                    'Нанять',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),

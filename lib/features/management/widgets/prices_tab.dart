@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:go_router/go_router.dart';
 
@@ -178,6 +180,12 @@ class PricesTab extends StatelessWidget {
     final baseDailyMargin = baseUnitMargin * baseDemand;
     final draftDailyMargin = draftUnitMargin * newDemand;
 
+    final sliderMax = math.max(
+      6.0,
+      math.min(15.0, ((currentDraft.kopecks / 100.0) / 0.5).ceil() * 0.5 + 2.0),
+    );
+    final sliderValue = (currentDraft.kopecks / 100.0).clamp(0.50, sliderMax);
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -190,33 +198,46 @@ class PricesTab extends StatelessWidget {
         children: [
           Row(
             children: [
-              _buildProductIcon(product.id),
-              const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name.split(' ').first,
-                      style: AppTextStyles.titleMedium,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isModified
-                          ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} · с НДС'
-                          : 'Без изменений',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: isModified
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                        fontWeight: isModified
-                            ? FontWeight.w600
-                            : FontWeight.normal,
+                child: InkWell(
+                  onTap: () => cubit.toggleProductExpanded(product.id),
+                  borderRadius: AppSpacing.borderRadiusSm,
+                  child: Row(
+                    children: [
+                      _buildProductIcon(product.id),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              product.name.split(' ').first,
+                              style: AppTextStyles.titleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isModified
+                                  ? '${formatMoney(basePrice)} → ${formatMoney(currentDraft)} · спрос $newDemand шт. · маржа ${formatMoney(draftUnitMargin)}'
+                                  : 'Спрос: $newDemand шт./день · маржа ${formatMoney(draftUnitMargin)}/шт.',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: isModified
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                                fontWeight: isModified
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
               StepperField(
                 value: currentDraft.kopecks / 100.0,
                 min: 0.50,
@@ -230,15 +251,38 @@ class PricesTab extends StatelessWidget {
                 },
               ),
               IconButton(
+                tooltip: isExpanded
+                    ? 'Свернуть график'
+                    : 'График спроса и маржа',
                 icon: Icon(
                   isExpanded ? Icons.expand_less : Icons.expand_more,
                   color: AppColors.textSecondary,
                 ),
                 onPressed: () => cubit.toggleProductExpanded(product.id),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: sliderValue,
+              min: 0.50,
+              max: sliderMax,
+              divisions: math.max(10, ((sliderMax - 0.50) * 10).round()),
+              activeColor: AppColors.primary,
+              inactiveColor: AppColors.surfaceMuted,
+              onChanged: (val) {
+                final snappedKopecks = (val * 10).round() * 10;
+                cubit.setRetailPrice(product.id, Money(snappedKopecks));
+              },
+            ),
           ),
 
           if (isExpanded) ...[

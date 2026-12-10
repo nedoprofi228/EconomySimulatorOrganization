@@ -196,6 +196,8 @@ class EventChoiceCard extends StatelessWidget {
         forecast.netProfit,
       );
       final roundedCash = roundTo50Br(forecast.endCash);
+      final roundedMinCash = roundTo50Br(forecast.minCash);
+      final hasMinDip = roundedMinCash < Money.zero;
       final rangeNegative = highProfit < Money.zero;
 
       return Column(
@@ -220,7 +222,7 @@ class EventChoiceCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
               ),
               child: Text(
-                'Денежный эффект: ${choice.costHint}',
+                choice.costHint!,
                 style: AppTextStyles.labelSmall.copyWith(
                   color: AppColors.warningDark,
                   fontWeight: FontWeight.w600,
@@ -258,20 +260,19 @@ class EventChoiceCard extends StatelessWidget {
                         : AppColors.textPrimary,
                   ),
                 ),
+                if (hasMinDip)
+                  TextSpan(
+                    text: ' (мин. ${_signedBynNoKopecks(roundedMinCash)})',
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
               ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Вилка ±15% (оценка до 50 Br) · возможны рыночные колебания',
-            style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.textMuted,
             ),
           ),
         ],
       );
     }
 
+    final hasExactDip = forecast.minCash < Money.zero;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -310,6 +311,11 @@ class EventChoiceCard extends StatelessWidget {
                       : AppColors.textPrimary,
                 ),
               ),
+              if (hasExactDip)
+                TextSpan(
+                  text: ' (мин. ${formatMoney(forecast.minCash)})',
+                  style: const TextStyle(color: AppColors.danger),
+                ),
             ],
           ),
         ),

@@ -7,11 +7,16 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/date_format.dart';
+import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/section_card.dart';
+import '../../../engine/calendar.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/money.dart';
+import '../../../engine/reports/cash_reserve.dart';
 import '../../../engine/simulation.dart';
+import '../../../engine/systems/obligations_calendar.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../models/event_forecast.dart';
 import '../widgets/desktop_event_modal.dart';
@@ -188,6 +193,8 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
         ? formatSimDate(sim.currentDate)
         : '15 апреля 2026';
     final lessonTitle = _lessonTopicNames[event.lessonId] ?? 'Себестоимость';
+    final effectiveKeyFigures = _buildEffectiveKeyFigures(event, sim);
+    final extraPaymentsCard = _buildCashGapPaymentsCard(event, sim);
 
     if (isDesktopLayout(context)) {
       return PopScope(
@@ -210,6 +217,8 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
               forecasts: _forecasts,
               selectedChoiceId: _selectedChoiceId,
               isSubmitting: _isSubmitting,
+              keyFiguresOverride: effectiveKeyFigures,
+              extraLeftSection: extraPaymentsCard,
               onSelectChoice: (choiceId) {
                 setState(() {
                   _selectedChoiceId = choiceId;
@@ -338,9 +347,13 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                       const SizedBox(height: AppSpacing.md),
 
                       // 3. Карточка «Важные цифры»
-                      if (event.keyFigures != null &&
-                          event.keyFigures!.isNotEmpty) ...[
-                        EventKeyFiguresCard(keyFigures: event.keyFigures!),
+                      if (effectiveKeyFigures != null &&
+                          effectiveKeyFigures.isNotEmpty) ...[
+                        EventKeyFiguresCard(keyFigures: effectiveKeyFigures),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      if (extraPaymentsCard != null) ...[
+                        extraPaymentsCard,
                         const SizedBox(height: AppSpacing.md),
                       ],
 
@@ -381,6 +394,13 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                                   choice.id != event.defaultChoiceId
                               ? _forecasts[event.defaultChoiceId]
                               : null,
+                          uncertainForecasts:
+                              sim
+                                  ?.enterprise
+                                  .settings
+                                  .realism
+                                  .uncertainEventForecasts ??
+                              false,
                           onTap: () {
                             if (!choice.isEnabled || _isSubmitting) return;
                             setState(() {
@@ -389,6 +409,20 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
                           },
                         ),
                         const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (sim
+                              ?.enterprise
+                              .settings
+                              .realism
+                              .uncertainEventForecasts ??
+                          false) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Вилка ±15% (оценка до 50 Br) · возможны рыночные колебания',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                       ],
 
                       const SizedBox(height: AppSpacing.sm),
@@ -677,6 +711,140 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
       default:
         return raw.isNotEmpty ? raw.toUpperCase() : 'СОБЫТИЕ';
     }
+  }
+
+  Map<String, String>? _buildEffectiveKeyFigures(
+    GameEvent event,
+    Simulation? sim,
+  ) {
+    if (sim == null || event.id != 'E10_cash_gap') {
+      return event.keyFigures;
+    }
+    final ent = sim.enterprise;
+    final reserve = computeCashReserve(ent);
+    final gapForecast = ObligationsCalendar.computeForecast(
+      ent,
+      horizonDays: 7,
+    );
+    final freeSign = reserve.freeCash < Money.zero ? '−' : '';
+    final map = <String, String>{
+      'Деньги на счёте и в кассе': formatMoney(reserve.totalCash),
+      'Свободные деньги сейчас':
+          '$freeSign${formatMoney(reserve.freeCash.abs())}',
+    };
+    if (gapForecast.firstShortfallDayIndex != null) {
+      final gapDate = ent.currentDate.addDays(
+        gapForecast.firstShortfallDayIndex!,
+      );
+      map['Дата вероятного разрыва'] = formatSimDateShort(gapDate);
+      map['Ожидаемый дефицит (7 дн.)'] =
+          '−${formatMoney(gapForecast.maximumShortfall)}';
+    } else {
+      map['Горизонт разрыва'] = '7 дней';
+    }
+    return map;
+  }
+
+  Widget? _buildCashGapPaymentsCard(GameEvent event, Simulation? sim) {
+    if (sim == null || event.id != 'E10_cash_gap') return null;
+    final ent = sim.enterprise;
+    final items =
+        <({SimDate date, String title, Money amount, bool overdue})>[];
+    final seenIds = <String>{};
+
+    for (final ob in ent.obligations) {
+      if (!ob.isFullyPaid) {
+        items.add((
+          date: ob.dueDate,
+          title: ob.description,
+          amount: ob.remainingAmount,
+          overdue: ob.isOverdue || ob.dueDate < ent.currentDate,
+        ));
+        seenIds.add(ob.id);
+      }
+    }
+
+    for (var d = 0; d <= 7; d++) {
+      final targetDate = ent.currentDate.addDays(d);
+      final scheduled = ObligationsCalendar.getScheduledObligationsForDate(
+        ent,
+        targetDate,
+        forCashForecast: true,
+      );
+      for (final ob in scheduled) {
+        if (!seenIds.contains(ob.id)) {
+          items.add((
+            date: ob.dueDate,
+            title: ob.description,
+            amount: ob.originalAmount,
+            overdue: false,
+          ));
+          seenIds.add(ob.id);
+        }
+      }
+    }
+
+    items.sort((a, b) => a.date.compareTo(b.date));
+    final visible = items.take(4).toList();
+    if (visible.isEmpty) return null;
+
+    return SectionCard(
+      key: const Key('event_cash_gap_payments_card'),
+      title: 'Платежи в ближайшие 7 дней',
+      child: Column(
+        children: [
+          for (var i = 0; i < visible.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                color: AppColors.divider,
+                height: AppSpacing.md,
+                thickness: 1,
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 52,
+                    child: Text(
+                      visible[i].overdue
+                          ? 'Проср.'
+                          : formatSimDateShort(visible[i].date),
+                      style: AppTextStyles.tabularSmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: visible[i].overdue
+                            ? AppColors.danger
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      visible[i].title,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    formatMoney(visible[i].amount, showKopecks: false),
+                    style: AppTextStyles.tabularMedium.copyWith(
+                      color: visible[i].overdue
+                          ? AppColors.danger
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   void _showLessonInfoSheet(

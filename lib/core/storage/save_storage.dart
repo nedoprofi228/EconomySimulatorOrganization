@@ -110,7 +110,7 @@ class SaveStorage {
   /// Стандартный слот для автосохранения.
   static const String autosaveSlot = 'autosave';
 
-  Future<Directory?> _getDirectory() async {
+  Future<Directory?> _getDirectory({bool useTimeout = true}) async {
     if (_useInMemoryOnly) return null;
     if (_customDirectoryPath != null) {
       final dir = Directory(_customDirectoryPath);
@@ -120,9 +120,10 @@ class SaveStorage {
       return dir;
     }
     try {
-      final appDir = await getApplicationDocumentsDirectory().timeout(
-        const Duration(milliseconds: 500),
-      );
+      final appDirFuture = getApplicationDocumentsDirectory();
+      final appDir = useTimeout
+          ? await appDirFuture.timeout(const Duration(milliseconds: 500))
+          : await appDirFuture;
       final savesDir = Directory('${appDir.path}/saves');
       if (!await savesDir.exists()) {
         await savesDir.create(recursive: true);
@@ -282,6 +283,45 @@ class SaveStorage {
     final inMem = _inMemoryStore['book_progress'];
     if (inMem != null) {
       return jsonDecode(inMem) as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  /// Сохраняет пользовательский режим масштабирования интерфейса (`null` = Авто).
+  Future<void> saveUiScale(double? scale) async {
+    final jsonStr = jsonEncode({'scale': scale});
+    _inMemoryStore['ui_scale'] = jsonStr;
+
+    final dir = await _getDirectory();
+    if (dir != null) {
+      final file = File('${dir.path}/app_ui_scale.json');
+      await file.writeAsString(jsonStr);
+    }
+  }
+
+  /// Загружает пользовательский режим масштабирования интерфейса (`null` = Авто).
+  Future<double?> loadUiScale({bool useTimeout = true}) async {
+    final dir = await _getDirectory(useTimeout: useTimeout);
+    if (dir != null) {
+      final file = File('${dir.path}/app_ui_scale.json');
+      if (await file.exists()) {
+        try {
+          final content = await file.readAsString();
+          final map = jsonDecode(content) as Map<String, dynamic>;
+          return (map['scale'] as num?)?.toDouble();
+        } catch (_) {
+          return null;
+        }
+      }
+    }
+    final inMem = _inMemoryStore['ui_scale'];
+    if (inMem != null) {
+      try {
+        final map = jsonDecode(inMem) as Map<String, dynamic>;
+        return (map['scale'] as num?)?.toDouble();
+      } catch (_) {
+        return null;
+      }
     }
     return null;
   }

@@ -12,6 +12,7 @@ import '../router.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../ui_scale.dart';
 
 /// Допустимые скорости в верхней командной панели ПК-версии.
 const List<int> kDesktopCommandSpeeds = [1, 4, 8, 32, 64];
@@ -87,6 +88,13 @@ class TopCommandBar extends StatelessWidget {
           ),
         ),
         const Spacer(),
+        IconButton(
+          key: const Key('top_bar_help_btn'),
+          tooltip: 'Горячие клавиши и масштаб',
+          onPressed: () => showDesktopShortcutsAndScaleDialog(context),
+          icon: const Icon(Icons.help_outline_rounded, size: 20),
+        ),
+        const SizedBox(width: AppSpacing.xs),
         OutlinedButton.icon(
           onPressed: () => context.go(AppRoutePaths.saves),
           style: OutlinedButton.styleFrom(
@@ -804,6 +812,15 @@ class _RightActionsCluster extends StatelessWidget {
             child: const Icon(Icons.notifications_none_outlined, size: 20),
           ),
         ),
+        IconButton(
+          key: const Key('top_bar_help_btn'),
+          tooltip: 'Горячие клавиши и масштаб',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+          onPressed: () => showDesktopShortcutsAndScaleDialog(context),
+          icon: const Icon(Icons.help_outline_rounded, size: 19),
+        ),
+        const SizedBox(width: 2),
         if (compact)
           Tooltip(
             message: 'Быстрое сохранение (Ctrl+S)',
@@ -977,6 +994,178 @@ class _ReserveRow extends StatelessWidget {
               color: valueColor ?? AppColors.textPrimary,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Открывает диалог со шпаргалкой горячих клавиш и управлением масштабом интерфейса.
+Future<void> showDesktopShortcutsAndScaleDialog(BuildContext context) {
+  final scaleController = UiScaleScope.maybeOf(context);
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final ctrl = UiScaleScope.maybeOf(dialogContext) ?? scaleController;
+      return Dialog(
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderRadiusLg,
+          side: BorderSide(color: AppColors.cardBorder, width: 1),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.keyboard_outlined,
+                      size: 20,
+                      color: AppColors.primaryDark,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    const Expanded(
+                      child: Text(
+                        'Горячие клавиши и масштаб',
+                        style: AppTextStyles.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                const SizedBox(height: AppSpacing.xs),
+                const _ShortcutRow(keys: 'Space', label: 'Пауза / продолжить'),
+                const _ShortcutRow(
+                  keys: '1 – 5',
+                  label: 'Скорость ×1, ×4, ×8, ×32, ×64',
+                ),
+                const _ShortcutRow(
+                  keys: '.  или  N',
+                  label: 'Шаг ровно +1 день',
+                ),
+                const _ShortcutRow(
+                  keys: 'E',
+                  label: 'Промотать до следующего события',
+                ),
+                const _ShortcutRow(
+                  keys: 'M',
+                  label: 'Промотать до конца месяца',
+                ),
+                const _ShortcutRow(
+                  keys: 'Ctrl + S',
+                  label: 'Быстрое сохранение',
+                ),
+                const _ShortcutRow(
+                  keys: 'Ctrl + / − / 0',
+                  label: 'Крупнее / мельче / авто-масштаб',
+                ),
+                if (ctrl != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  const Divider(),
+                  const SizedBox(height: AppSpacing.sm),
+                  ListenableBuilder(
+                    listenable: ctrl,
+                    builder: (context, _) {
+                      final effPct = (ctrl.currentEffectiveScale * 100).round();
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Масштаб интерфейса',
+                                  style: AppTextStyles.titleSmall,
+                                ),
+                                Text(
+                                  ctrl.isAuto
+                                      ? 'Авто ($effPct%)'
+                                      : '$effPct% (ручной)',
+                                  style: AppTextStyles.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: ctrl.zoomOut,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(38, 34),
+                              padding: EdgeInsets.zero,
+                            ),
+                            child: const Text('−'),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          OutlinedButton(
+                            onPressed: ctrl.isAuto ? null : ctrl.resetToAuto,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                            ),
+                            child: const Text('Авто'),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          OutlinedButton(
+                            onPressed: ctrl.zoomIn,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(38, 34),
+                              padding: EdgeInsets.zero,
+                            ),
+                            child: const Text('+'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.keys, required this.label});
+
+  final String keys;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: AppSpacing.borderRadiusSm,
+              border: Border.all(color: AppColors.cardBorder),
+            ),
+            child: Text(
+              keys,
+              style: AppTextStyles.tabularSmall.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(child: Text(label, style: AppTextStyles.bodySmall)),
         ],
       ),
     );

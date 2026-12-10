@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -279,6 +281,34 @@ class _OrderSheetState extends State<OrderSheet> {
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          // Быстрый выбор объёма партии по расходу
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ActionChip(
+                key: const Key('order_preset_min'),
+                label: Text('Мин. ${mat.minBatch.toInt()} ${mat.unit}'),
+                onPressed: () => setState(() => _quantity = mat.minBatch),
+              ),
+              if (dailyConsumption > 0)
+                for (final days in [3, 7, 14])
+                  ActionChip(
+                    key: Key('order_preset_${days}d'),
+                    label: Text(
+                      'На $days дн. (${math.max(mat.minBatch, (dailyConsumption * days).ceilToDouble()).toInt()} ${mat.unit})',
+                    ),
+                    onPressed: () => setState(() {
+                      _quantity = math.max(
+                        mat.minBatch,
+                        (dailyConsumption * days).ceilToDouble(),
+                      );
+                    }),
+                  ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

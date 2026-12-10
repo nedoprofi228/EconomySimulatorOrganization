@@ -120,6 +120,84 @@ class FinanceTab extends StatelessWidget {
             ),
           ),
 
+          const SizedBox(height: AppSpacing.md),
+
+          // Быстрые кнопки кредитования и досрочного погашения (сразу сверху)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('take_loan_button'),
+                  onPressed: () {
+                    final simBloc = context.read<SimulationBloc>();
+                    showAdaptiveActionSheet<void>(
+                      context: context,
+                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+                        value: simBloc,
+                        child: LoanSheet(
+                          simulation: simulation,
+                          initialIsRepayment: false,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add, color: AppColors.primary),
+                  label: Text(
+                    'Взять кредит',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('repay_loan_button'),
+                  onPressed: () {
+                    final simBloc = context.read<SimulationBloc>();
+                    showAdaptiveActionSheet<void>(
+                      context: context,
+                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
+                        value: simBloc,
+                        child: LoanSheet(
+                          simulation: simulation,
+                          initialIsRepayment: true,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.payment, color: Colors.white),
+                  label: Text(
+                    'Погасить',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
           const SizedBox(height: AppSpacing.lg),
 
           // 2. Карточка текущего кредита
@@ -280,84 +358,6 @@ class FinanceTab extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          // 5. Кнопки «Взять кредит» и «Досрочное погашение»
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('take_loan_button'),
-                  onPressed: () {
-                    final simBloc = context.read<SimulationBloc>();
-                    showAdaptiveActionSheet<void>(
-                      context: context,
-                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
-                        value: simBloc,
-                        child: LoanSheet(
-                          simulation: simulation,
-                          initialIsRepayment: false,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.add, color: AppColors.primary),
-                  label: Text(
-                    'Взять кредит',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: AppColors.primary,
-                      width: 1.5,
-                    ),
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('repay_loan_button'),
-                  onPressed: () {
-                    final simBloc = context.read<SimulationBloc>();
-                    showAdaptiveActionSheet<void>(
-                      context: context,
-                      builder: (ctx) => BlocProvider<SimulationBloc>.value(
-                        value: simBloc,
-                        child: LoanSheet(
-                          simulation: simulation,
-                          initialIsRepayment: true,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.payment, color: Colors.white),
-                  label: Text(
-                    'Погасить',
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
 
           const SizedBox(height: 80),

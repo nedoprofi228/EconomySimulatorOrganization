@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/simulation/bloc/simulation_bloc.dart';
+import '../ui_scale.dart';
 import 'top_command_bar.dart';
 
 /// Глобальные горячие клавиши ПК-версии:
@@ -12,6 +13,7 @@ import 'top_command_bar.dart';
 /// - `E`: до следующего события
 /// - `M`: до конца месяца
 /// - `Ctrl+S`: быстрое сохранение
+/// - `Ctrl++` / `Ctrl+-` / `Ctrl+0`: масштаб интерфейса (+10% / −10% / Авто)
 ///
 /// Не перехватывают ввод, если фокус находится в текстовом поле [EditableText].
 class DesktopShortcuts extends StatefulWidget {
@@ -52,13 +54,37 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
 
     final hardware = HardwareKeyboard.instance;
     final key = event.logicalKey;
+    final hasModifier = hardware.isControlPressed || hardware.isMetaPressed;
 
     // Ctrl+S / Cmd+S — быстрое сохранение даже из большинства контекстов
     if (key == LogicalKeyboardKey.keyS &&
-        (hardware.isControlPressed || hardware.isMetaPressed) &&
+        hasModifier &&
         !hardware.isAltPressed) {
       performDesktopQuickSave(context);
       return true;
+    }
+
+    // Ctrl++ / Ctrl+= / Ctrl+- / Ctrl+0 — масштабирование интерфейса
+    if (hasModifier && !hardware.isAltPressed && !_isTextInputFocused()) {
+      final scaleCtrl = UiScaleScope.maybeOf(context);
+      if (scaleCtrl != null) {
+        if (key == LogicalKeyboardKey.equal ||
+            key == LogicalKeyboardKey.add ||
+            key == LogicalKeyboardKey.numpadAdd) {
+          scaleCtrl.zoomIn();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.minus ||
+            key == LogicalKeyboardKey.numpadSubtract) {
+          scaleCtrl.zoomOut();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.digit0 ||
+            key == LogicalKeyboardKey.numpad0) {
+          scaleCtrl.resetToAuto();
+          return true;
+        }
+      }
     }
 
     // При фокусе в текстовом поле не перехватываем обычные клавиши

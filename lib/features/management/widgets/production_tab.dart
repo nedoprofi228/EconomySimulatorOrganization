@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Simulation;
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +10,7 @@ import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/stepper_field.dart';
+import '../../../engine/model/enterprise.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
@@ -38,11 +41,11 @@ class ProductionTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Заголовок раздела и счётчик изменений
+          // Заголовок раздела, быстрая подгонка под спрос и счётчик изменений
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(
+              Expanded(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -68,24 +71,55 @@ class ProductionTab extends StatelessWidget {
                   ],
                 ),
               ),
-              if (state.draftPlans.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _formatChangesCount(state.draftPlans.length),
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (state.draftPlans.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _formatChangesCount(state.draftPlans.length),
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.primaryDark,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    if (_hasPlanMismatchWithDemand(enterprise, preset))
+                      OutlinedButton.icon(
+                        key: const Key('production_match_all_demand_btn'),
+                        onPressed: () => _matchAllToDemand(enterprise, preset),
+                        icon: const Icon(
+                          Icons.auto_fix_high_outlined,
+                          size: 15,
+                        ),
+                        label: const Text('Под спрос'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          textStyle: AppTextStyles.labelSmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -133,6 +167,8 @@ class ProductionTab extends StatelessWidget {
     final stockRemain = currentDraft > demand ? currentDraft - demand : 0;
     final price =
         enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
+    final rawSliderMax = math.max(500, math.max(demand * 2, currentDraft));
+    final sliderMax = ((rawSliderMax / 50).ceil() * 50).toDouble();
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -184,7 +220,26 @@ class ProductionTab extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 4),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: currentDraft.toDouble().clamp(0.0, sliderMax),
+              min: 0,
+              max: sliderMax,
+              divisions: math.max(10, sliderMax ~/ 5),
+              activeColor: AppColors.primary,
+              inactiveColor: AppColors.surfaceMuted,
+              onChanged: (v) {
+                final snapped = (v / 5).round() * 5;
+                cubit.setProductionPlan(product.id, snapped);
+              },
+            ),
+          ),
           const Divider(height: 1, color: AppColors.divider),
           const SizedBox(height: AppSpacing.xs),
           Row(
@@ -199,7 +254,35 @@ class ProductionTab extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
+              if (currentDraft != demand) ...[
+                const SizedBox(width: AppSpacing.xs),
+                InkWell(
+                  key: Key('production_match_demand_${product.id}'),
+                  onTap: () => cubit.setProductionPlan(product.id, demand),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      '= Спрос ($demand)',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 'Остаток: $stockRemain шт.',
                 style: AppTextStyles.labelSmall.copyWith(
@@ -216,6 +299,23 @@ class ProductionTab extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  bool _hasPlanMismatchWithDemand(Enterprise enterprise, BakeryPreset preset) {
+    for (final p in preset.products) {
+      final basePlan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+      final currentDraft = state.draftPlans[p.id] ?? basePlan;
+      final demand = enterprise.dailyDemand[p.id] ?? p.baseDemandDaily;
+      if (currentDraft != demand) return true;
+    }
+    return false;
+  }
+
+  void _matchAllToDemand(Enterprise enterprise, BakeryPreset preset) {
+    for (final p in preset.products) {
+      final demand = enterprise.dailyDemand[p.id] ?? p.baseDemandDaily;
+      cubit.setProductionPlan(p.id, demand);
+    }
   }
 
   Widget _buildCapacityUtilizationCard(
@@ -461,12 +561,11 @@ class ProductionTab extends StatelessWidget {
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 12,
+                      vertical: 6,
                     ),
                     side: const BorderSide(color: AppColors.primary, width: 1),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(0, 34),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
