@@ -170,7 +170,10 @@ class ProductionTab extends StatelessWidget {
     final stockRemain = currentDraft > demand ? currentDraft - demand : 0;
     final price =
         enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
-    final sliderMax = math.max(1000, demand * 2).toDouble();
+    final stepSize = demand < 25 ? 1 : 5;
+    final sliderMax = demand < 25
+        ? math.max(50, demand * 5).toDouble()
+        : math.max(1000, demand * 2).toDouble();
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -215,8 +218,8 @@ class ProductionTab extends StatelessWidget {
               StepperField(
                 value: currentDraft,
                 min: 0,
-                max: 1000,
-                step: 5,
+                max: sliderMax.toInt(),
+                step: stepSize,
                 unit: 'шт.',
                 onChanged: (val) {
                   cubit.setProductionPlan(product.id, val.toInt());
@@ -235,11 +238,11 @@ class ProductionTab extends StatelessWidget {
               value: currentDraft.toDouble().clamp(0.0, sliderMax),
               min: 0,
               max: sliderMax,
-              divisions: math.max(10, sliderMax ~/ 5),
+              divisions: math.max(10, sliderMax ~/ stepSize),
               activeColor: AppColors.primary,
               inactiveColor: AppColors.surfaceMuted,
               onChanged: (v) {
-                final snapped = (v / 5).round() * 5;
+                final snapped = (v / stepSize).round() * stepSize;
                 cubit.setProductionPlan(
                   product.id,
                   snapped,
@@ -429,9 +432,9 @@ class ProductionTab extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
-                            'Загрузка печи',
+                            preset.primaryMachineLabel,
                             style: AppTextStyles.labelMedium,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -474,9 +477,9 @@ class ProductionTab extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
-                            'Загрузка пекарей',
+                            preset.primaryWorkerLabel,
                             style: AppTextStyles.labelMedium,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -637,8 +640,20 @@ class ProductionTab extends StatelessWidget {
         icon = Icons.cookie_outlined;
       case 'croissant':
         icon = Icons.breakfast_dining_outlined;
+      case 'table_oak':
+        icon = Icons.table_restaurant_outlined;
+      case 'wardrobe':
+        icon = Icons.door_sliding_outlined;
+      case 'chair_set':
+        icon = Icons.chair_outlined;
+      case 'shirt_linen':
+        icon = Icons.checkroom_outlined;
+      case 'trousers':
+        icon = Icons.dry_cleaning_outlined;
+      case 'coat_autumn':
+        icon = Icons.checkroom_rounded;
       default:
-        icon = Icons.fastfood_outlined;
+        icon = Icons.inventory_2_outlined;
     }
 
     return Container(

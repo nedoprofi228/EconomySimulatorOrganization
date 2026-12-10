@@ -290,7 +290,7 @@ class EventsCatalog {
     minDay: 60,
     pBase: 0.002,
     cooldown: 365,
-    condition: (_) => true,
+    condition: (e) => e.preset.industry == 'bakery',
     descriptionTemplate:
         'В соседнем доме открылась пекарня сети «Хлебный дом». Её цены на 5–10% ниже ваших. Ожидаемое падение спроса — 12%.',
     keyFigures: [
@@ -625,6 +625,7 @@ class EventsCatalog {
     pBase: 0.002,
     cooldown: 120,
     condition: (e) {
+      if (e.preset.industry != 'bakery') return false;
       if (e.activeContracts.any((c) => !c.isPaid)) return false;
       var usedLabor = 0.0;
       var usedOven = 0.0;
@@ -897,7 +898,11 @@ class EventsCatalog {
     severity: EventSeverity.critical,
     cooldown: 14,
     condition: (e) {
-      final forecast = ObligationsCalendar.computeForecast(e, horizonDays: 7);
+      final forecast = ObligationsCalendar.computeForecast(
+        e,
+        horizonDays: 7,
+        forCashForecast: true,
+      );
       return forecast.hasShortfall;
     },
     descriptionTemplate:
@@ -980,6 +985,7 @@ class EventsCatalog {
     severity: EventSeverity.opportunity,
     cooldown: 7,
     condition: (e) =>
+        e.preset.industry == 'bakery' &&
         [3, 2, 1].any((d) => e.currentDate.addDays(d).isPreHoliday),
     descriptionTemplate:
         'В ближайшие дни ожидается канун праздника. Спрос в предпраздничный день обычно выше на 20%.',

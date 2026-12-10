@@ -17,19 +17,27 @@ class DemandSystem implements SimulationSubsystem {
   void step(Enterprise enterprise, int dayIndex, int seed) {
     final realism = enterprise.settings.realism;
 
-    // Снимаем вчерашние данные по батону ДО очистки dailyDemand (§3.3)
-    final yesterdayBatonDemand = enterprise.dailyDemand['baton'] ?? 0;
-    final yesterdayBatonUnmet = enterprise.dailyUnmetDemand['baton'] ?? 0;
+    // Снимаем вчерашние данные по якорному товару ДО очистки dailyDemand (§3.3)
+    final anchorId = enterprise.preset.anchorProductId;
+    final yesterdayAnchorDemand = anchorId != null
+        ? (enterprise.dailyDemand[anchorId] ?? 0)
+        : 0;
+    final yesterdayAnchorUnmet = anchorId != null
+        ? (enterprise.dailyUnmetDemand[anchorId] ?? 0)
+        : 0;
     final hasAnchorBatonPenalty =
+        anchorId != null &&
         realism.reputationMemory &&
-        yesterdayBatonDemand > 0 &&
-        (yesterdayBatonUnmet / yesterdayBatonDemand) > 0.30;
+        yesterdayAnchorDemand > 0 &&
+        (yesterdayAnchorUnmet / yesterdayAnchorDemand) > 0.30;
 
     enterprise.dailyDemand.clear();
 
     final date = enterprise.currentDate;
     final dowCoeff = dayOfWeekDemandCoeff(date.dayOfWeek);
-    final seasonCoeff = seasonDemandCoeff(date.month);
+    final seasonCoeff =
+        enterprise.preset.customSeasonality?[date.month] ??
+        seasonDemandCoeff(date.month);
     final holidayCoeff = holidayDemandCoeff(date.isPreHoliday);
     final repCoeff = enterprise.reputationCoeff;
 
@@ -105,9 +113,7 @@ class DemandSystem implements SimulationSubsystem {
         noise: noise,
       );
 
-      final anchorCoeff =
-          (hasAnchorBatonPenalty &&
-              (product.id == 'bun' || product.id == 'croissant'))
+      final anchorCoeff = (hasAnchorBatonPenalty && product.id != anchorId)
           ? 0.90
           : 1.0;
 

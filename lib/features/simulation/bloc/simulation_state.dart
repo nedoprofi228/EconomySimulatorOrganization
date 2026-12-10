@@ -278,7 +278,11 @@ class SimView extends Equatable {
         (ent.cashGapForecast != null &&
             ent.cashGapForecast!.dailyBalances.length >= 16)
         ? ent.cashGapForecast!
-        : ObligationsCalendar.computeForecast(ent, horizonDays: 16);
+        : ObligationsCalendar.computeForecast(
+            ent,
+            horizonDays: 16,
+            forCashForecast: true,
+          );
     final cashForecast16 = <Money>[
       cash51 + cashReg,
       ...forecastSource.dailyBalances.take(16),
@@ -530,6 +534,7 @@ class SimView extends Equatable {
     final forecast30 = ObligationsCalendar.computeForecast(
       ent,
       horizonDays: 30,
+      forCashForecast: true,
     );
     final forecastLen = math.min(30, forecast30.dailyBalances.length);
     final cashForecastPoints = <CashTimelinePoint>[

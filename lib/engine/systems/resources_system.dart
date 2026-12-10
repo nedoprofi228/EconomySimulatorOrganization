@@ -13,38 +13,51 @@ class ResourcesSystem implements SimulationSubsystem {
 
   @override
   void step(Enterprise enterprise, int dayIndex, int seed) {
-    // 1. Суточная мощность печи (§11.2, §11.4)
-    final hasMixer = enterprise.equipment.any((e) => e.id == 'mixer');
-    final hasOven = enterprise.equipment.any((e) => e.id == 'oven');
-    final hasProofer = enterprise.equipment.any((e) => e.id == 'proofer');
+    final preset = enterprise.preset;
 
-    var ovenCapacity = 660.0;
-    if (!hasOven ||
-        enterprise.isEquipmentBroken('oven') ||
-        !hasMixer ||
-        enterprise.isEquipmentBroken('mixer')) {
+    // 1. Суточная мощность ключевого оборудования (§11.2, §11.4)
+    var criticalBrokenOrMissing = false;
+    for (final critId in preset.criticalEquipmentIds) {
+      final hasEq = enterprise.equipment.any((e) => e.id == critId);
+      if (!hasEq || enterprise.isEquipmentBroken(critId)) {
+        criticalBrokenOrMissing = true;
+        break;
+      }
+    }
+
+    var ovenCapacity = preset.baseMachineCapacity;
+    if (criticalBrokenOrMissing) {
       ovenCapacity = 0.0;
     } else {
+      final primaryId = preset.primaryMachineId;
       final ovenMult =
-          (enterprise.equipmentCapacityMultipliers['oven'] ??
+          (enterprise.equipmentCapacityMultipliers[primaryId] ??
           enterprise.equipmentCapacityMultipliers['all'] ??
           1.0);
       ovenCapacity *= ovenMult;
 
-      if (!hasProofer || enterprise.isEquipmentBroken('proofer')) {
-        ovenCapacity *= 0.5;
-      } else {
-        ovenCapacity *=
-            (enterprise.equipmentCapacityMultipliers['proofer'] ?? 1.0);
+      final halfId = preset.halfCapacityEquipmentId;
+      if (halfId != null) {
+        final hasHalf = enterprise.equipment.any((e) => e.id == halfId);
+        if (!hasHalf || enterprise.isEquipmentBroken(halfId)) {
+          ovenCapacity *= 0.5;
+        } else {
+          ovenCapacity *=
+              (enterprise.equipmentCapacityMultipliers[halfId] ?? 1.0);
+        }
       }
     }
     enterprise.dailyOvenCapacity = ovenCapacity;
 
-    // 2. Суточный лимит фонда труда пекарей (§11.5)
+    // 2. Суточный лимит фонда труда основного производственного персонала (§11.5)
+    final roleKeywords = preset.productionRoleKeywords;
     final bakers = enterprise.employees.where((e) {
       final pos = e.position.toLowerCase();
       final id = e.id.toLowerCase();
-      return pos == 'пекарь' || pos == 'baker' || id.contains('baker');
+      for (final kw in roleKeywords) {
+        if (pos.contains(kw) || id.contains(kw)) return true;
+      }
+      return false;
     }).toList();
 
     final activeStaffRoles = enterprise.settings.realism.activeStaffRoles;

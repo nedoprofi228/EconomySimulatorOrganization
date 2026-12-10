@@ -1,15 +1,37 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../engine/money.dart';
 import '../../../engine/presets/bakery_preset.dart';
+import '../../../engine/presets/enterprises_catalog.dart';
 import 'new_game_state.dart';
 
 /// Cubit управления настройками новой игры (ARCHITECTURE.md §4).
 class NewGameCubit extends Cubit<NewGameState> {
   NewGameCubit() : super(NewGameState.initial());
 
-  /// Выбор типа предприятия.
+  /// Выбор типа предприятия с автоматической подстановкой его стартовых параметров.
   void selectBusiness(String businessId) {
-    emit(state.copyWith(selectedBusinessId: businessId));
+    final preset = EnterprisesCatalog.presetById(businessId);
+    final prices = <String, Money>{
+      for (final p in preset.products) p.id: p.retailPriceWithVat,
+    };
+    final empCount = preset.employees.fold<int>(0, (s, e) => s + e.count);
+    final payroll = preset.employees.fold<Money>(
+      Money.zero,
+      (s, e) => s + e.totalMonthlySalary,
+    );
+    emit(
+      state.copyWith(
+        selectedBusinessId: businessId,
+        retailPrices: prices,
+        initialCapital: preset.initialCharterCapital,
+        loanAmount: preset.loanAmount,
+        loanTermMonths: preset.loanTermMonths,
+        loanAnnualRate: preset.loanAnnualRate,
+        employeeCount: empCount,
+        monthlyPayroll: payroll,
+        startDate: preset.startDate,
+      ),
+    );
   }
 
   /// Фильтрация предприятий по категории (все / производство).
@@ -29,22 +51,16 @@ class NewGameCubit extends Cubit<NewGameState> {
     emit(state.copyWith(retailPrices: updatedPrices));
   }
 
-  /// Сброс параметров к значениям по умолчанию.
+  /// Сброс параметров к значениям по умолчанию для выбранного предприятия.
   void resetToDefaults() {
-    emit(
-      state.copyWith(
-        selectedBusinessId: 'bakery',
-        categoryFilter: 'all',
-        seed: 20260101,
-        retailPrices: Map.of(NewGameState.defaultBakeryPrices),
-      ),
-    );
+    selectBusiness(state.selectedBusinessId);
+    emit(state.copyWith(categoryFilter: 'all', seed: 20260101));
   }
 
-  /// Сборка [BakeryPreset] с учётом пользовательских стартовых цен.
+  /// Сборка пресета выбранного предприятия с учётом пользовательских стартовых цен.
   BakeryPreset buildPreset() {
-    final defaultPreset = BakeryPreset.defaultPreset();
-    final updatedProducts = defaultPreset.products.map((p) {
+    final basePreset = EnterprisesCatalog.presetById(state.selectedBusinessId);
+    final updatedProducts = basePreset.products.map((p) {
       final customPrice = state.retailPrices[p.id];
       if (customPrice == null) return p;
       return ProductConfig(
@@ -59,26 +75,6 @@ class NewGameCubit extends Cubit<NewGameState> {
       );
     }).toList();
 
-    return BakeryPreset(
-      enterpriseName: defaultPreset.enterpriseName,
-      location: defaultPreset.location,
-      areaM2: defaultPreset.areaM2,
-      startDate: defaultPreset.startDate,
-      products: updatedProducts,
-      materials: defaultPreset.materials,
-      consumptionNorms: defaultPreset.consumptionNorms,
-      variableElectricityPriceNet: defaultPreset.variableElectricityPriceNet,
-      variableElectricityVatBp: defaultPreset.variableElectricityVatBp,
-      variableElectricityNorms: defaultPreset.variableElectricityNorms,
-      equipment: defaultPreset.equipment,
-      employees: defaultPreset.employees,
-      fixedExpenses: defaultPreset.fixedExpenses,
-      initialCharterCapital: defaultPreset.initialCharterCapital,
-      initialCash: defaultPreset.initialCash,
-      loanAmount: defaultPreset.loanAmount,
-      loanAnnualRate: defaultPreset.loanAnnualRate,
-      loanTermMonths: defaultPreset.loanTermMonths,
-      loanMonthlyAnnuity: defaultPreset.loanMonthlyAnnuity,
-    );
+    return basePreset.copyWith(products: updatedProducts);
   }
 }

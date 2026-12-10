@@ -4,6 +4,7 @@ import 'calendar.dart';
 import 'decisions/decision.dart';
 import 'decisions/decision_applier.dart';
 import 'events/catalog/events_catalog.dart';
+import 'events/catalog/industry_events_catalog.dart';
 import 'events/catalog/realistic_events_catalog.dart';
 import 'events/event_definition.dart';
 import 'model/enterprise.dart';
@@ -114,6 +115,7 @@ class Simulation {
       definitions: registerEvents
           ? [
               ...EventsCatalog.all,
+              ...IndustryEventsCatalog.forIndustry(effectivePreset.industry),
               if (effectiveSettings.realism.realisticWearAndEvents)
                 ...RealisticEventsCatalog.all,
             ]

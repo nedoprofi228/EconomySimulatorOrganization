@@ -101,16 +101,19 @@ class PricesTab extends StatelessWidget {
 
           const SizedBox(height: AppSpacing.xs),
 
-          // Вечерняя уценка («после 18:00»)
-          EveningDiscountCard(
-            currentDiscount:
-                state.draftEveningDiscount ?? cubit.scheduledEveningDiscount(),
-            isFeatureEnabled:
-                enterprise.settings.realism.weatherAndEveningDiscount,
-            onChanged: cubit.setEveningDiscount,
-          ),
-
-          const SizedBox(height: AppSpacing.md),
+          // Вечерняя уценка («после 18:00») — только для скоропортящейся продукции
+          if (preset.isFinishedGoodsPerishable) ...[
+            EveningDiscountCard(
+              currentDiscount:
+                  state.draftEveningDiscount ??
+                  cubit.scheduledEveningDiscount(),
+              isFeatureEnabled:
+                  enterprise.settings.realism.weatherAndEveningDiscount,
+              onChanged: cubit.setEveningDiscount,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ] else
+            const SizedBox(height: AppSpacing.md),
 
           // Предпросмотр на 30 дней (на ПК показан справа в DesktopPreviewPanel)
           if (!isDesktopLayout(context)) ...[

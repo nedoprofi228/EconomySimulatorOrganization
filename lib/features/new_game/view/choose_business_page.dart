@@ -83,24 +83,13 @@ class _ChooseBusinessView extends StatelessWidget {
             _EnterpriseSelectionCard(
               title: 'Мебельная фабрика',
               levelBadge: 'Средний уровень',
-              statusBadge: 'Скоро',
-              levelColor: AppColors.textSecondary,
-              levelBgColor: AppColors.surfaceSubtle,
+              levelColor: AppColors.infoDark,
+              levelBgColor: AppColors.infoLight,
               description:
-                  'Выпуск мебели для дома и офиса. Больше ресурсов и производственных решений.',
+                  '«Лесной Мастер»: столы, шкафы и стулья. Высокая фондоёмкость (станки ЧПУ), склад ГП без ежедневной порчи и НДС 20%.',
               icon: Icons.chair_rounded,
               isSelected: state.selectedBusinessId == 'furniture',
-              isComingSoon: true,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Мебельная фабрика в разработке. Доступна Пекарня «Успех».',
-                    ),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
+              onTap: () => cubit.selectBusiness('furniture'),
             ),
             const SizedBox(height: AppSpacing.md),
 
@@ -108,23 +97,13 @@ class _ChooseBusinessView extends StatelessWidget {
             _EnterpriseSelectionCard(
               title: 'Швейное предприятие',
               levelBadge: 'Сложный уровень',
-              statusBadge: 'Скоро',
-              levelColor: AppColors.textSecondary,
-              levelBgColor: AppColors.surfaceSubtle,
-              description: 'Выпуск одежды, управление логистикой и командой.',
+              levelColor: AppColors.warningDark,
+              levelBgColor: AppColors.warningLight,
+              description:
+                  '«БелСтиль»: пошив одежды с высокой трудоёмкостью (14 сотрудников), выраженной сезонностью коллекций и логистикой.',
               icon: Icons.checkroom_rounded,
               isSelected: state.selectedBusinessId == 'textile',
-              isComingSoon: true,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Швейное предприятие в разработке. Доступна Пекарня «Успех».',
-                    ),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
+              onTap: () => cubit.selectBusiness('textile'),
             ),
             const SizedBox(height: AppSpacing.lg),
 
@@ -194,25 +173,21 @@ class _ChooseBusinessView extends StatelessWidget {
 class _EnterpriseSelectionCard extends StatelessWidget {
   final String title;
   final String levelBadge;
-  final String? statusBadge;
   final Color levelColor;
   final Color levelBgColor;
   final String description;
   final IconData icon;
   final bool isSelected;
-  final bool isComingSoon;
   final VoidCallback onTap;
 
   const _EnterpriseSelectionCard({
     required this.title,
     required this.levelBadge,
-    this.statusBadge,
     required this.levelColor,
     required this.levelBgColor,
     required this.description,
     required this.icon,
     required this.isSelected,
-    this.isComingSoon = false,
     required this.onTap,
   });
 
@@ -244,13 +219,7 @@ class _EnterpriseSelectionCard extends StatelessWidget {
                       color: levelBgColor,
                       borderRadius: AppSpacing.borderRadiusSm,
                     ),
-                    child: Icon(
-                      icon,
-                      color: isComingSoon
-                          ? AppColors.textMuted
-                          : AppColors.primaryDark,
-                      size: 32,
-                    ),
+                    child: Icon(icon, color: AppColors.primaryDark, size: 32),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -261,55 +230,26 @@ class _EnterpriseSelectionCard extends StatelessWidget {
                           title,
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: isComingSoon
-                                ? AppColors.textSecondary
-                                : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: 2,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: levelBgColor,
-                                borderRadius: AppSpacing.borderRadiusSm,
-                              ),
-                              child: Text(
-                                levelBadge,
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: levelColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: levelBgColor,
+                            borderRadius: AppSpacing.borderRadiusSm,
+                          ),
+                          child: Text(
+                            levelBadge,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: levelColor,
+                              fontWeight: FontWeight.w600,
                             ),
-                            if (statusBadge != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceSubtle,
-                                  borderRadius: AppSpacing.borderRadiusSm,
-                                  border: Border.all(
-                                    color: AppColors.cardBorder,
-                                  ),
-                                ),
-                                child: Text(
-                                  statusBadge!,
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.textMuted,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ],
                     ),

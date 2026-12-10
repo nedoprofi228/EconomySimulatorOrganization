@@ -172,17 +172,23 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
   final laborUtil = ent.dailyLaborLimitMinutes > 0
       ? totalLaborNeeded / ent.dailyLaborLimitMinutes
       : (totalLaborNeeded > 0 ? 1.5 : 0.0);
+  final preset = ent.preset;
+  final isBakery = preset.industry == 'bakery';
+  final primaryMachineId = preset.primaryMachineId;
   final ovenCond =
+      ent.equipmentCondition[primaryMachineId] ??
       ent.equipmentCondition['oven'] ??
       ent.equipmentCondition['oven_deck'] ??
       1.0;
 
+  final salesKeywords = preset.salesRoleKeywords;
   final cashiers = ent.employees.where((e) {
     final pos = e.position.toLowerCase();
     final id = e.id.toLowerCase();
-    return pos.contains('кассир') ||
-        pos.contains('cashier') ||
-        id.contains('cashier');
+    for (final kw in salesKeywords) {
+      if (pos.contains(kw) || id.contains(kw)) return true;
+    }
+    return false;
   }).length;
   final hasCleaner = ent.employees.any((e) {
     final pos = e.position.toLowerCase();
@@ -214,31 +220,32 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
           PipelineStageStatus.ok => 'Норма',
         };
 
+  final machineShort = isBakery
+      ? 'Печь'
+      : (preset.industry == 'furniture' ? 'Станки' : 'Линии');
+  final workerShort = isBakery
+      ? 'Пекари'
+      : (preset.industry == 'furniture' ? 'Столяры' : 'Швеи');
+  final salesRoleShort = isBakery ? 'Кассиры' : 'Продажи';
+  final condShort = isBakery ? 'Сост. печи' : 'Сост. оборудования';
+
   final capacityStage = PipelineStageSnapshot(
     id: 'capacity',
     title: 'Мощности',
     status: capacityStatus,
     statusLabel: capacityStatusLabel,
     headline:
-        'Печь ${(ovenUtil * 100).round()}% · Пекари ${(laborUtil * 100).round()}%',
-    detail: 'Сост. печи ${(ovenCond * 100).round()}% · Кассиры $cashiers/2',
+        '$machineShort ${(ovenUtil * 100).round()}% · $workerShort ${(laborUtil * 100).round()}%',
+    detail:
+        '$condShort ${(ovenCond * 100).round()}% · $salesRoleShort $cashiers/2',
     route: '/simulator/management/equipment',
   );
 
-  // 3. Этап «Выпечка»
+  // 3. Этап «Выпечка / Производство»
   final totalProduced = ent.lastDailyProduction.values.fold<int>(
     0,
     (s, v) => s + v,
   );
-  final batonQty =
-      ent.lastDailyProduction['baton'] ??
-      (ent.dayIndex == 0 ? (ent.productionPlan['baton'] ?? 0) : 0);
-  final bunQty =
-      ent.lastDailyProduction['bun'] ??
-      (ent.dayIndex == 0 ? (ent.productionPlan['bun'] ?? 0) : 0);
-  final croissantQty =
-      ent.lastDailyProduction['croissant'] ??
-      (ent.dayIndex == 0 ? (ent.productionPlan['croissant'] ?? 0) : 0);
 
   final productionStatus =
       (ent.dayIndex > 0 && totalPlannedToday > 0 && totalProduced == 0)
@@ -257,13 +264,34 @@ BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
       ? totalPlannedToday
       : totalProduced;
   final totalDefect = ent.dailyDefectQty.values.fold<int>(0, (s, v) => s + v);
-  final productionDetail = totalDefect > 0
-      ? 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty · Брак $totalDefect'
-      : 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty';
+  final String productionDetail;
+  if (isBakery) {
+    final batonQty =
+        ent.lastDailyProduction['baton'] ??
+        (ent.dayIndex == 0 ? (ent.productionPlan['baton'] ?? 0) : 0);
+    final bunQty =
+        ent.lastDailyProduction['bun'] ??
+        (ent.dayIndex == 0 ? (ent.productionPlan['bun'] ?? 0) : 0);
+    final croissantQty =
+        ent.lastDailyProduction['croissant'] ??
+        (ent.dayIndex == 0 ? (ent.productionPlan['croissant'] ?? 0) : 0);
+    productionDetail = totalDefect > 0
+        ? 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty · Брак $totalDefect'
+        : 'Батон $batonQty · Бул. $bunQty · Круас. $croissantQty';
+  } else {
+    final parts = <String>[
+      for (final p in preset.products)
+        '${p.name.split(' ').first} ${ent.lastDailyProduction[p.id] ?? (ent.dayIndex == 0 ? (ent.productionPlan[p.id] ?? 0) : 0)}',
+    ];
+    if (totalDefect > 0) parts.add('Брак $totalDefect');
+    productionDetail = parts.join(' · ');
+  }
 
   final productionStage = PipelineStageSnapshot(
     id: 'production',
-    title: 'Выпечка',
+    title: isBakery
+        ? 'Выпечка'
+        : (preset.industry == 'furniture' ? 'Сборка' : 'Пошив'),
     status: productionStatus,
     statusLabel: productionStatusLabel,
     headline: '$displayedOutput шт./день',

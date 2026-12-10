@@ -69,16 +69,21 @@ class SalesSystem implements SimulationSubsystem {
 
     final realism = enterprise.settings.realism;
 
-    // Коэффициент пропускной способности кассиров при активных ролях персонала (§3.4 п. 4)
+    // Коэффициент пропускной способности персонала продаж при активных ролях (§3.4 п. 4)
     var cashierCapacityFactor = 1.0;
     if (realism.activeStaffRoles) {
+      final salesKeywords = enterprise.preset.salesRoleKeywords;
       final activeCashiers = enterprise.employees.where((e) {
         final pos = e.position.toLowerCase();
         final id = e.id.toLowerCase();
-        return (pos.contains('кассир') ||
-                pos.contains('cashier') ||
-                id.contains('cashier')) &&
-            e.sickDaysRemaining == 0;
+        var matches = false;
+        for (final kw in salesKeywords) {
+          if (pos.contains(kw) || id.contains(kw)) {
+            matches = true;
+            break;
+          }
+        }
+        return matches && e.sickDaysRemaining == 0;
       }).length;
       if (activeCashiers >= 2) {
         cashierCapacityFactor = 1.0;
@@ -110,8 +115,9 @@ class SalesSystem implements SimulationSubsystem {
       );
     }
 
-    // 4. Механика 5: Вечерняя уценка («После 18:00»), строго до SpoilageSystem (§3.6)
-    if (realism.weatherAndEveningDiscount &&
+    // 4. Механика 5: Вечерняя уценка («После 18:00») — только для скоропортящейся продукции (§3.6)
+    if (enterprise.preset.isFinishedGoodsPerishable &&
+        realism.weatherAndEveningDiscount &&
         enterprise.eveningDiscountPercent > 0.0) {
       final discount = enterprise.eveningDiscountPercent;
       for (final product in enterprise.preset.products) {
@@ -197,8 +203,13 @@ class SalesSystem implements SimulationSubsystem {
     enterprise.monthlySold += sold;
 
     final revenueGross = priceWithVat * sold;
-    final vatRateBp = enterprise.settings.tax.isVatEnabled
+    final productVatBp = enterprise.preset.industry == 'bakery'
         ? enterprise.settings.tax.vatRateReducedBp
+        : (enterprise.preset.productVatRateBp == 1000
+              ? enterprise.settings.tax.vatRateReducedBp
+              : enterprise.settings.tax.vatRateStandardBp);
+    final vatRateBp = enterprise.settings.tax.effectiveVatEnabled
+        ? productVatBp
         : 0;
     final vatAmount = vatRateBp > 0
         ? revenueGross.vatFromGross(vatRateBp)

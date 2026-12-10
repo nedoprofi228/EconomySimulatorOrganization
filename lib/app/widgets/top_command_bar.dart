@@ -6,6 +6,7 @@ import '../../core/format/date_format.dart';
 import '../../core/format/money_format.dart';
 import '../../engine/model/obligation.dart';
 import '../../engine/money.dart';
+import '../../engine/presets/enterprises_catalog.dart';
 import '../../engine/reports/business_pulse.dart';
 import '../../features/simulation/bloc/simulation_bloc.dart';
 import '../router.dart';
@@ -210,6 +211,16 @@ class _LeftStatusCluster extends StatelessWidget {
     final caseEval = view.caseEvaluation;
     final weatherInfo = _resolveWeatherInfo(view.weatherLabel);
 
+    final activePresetId = context
+        .read<SimulationBloc>()
+        .simulation
+        ?.enterprise
+        .preset
+        .presetId;
+    final enterpriseShortTitle = EnterprisesCatalog.entryById(
+      activePresetId,
+    ).shortTitle;
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +229,7 @@ class _LeftStatusCluster extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                'Пекарня «Успех»',
+                enterpriseShortTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.titleMedium.copyWith(

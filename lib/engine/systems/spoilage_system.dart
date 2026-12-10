@@ -14,6 +14,15 @@ class SpoilageSystem implements SimulationSubsystem {
   void step(Enterprise enterprise, int dayIndex, int seed) {
     enterprise.dailySpoilage.clear();
 
+    // Для предприятий с нескоропортящейся продукцией (мебель, одежда)
+    // непроданная ГП остаётся на складе (сч. 43) и не списывается в конце дня.
+    if (!enterprise.preset.isFinishedGoodsPerishable) {
+      for (final product in enterprise.preset.products) {
+        enterprise.dailySpoilage[product.id] = 0;
+      }
+      return;
+    }
+
     for (final product in enterprise.preset.products) {
       final remaining = enterprise.finishedGoodsStock[product.id] ?? 0;
       enterprise.dailySpoilage[product.id] = remaining;

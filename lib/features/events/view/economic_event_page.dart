@@ -725,6 +725,7 @@ class _EconomicEventPageState extends State<EconomicEventPage> {
     final gapForecast = ObligationsCalendar.computeForecast(
       ent,
       horizonDays: 7,
+      forCashForecast: true,
     );
     final freeSign = reserve.freeCash < Money.zero ? '−' : '';
     final map = <String, String>{

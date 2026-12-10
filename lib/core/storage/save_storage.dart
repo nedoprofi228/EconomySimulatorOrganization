@@ -191,6 +191,15 @@ class SaveStorage {
     }
   }
 
+  /// Удаляет все сохранённые игры (автосохранение и все ручные слоты).
+  Future<void> deleteAllSaves() async {
+    final slots = await listSlots();
+    for (final slot in slots) {
+      await deleteSave(slot);
+    }
+    _inMemoryStore.removeWhere((key, _) => key.startsWith('save_'));
+  }
+
   /// Возвращает список имён слотов, в которых имеются сохранения.
   Future<List<String>> listSlots() async {
     final slots = <String>{};
@@ -324,5 +333,37 @@ class SaveStorage {
       }
     }
     return null;
+  }
+
+  /// Удаляет сохранённые глобальные настройки приложения.
+  Future<void> clearSettings() async {
+    _inMemoryStore.remove('app_settings');
+    final dir = await _getDirectory();
+    if (dir != null) {
+      final file = File('${dir.path}/app_settings.json');
+      if (await file.exists()) {
+        await file.delete();
+      }
+    }
+  }
+
+  /// Удаляет сохранённый прогресс книги (прочитанные уроки, закладки, тесты).
+  Future<void> clearBookProgress() async {
+    _inMemoryStore.remove('book_progress');
+    final dir = await _getDirectory();
+    if (dir != null) {
+      final file = File('${dir.path}/book_progress.json');
+      if (await file.exists()) {
+        await file.delete();
+      }
+    }
+  }
+
+  /// Полностью сбрасывает прогресс пользователя: все сохранения, прогресс книги
+  /// и пользовательские настройки модели (масштаб интерфейса сохраняется).
+  Future<void> resetAllProgress() async {
+    await deleteAllSaves();
+    await clearBookProgress();
+    await clearSettings();
   }
 }

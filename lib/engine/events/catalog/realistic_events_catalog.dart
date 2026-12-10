@@ -31,7 +31,7 @@ class RealisticEventsCatalog {
         condition: (e) => (e.equipmentCondition['fridge'] ?? 1.0) < 0.70,
       ),
     ],
-    condition: (_) => true,
+    condition: (e) => e.preset.industry == 'bakery',
     descriptionTemplate:
         'В пекарню пришла внеплановая проверка санитарно-эпидемиологической службы. Оценивается санитарное состояние цеха и работа холодильных витрин.',
     keyFigures: [
@@ -263,7 +263,7 @@ class RealisticEventsCatalog {
     minDay: 40,
     pBase: 0.003,
     cooldown: 120,
-    condition: (_) => true,
+    condition: (e) => e.preset.industry == 'bakery',
     descriptionTemplate:
         'Из-за сезонного дефицита поставщики повышают отпускные цены на сливочное масло и яйца на +25% на 45 дней. Это сильнее всего бьёт по себестоимости круассанов и булочек.',
     keyFigures: [
@@ -373,7 +373,9 @@ class RealisticEventsCatalog {
     minDay: 75,
     pBase: 0.002,
     cooldown: 180,
-    condition: (e) => e.activeContracts.every((c) => c.isPaid),
+    condition: (e) =>
+        e.preset.industry == 'bakery' &&
+        e.activeContracts.every((c) => c.isPaid),
     descriptionTemplate:
         'Местный супермаркет готов ежедневно закупать 100 батонов нарезных в течение 45 дней по оптовой цене 1,65 Br без НДС, но с отсрочкой оплаты 45 дней после окончания поставок.',
     keyFigures: [

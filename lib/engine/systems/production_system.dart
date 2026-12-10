@@ -16,21 +16,14 @@ class ProductionSystem implements SimulationSubsystem {
     enterprise.lastDailyProduction.clear();
     enterprise.dailyDefectQty.clear();
 
-    // 1. Проверка поломок оборудования (§11.4, EVENTS.md)
-    // Тестомес: "без него выпуск 0"
-    if (enterprise.isEquipmentBroken('mixer')) {
-      for (final p in enterprise.preset.products) {
-        enterprise.lastDailyProduction[p.id] = 0;
+    // 1. Проверка поломок критического оборудования (§11.4, EVENTS.md)
+    for (final critId in enterprise.preset.criticalEquipmentIds) {
+      if (enterprise.isEquipmentBroken(critId)) {
+        for (final p in enterprise.preset.products) {
+          enterprise.lastDailyProduction[p.id] = 0;
+        }
+        return;
       }
-      return;
-    }
-
-    // Печь: если сломана — выпуск 0
-    if (enterprise.isEquipmentBroken('oven')) {
-      for (final p in enterprise.preset.products) {
-        enterprise.lastDailyProduction[p.id] = 0;
-      }
-      return;
     }
 
     // Доступная мощность печи и лимит труда пекарей (из ResourcesSystem):
@@ -179,8 +172,10 @@ class ProductionSystem implements SimulationSubsystem {
       );
     }
 
-    // 5. Начисление переменной электроэнергии на выпечку (Дт 43 Кт 76) (§11.2, §3.7)
+    // 5. Начисление переменной электроэнергии на выпуск (Дт 43 Кт 76) (§11.2, §3.7)
+    final primaryMachineId = enterprise.preset.primaryMachineId;
     final ovenCond =
+        enterprise.equipmentCondition[primaryMachineId] ??
         enterprise.equipmentCondition['oven'] ??
         enterprise.equipmentCondition['oven_deck'] ??
         1.0;
@@ -225,7 +220,7 @@ class ProductionSystem implements SimulationSubsystem {
       );
 
       var totalElectricityDebt = electricityCost;
-      if (enterprise.settings.tax.isVatEnabled) {
+      if (enterprise.settings.tax.effectiveVatEnabled) {
         final vatAmount = electricityCost.percentBp(
           enterprise.preset.variableElectricityVatBp,
         );

@@ -293,7 +293,7 @@ class PaymentsSystem implements SimulationSubsystem {
           amountGross = amountGross.multiplyRate(utilMult);
         }
 
-        final isVatEnabled = enterprise.settings.tax.isVatEnabled;
+        final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
         // Начисление затрат и НДС на счёте 60
         if (isVatEnabled && exp.vatRateBp > 0) {
           final vat = amountGross.vatFromGross(exp.vatRateBp);
@@ -374,7 +374,7 @@ class PaymentsSystem implements SimulationSubsystem {
             exp.category.toLowerCase().contains('маркетинг') ||
             exp.category.toLowerCase().contains('marketing');
         final debitAccount = isMarketing ? Account.a44 : Account.a26;
-        final isVatEnabled = enterprise.settings.tax.isVatEnabled;
+        final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
 
         if (isVatEnabled && exp.vatRateBp > 0) {
           final vat = exp.amountPerMonth.vatFromGross(exp.vatRateBp);

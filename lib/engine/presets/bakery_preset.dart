@@ -109,8 +109,50 @@ class FixedExpenseConfig {
   });
 }
 
-/// Пресет стартовых данных пекарни «ООО „Пекарня „Успех“» (§11).
+/// Пресет стартовых данных предприятия (по умолчанию — пекарня «ООО „Пекарня „Успех“» §11).
 class BakeryPreset {
+  /// Уникальный идентификатор пресета ('bakery_default', 'furniture_default', 'textile_default').
+  final String presetId;
+
+  /// Код отрасли ('bakery', 'furniture', 'textile').
+  final String industry;
+
+  /// Базовая суточная мощность ключевого оборудования (усл. ед./день).
+  final double baseMachineCapacity;
+
+  /// ID ключевого оборудования мощности (например, 'oven', 'cnc_saw', 'sewing_line').
+  final String primaryMachineId;
+
+  /// Подпись загрузки ключевого оборудования в UI.
+  final String primaryMachineLabel;
+
+  /// Подпись загрузки основного производственного персонала в UI.
+  final String primaryWorkerLabel;
+
+  /// ID оборудования, поломка которого обнуляет выпуск.
+  final List<String> criticalEquipmentIds;
+
+  /// ID оборудования, поломка которого снижает мощность вдвое (null — отсутствует).
+  final String? halfCapacityEquipmentId;
+
+  /// Ключевые слова должностей основного производственного персонала.
+  final List<String> productionRoleKeywords;
+
+  /// Ключевые слова должностей персонала продаж/обслуживания.
+  final List<String> salesRoleKeywords;
+
+  /// Портится ли готовая продукция в конце дня (true для пекарни, false для мебели и одежды).
+  final bool isFinishedGoodsPerishable;
+
+  /// Базовая ставка НДС продукции в базисных пунктах (1000 = 10%, 2000 = 20%).
+  final int productVatRateBp;
+
+  /// Якорный товар (его дефицит >30% снижает спрос на остальные позиции; null — нет якорного товара).
+  final String? anchorProductId;
+
+  /// Отраслевые коэффициенты сезонности по номеру месяца (1..12). Если null — стандартные.
+  final Map<int, double>? customSeasonality;
+
   final String enterpriseName;
   final String location;
   final int areaM2;
@@ -122,11 +164,11 @@ class BakeryPreset {
   /// Нормы расхода материалов: [productId -> [materialId -> norm]].
   final Map<String, Map<String, double>> consumptionNorms;
 
-  /// Стоимость электроэнергии на выпечку (0.30 Br/кВт·ч без НДС, НДС 20%).
+  /// Стоимость электроэнергии на выпуск (0.30 Br/кВт·ч без НДС, НДС 20%).
   final Money variableElectricityPriceNet;
   final int variableElectricityVatBp;
 
-  /// Норма расхода электроэнергии на выпечку (кВт·ч на единицу изделия).
+  /// Норма расхода электроэнергии на выпуск (кВт·ч на единицу изделия).
   final Map<String, double> variableElectricityNorms;
 
   final List<EquipmentConfig> equipment;
@@ -142,6 +184,20 @@ class BakeryPreset {
   final Money loanMonthlyAnnuity;
 
   const BakeryPreset({
+    this.presetId = 'bakery_default',
+    this.industry = 'bakery',
+    this.baseMachineCapacity = 660.0,
+    this.primaryMachineId = 'oven',
+    this.primaryMachineLabel = 'Загрузка печи',
+    this.primaryWorkerLabel = 'Загрузка пекарей',
+    this.criticalEquipmentIds = const ['oven', 'mixer'],
+    this.halfCapacityEquipmentId = 'proofer',
+    this.productionRoleKeywords = const ['пекарь', 'baker'],
+    this.salesRoleKeywords = const ['кассир', 'cashier'],
+    this.isFinishedGoodsPerishable = true,
+    this.productVatRateBp = 1000,
+    this.anchorProductId = 'baton',
+    this.customSeasonality,
     required this.enterpriseName,
     required this.location,
     required this.areaM2,
@@ -165,6 +221,20 @@ class BakeryPreset {
 
   /// Создаёт копию пресета с возможностью переопределения отдельных полей.
   BakeryPreset copyWith({
+    String? presetId,
+    String? industry,
+    double? baseMachineCapacity,
+    String? primaryMachineId,
+    String? primaryMachineLabel,
+    String? primaryWorkerLabel,
+    List<String>? criticalEquipmentIds,
+    String? halfCapacityEquipmentId,
+    List<String>? productionRoleKeywords,
+    List<String>? salesRoleKeywords,
+    bool? isFinishedGoodsPerishable,
+    int? productVatRateBp,
+    String? anchorProductId,
+    Map<int, double>? customSeasonality,
     String? enterpriseName,
     String? location,
     int? areaM2,
@@ -186,6 +256,23 @@ class BakeryPreset {
     Money? loanMonthlyAnnuity,
   }) {
     return BakeryPreset(
+      presetId: presetId ?? this.presetId,
+      industry: industry ?? this.industry,
+      baseMachineCapacity: baseMachineCapacity ?? this.baseMachineCapacity,
+      primaryMachineId: primaryMachineId ?? this.primaryMachineId,
+      primaryMachineLabel: primaryMachineLabel ?? this.primaryMachineLabel,
+      primaryWorkerLabel: primaryWorkerLabel ?? this.primaryWorkerLabel,
+      criticalEquipmentIds: criticalEquipmentIds ?? this.criticalEquipmentIds,
+      halfCapacityEquipmentId:
+          halfCapacityEquipmentId ?? this.halfCapacityEquipmentId,
+      productionRoleKeywords:
+          productionRoleKeywords ?? this.productionRoleKeywords,
+      salesRoleKeywords: salesRoleKeywords ?? this.salesRoleKeywords,
+      isFinishedGoodsPerishable:
+          isFinishedGoodsPerishable ?? this.isFinishedGoodsPerishable,
+      productVatRateBp: productVatRateBp ?? this.productVatRateBp,
+      anchorProductId: anchorProductId ?? this.anchorProductId,
+      customSeasonality: customSeasonality ?? this.customSeasonality,
       enterpriseName: enterpriseName ?? this.enterpriseName,
       location: location ?? this.location,
       areaM2: areaM2 ?? this.areaM2,
@@ -569,26 +656,9 @@ class BakeryPreset {
   /// Создаёт копию пресета с новым стартовым остатком денег и сбалансированным капиталом.
   BakeryPreset withInitialCash(Money newInitialCash) {
     final delta = newInitialCash - initialCash;
-    return BakeryPreset(
-      enterpriseName: enterpriseName,
-      location: location,
-      areaM2: areaM2,
-      startDate: startDate,
-      products: products,
-      materials: materials,
-      consumptionNorms: consumptionNorms,
-      variableElectricityPriceNet: variableElectricityPriceNet,
-      variableElectricityVatBp: variableElectricityVatBp,
-      variableElectricityNorms: variableElectricityNorms,
-      equipment: equipment,
-      employees: employees,
-      fixedExpenses: fixedExpenses,
+    return copyWith(
       initialCharterCapital: initialCharterCapital + delta,
       initialCash: newInitialCash,
-      loanAmount: loanAmount,
-      loanAnnualRate: loanAnnualRate,
-      loanTermMonths: loanTermMonths,
-      loanMonthlyAnnuity: loanMonthlyAnnuity,
     );
   }
 }

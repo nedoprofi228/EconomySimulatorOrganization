@@ -111,8 +111,8 @@ class TaxSystem implements SimulationSubsystem {
         curDate.month == 9 ||
         curDate.month == 12;
 
-    // 1. Зачёт входного НДС по приобретённым ценностям (§3)
-    if (taxSettings.isVatEnabled) {
+    // 1. Зачёт входного НДС по приобретённым ценностям (§3; при УСН НДС не исчисляется)
+    if (taxSettings.effectiveVatEnabled) {
       final isVatPeriodEnd = !taxSettings.vatPeriodQuarter || isQuarterEnd;
       if (isVatPeriodEnd) {
         final inputVat = enterprise.ledger.getBalance(Account.a18).debit;
@@ -145,7 +145,7 @@ class TaxSystem implements SimulationSubsystem {
       }
     }
 
-    // 2. Начисление налога на прибыль за квартал (§4)
+    // 2. Начисление налога на прибыль (ОСН) или налога при УСН (6% от выручки) за квартал
     if (isQuarterEnd) {
       final fromDate = SimDate(curDate.year, 1, 1);
       final stmt = generateIncomeStatement(
@@ -153,6 +153,37 @@ class TaxSystem implements SimulationSubsystem {
         from: fromDate,
         to: curDate,
       );
+
+      if (taxSettings.isUsn) {
+        // При УСН (гл. 32 НК РБ): налог считается от валовой выручки с начала года.
+        final grossRevenue = stmt.revenueNet;
+        if (grossRevenue > Money.zero) {
+          final totalUsnCumulative = grossRevenue.percentBp(
+            taxSettings.usnRateBp,
+          );
+          final taxDue =
+              totalUsnCumulative - enterprise.cumulativeYearlyIncomeTaxAccrued;
+          if (taxDue > Money.zero) {
+            final rateLabel = (taxSettings.usnRateBp / 100).toStringAsFixed(
+              taxSettings.usnRateBp % 100 == 0 ? 0 : 1,
+            );
+            enterprise.ledger.post(
+              date: curDate,
+              debit: Account.a99,
+              credit: Account.a68IncomeTax,
+              amount: taxDue,
+              description:
+                  'Начисление налога при УСН ($rateLabel% от выручки) за ${curDate.month ~/ 3} квартал',
+              tags: ['accrual', 'tax', 'usn_tax_accrual', 'income_tax_accrual'],
+            );
+            enterprise.cumulativeYearlyIncomeTaxAccrued =
+                enterprise.cumulativeYearlyIncomeTaxAccrued + taxDue;
+            enterprise.incomeTaxPayableForClosedPeriod =
+                enterprise.incomeTaxPayableForClosedPeriod + taxDue;
+          }
+        }
+        return;
+      }
 
       var taxableProfit = stmt.profitBeforeTax;
 

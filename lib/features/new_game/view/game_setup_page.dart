@@ -9,6 +9,7 @@ import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/page_header.dart';
 import '../../../engine/money.dart';
+import '../../../engine/presets/enterprises_catalog.dart';
 import '../../../engine/settings/sim_settings.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/new_game_cubit.dart';
@@ -38,6 +39,12 @@ class _GameSetupView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.watch<NewGameCubit>();
     final state = cubit.state;
+    final preset = EnterprisesCatalog.presetById(state.selectedBusinessId);
+    final businessIcon = switch (preset.industry) {
+      'furniture' => Icons.chair_rounded,
+      'textile' => Icons.checkroom_rounded,
+      _ => Icons.bakery_dining_rounded,
+    };
 
     return Scaffold(
       appBar: PageHeader(
@@ -68,8 +75,8 @@ class _GameSetupView extends StatelessWidget {
                         color: AppColors.primaryLight,
                         borderRadius: AppSpacing.borderRadiusSm,
                       ),
-                      child: const Icon(
-                        Icons.bakery_dining_rounded,
+                      child: Icon(
+                        businessIcon,
                         color: AppColors.primaryDark,
                         size: 32,
                       ),
@@ -86,13 +93,13 @@ class _GameSetupView extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          const Text(
-                            'Пекарня «Успех»',
+                          Text(
+                            preset.enterpriseName,
                             style: AppTextStyles.titleMedium,
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Республика Беларусь',
+                            preset.location,
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -145,24 +152,22 @@ class _GameSetupView extends StatelessWidget {
                       style: AppTextStyles.titleSmall,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    _PriceStepperRow(
-                      name: 'Батон',
-                      price: state.retailPrices['baton'] ?? const Money(210),
-                      onChanged: (p) => cubit.updatePrice('baton', p),
-                    ),
-                    const Divider(height: AppSpacing.md),
-                    _PriceStepperRow(
-                      name: 'Булочка с маком',
-                      price: state.retailPrices['bun'] ?? const Money(160),
-                      onChanged: (p) => cubit.updatePrice('bun', p),
-                    ),
-                    const Divider(height: AppSpacing.md),
-                    _PriceStepperRow(
-                      name: 'Круассан',
-                      price:
-                          state.retailPrices['croissant'] ?? const Money(350),
-                      onChanged: (p) => cubit.updatePrice('croissant', p),
-                    ),
+                    for (var i = 0; i < preset.products.length; i++) ...[
+                      if (i > 0) const Divider(height: AppSpacing.md),
+                      _PriceStepperRow(
+                        name: switch (preset.products[i].id) {
+                          'baton' => 'Батон',
+                          'bun' => 'Булочка с маком',
+                          'croissant' => 'Круассан',
+                          _ => preset.products[i].name,
+                        },
+                        price:
+                            state.retailPrices[preset.products[i].id] ??
+                            preset.products[i].retailPriceWithVat,
+                        onChanged: (p) =>
+                            cubit.updatePrice(preset.products[i].id, p),
+                      ),
+                    ],
                   ],
                 ),
               ),

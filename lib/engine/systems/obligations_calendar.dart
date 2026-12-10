@@ -265,6 +265,7 @@ class ObligationsCalendar {
     Enterprise enterprise, {
     int horizonDays = 30,
     Money? expectedDailyInflow,
+    bool forCashForecast = false,
   }) {
     final startingCash = enterprise.ledger.getBalance(Account.a51).netAmount;
     final dailyFlows = <({Money inflow, Money outflow})>[];
@@ -274,6 +275,7 @@ class ObligationsCalendar {
         expectedDailyInflow ??
         () {
           var estGross = Money.zero;
+          var estMatCostGross = Money.zero;
           for (final p in enterprise.preset.products) {
             final price = enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
             final baseDemand = p.baseDemandDaily;
@@ -284,11 +286,32 @@ class ObligationsCalendar {
                 enterprise.reputationCoeff;
             final units = (baseDemand * demandMult).round();
             estGross += price * units;
+            if (forCashForecast && units > 0) {
+              final norms =
+                  enterprise.preset.consumptionNorms[p.id] ?? const {};
+              for (final entry in norms.entries) {
+                if (entry.value <= 0) continue;
+                final mat = enterprise.preset.materials
+                    .where((m) => m.id == entry.key)
+                    .firstOrNull;
+                if (mat == null) continue;
+                final unitGross = enterprise.settings.tax.isVatEnabled
+                    ? mat.priceNet + mat.priceNet.percentBp(mat.vatRateBp)
+                    : mat.priceNet;
+                estMatCostGross += Money(
+                  (units * entry.value * unitGross.kopecks).round(),
+                );
+              }
+            }
           }
           final acquiringDeduction = estGross.percentBp(120);
-          return estGross > acquiringDeduction
+          final afterAcq = estGross > acquiringDeduction
               ? estGross - acquiringDeduction
               : estGross;
+          if (!forCashForecast) return afterAcq;
+          return afterAcq > estMatCostGross
+              ? afterAcq - estMatCostGross
+              : Money.zero;
         }();
 
     // Накопленная просроченная задолженность, подлежащая немедленному погашению
@@ -323,6 +346,7 @@ class ObligationsCalendar {
       final scheduled = getScheduledObligationsForDate(
         enterprise,
         forecastDate,
+        forCashForecast: forCashForecast,
       );
       var outflow = Money.zero;
       for (final ob in scheduled) {

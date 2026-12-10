@@ -62,6 +62,11 @@ class SaveDeleted extends SimulationEvent {
   List<Object?> get props => [slot];
 }
 
+/// Полный сброс прогресса (активная симуляция, все сохранения, настройки и книга).
+class ProgressResetRequested extends SimulationEvent {
+  const ProgressResetRequested();
+}
+
 /// Включение/выключение автосохранения.
 class AutosaveToggled extends SimulationEvent {
   final bool enabled;

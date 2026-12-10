@@ -10,6 +10,7 @@ import '../../../core/format/date_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/storage/save_storage.dart';
 import '../../../core/widgets/page_header.dart';
+import '../../../core/widgets/reset_progress_dialog.dart';
 import '../../../engine/calendar.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 
@@ -83,28 +84,42 @@ class _SavesPageState extends State<SavesPage> {
   }
 
   Future<void> _onDeleteSave(String slot) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Удалить сохранение?'),
-        content: const Text('Это действие нельзя отменить.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Удалить'),
-          ),
-        ],
-      ),
+    final save = _saves[slot];
+    final isAutosave = slot == SaveStorage.autosaveSlot;
+    final title =
+        save?.title ?? (isAutosave ? 'Пекарня «Успех»' : 'Сохранение');
+    final confirm = await showDeleteSaveDialog(
+      context,
+      title: title,
+      isAutosave: isAutosave,
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       final bloc = context.read<SimulationBloc>();
+      final prevRevision = bloc.state.revision;
+      final doneFuture = bloc.stream.firstWhere(
+        (s) => s.revision > prevRevision,
+      );
       bloc.add(SaveDeleted(slot));
+      await doneFuture;
+      await _loadSaves();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Сохранение удалено.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+      }
+    }
+  }
+
+  Future<void> _onResetAllProgress() async {
+    final reset = await confirmAndResetAllProgress(context);
+    if (reset && mounted) {
+      setState(() => _autosaveOverride = null);
       await _loadSaves();
     }
   }
@@ -230,6 +245,8 @@ class _SavesPageState extends State<SavesPage> {
                           child: _buildSaveCard(slot, save),
                         );
                       }),
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildResetProgressCard(),
                   ],
                 ),
               ),
@@ -391,7 +408,7 @@ class _SavesPageState extends State<SavesPage> {
                     ],
                   ),
                 ),
-                if (isAutosave)
+                if (isAutosave) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
@@ -408,16 +425,20 @@ class _SavesPageState extends State<SavesPage> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                  )
-                else
-                  IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () => _onDeleteSave(slot),
-                    tooltip: 'Удалить слот',
                   ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                IconButton(
+                  key: Key('delete_save_$slot'),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.danger,
+                  ),
+                  onPressed: () => _onDeleteSave(slot),
+                  tooltip: isAutosave
+                      ? 'Удалить автосохранение'
+                      : 'Удалить сохранение',
+                ),
               ],
             ),
             const Divider(height: AppSpacing.lg, color: AppColors.cardBorder),
@@ -458,6 +479,95 @@ class _SavesPageState extends State<SavesPage> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResetProgressCard() {
+    return Card(
+      elevation: 0,
+      color: AppColors.dangerLight.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusMd,
+        side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
+      ),
+      child: Padding(
+        padding: AppSpacing.cardPadding,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 520;
+            final infoRow = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.danger.withValues(alpha: 0.12),
+                    borderRadius: AppSpacing.borderRadiusSm,
+                  ),
+                  child: const Icon(
+                    Icons.restart_alt_rounded,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Сброс прогресса',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          color: AppColors.dangerDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Удалить все сохранения, активную игру и прогресс книги',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+
+            final resetButton = OutlinedButton.icon(
+              key: const Key('saves_reset_progress_btn'),
+              onPressed: _onResetAllProgress,
+              icon: const Icon(Icons.delete_forever_outlined, size: 18),
+              label: const Text('Сбросить'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                side: const BorderSide(color: AppColors.danger),
+              ),
+            );
+
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  infoRow,
+                  const SizedBox(height: AppSpacing.md),
+                  resetButton,
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: infoRow),
+                const SizedBox(width: AppSpacing.md),
+                resetButton,
+              ],
+            );
+          },
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../formulas/investments.dart';
 import '../formulas/liquidity.dart';
 import '../money.dart';
 import '../presets/bakery_preset.dart';
+import '../presets/enterprises_catalog.dart';
 import '../reports/monthly_report.dart';
 import '../settings/sim_settings.dart';
 import 'employee.dart';
@@ -608,10 +609,13 @@ class Enterprise {
         ? material.priceNet
         : material.priceNet.multiplyRate(mult);
 
-    final net = Money((effectiveQty * unitNet.kopecks).round());
-    final vat = settings.tax.isVatEnabled
-        ? net.percentBp(material.vatRateBp)
+    final baseNet = Money((effectiveQty * unitNet.kopecks).round());
+    final rawVat = settings.tax.isVatEnabled
+        ? baseNet.percentBp(material.vatRateBp)
         : Money.zero;
+    // При УСН входной НДС не выделяется на сч. 18, а включается в стоимость сырья (сч. 10).
+    final net = settings.tax.isUsn ? (baseNet + rawVat) : baseNet;
+    final vat = settings.tax.effectiveVatEnabled ? rawVat : Money.zero;
     final gross = net + vat;
 
     final supplierId = switchedSuppliers[materialId] ?? material.id;
@@ -833,6 +837,7 @@ class Enterprise {
       reputationCoeff: 1.0,
       employees: empList,
       materialLots: initLots,
+      dailyOvenCapacity: preset.baseMachineCapacity,
     );
   }
 
@@ -910,6 +915,7 @@ class Enterprise {
   }
 
   Map<String, dynamic> toJson() => {
+    'presetId': preset.presetId,
     'currentDate': currentDate.toJson(),
     'dayIndex': dayIndex,
     'settings': settings.toJson(),
@@ -1064,7 +1070,8 @@ class Enterprise {
     Map<String, dynamic> json, {
     BakeryPreset? preset,
   }) {
-    final effectivePreset = preset ?? BakeryPreset.defaultPreset();
+    final effectivePreset =
+        preset ?? EnterprisesCatalog.presetById(json['presetId'] as String?);
     final settings = SimSettings.fromJson(
       json['settings'] as Map<String, dynamic>? ?? const {},
     );

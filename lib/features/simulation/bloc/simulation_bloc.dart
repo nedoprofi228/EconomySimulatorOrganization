@@ -8,6 +8,7 @@ import '../../../engine/cases/cases_catalog.dart';
 import '../../../engine/crisis/anticrisis_applier.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
+import '../../../engine/events/catalog/industry_events_catalog.dart';
 import '../../../engine/events/catalog/realistic_events_catalog.dart';
 import '../../../engine/formulas/time_scale.dart';
 import '../../../engine/model/obligation.dart';
@@ -60,6 +61,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     on<GameLoaded>(_onGameLoaded);
     on<ManualSaveRequested>(_onManualSaveRequested);
     on<SaveDeleted>(_onSaveDeleted);
+    on<ProgressResetRequested>(_onProgressResetRequested);
     on<AutosaveToggled>(_onAutosaveToggled);
     on<PauseToggled>(_onPauseToggled);
     on<SpeedChanged>(_onSpeedChanged);
@@ -177,6 +179,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       save.state,
       eventDefinitions: [
         ...EventsCatalog.all,
+        ...IndustryEventsCatalog.all,
         if ((save.state['enterprise']?['settings']?['realism']?['realisticWearAndEvents']
                 as bool?) ??
             false)
@@ -209,7 +212,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   ) async {
     if (_simulation == null) return;
     final save = SimulationSave(
-      presetId: 'bakery_default',
+      presetId: _simulation!.enterprise.preset.presetId,
       seed: _simulation!.seed,
       createdAt: DateTime.now().toIso8601String(),
       virtualDate: _simulation!.currentDate.toString(),
@@ -218,7 +221,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       decisions: _simulation!.decisions.map((d) => d.toJson()).toList(),
       monthlySnapshots: _simulation!.monthlySnapshots,
       pendingEvent: _simulation!.pendingEvent?.toJson(),
-      title: event.title ?? 'Пекарня «Успех»',
+      title: event.title ?? _simulation!.enterprise.preset.enterpriseName,
       activeCaseId: _simulation!.enterprise.activeCaseId,
     );
     await _saveStorage.saveGame(event.slot, save);
@@ -230,7 +233,48 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     Emitter<SimulationState> emit,
   ) async {
     await _saveStorage.deleteSave(event.slot);
+    if (state.activeSlot == event.slot) {
+      emit(
+        SimulationState(
+          status: state.status,
+          speed: state.speed,
+          lastSpeed: state.lastSpeed,
+          view: state.view,
+          revision: state.revision + 1,
+          targetMode: state.targetMode,
+          activeSlot: null,
+          isAutosaveEnabled: state.isAutosaveEnabled,
+        ),
+      );
+      return;
+    }
     emit(state.copyWith(revision: state.revision + 1));
+  }
+
+  Future<void> _onProgressResetRequested(
+    ProgressResetRequested event,
+    Emitter<SimulationState> emit,
+  ) async {
+    _simulation = null;
+    _accumulatedVirtualDays = 0.0;
+    _dayProgress = 0.0;
+    _isAutosaveEnabled = true;
+    defaultCurrencySymbol = SimSettings.defaults().currency.symbol;
+
+    await _saveStorage.resetAllProgress();
+
+    emit(
+      SimulationState(
+        status: SimulationStatus.idle,
+        speed: 1,
+        lastSpeed: 1,
+        view: null,
+        revision: state.revision + 1,
+        targetMode: null,
+        activeSlot: null,
+        isAutosaveEnabled: true,
+      ),
+    );
   }
 
   Future<void> _onAutosaveToggled(
@@ -617,7 +661,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
   Future<void> _autosave() async {
     if (_simulation == null || !_isAutosaveEnabled) return;
     final save = SimulationSave(
-      presetId: 'bakery_default',
+      presetId: _simulation!.enterprise.preset.presetId,
       seed: _simulation!.seed,
       createdAt: DateTime.now().toIso8601String(),
       virtualDate: _simulation!.currentDate.toString(),

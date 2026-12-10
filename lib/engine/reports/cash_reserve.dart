@@ -1,6 +1,7 @@
 import '../accounting/accounts.dart';
 import '../accounting/statements.dart';
 import '../calendar.dart';
+import '../formulas/liquidity.dart';
 import '../model/enterprise.dart';
 import '../model/obligation.dart';
 import '../money.dart';
@@ -71,7 +72,10 @@ CashReserveBreakdown computeCashReserve(Enterprise ent) {
         ent.settings.payroll.belgosstrakhBp;
     final monthlyPayrollTotal =
         monthlyGross + monthlyGross.percentBp(contribBp);
-    final proportion = ent.currentDate.day / ent.currentDate.daysInMonth;
+    final elapsedDays = ent.currentDate.day - 1;
+    final proportion = elapsedDays > 0
+        ? elapsedDays / ent.currentDate.daysInMonth
+        : 0.0;
     payrollReserve =
         payrollReserve + monthlyPayrollTotal.multiplyRate(proportion);
   }
@@ -125,8 +129,9 @@ CashReserveBreakdown computeCashReserve(Enterprise ent) {
   );
 }
 
-/// Оценка ожидаемой прибыли текущего месяца с учётом пропорциональной доли
-/// ещё не начисленных в конце месяца ФОТ, взносов и амортизации (§3.8).
+/// Оценка ожидаемой чистой прибыли за текущий полный месяц с учётом
+/// уже накопленного маржинального темпа и полных месячных постоянных расходов
+/// (аренда, коммунальные, ФОТ с взносами, амортизация, проценты по кредиту) (§3.8).
 Money computeEstimatedFullMonthProfit(Enterprise ent) {
   final startOfMonth = SimDate(ent.currentDate.year, ent.currentDate.month, 1);
   final pnl = generateIncomeStatement(
@@ -145,6 +150,27 @@ Money computeEstimatedFullMonthProfit(Enterprise ent) {
     return pnl.netProfit;
   }
 
+  // После шага дня currentDate переводится на следующий календарный день,
+  // поэтому число фактически отработанных дней в месяце = day - 1.
+  final elapsedDays = ent.currentDate.day - 1;
+  if (elapsedDays <= 0) {
+    return pnl.netProfit;
+  }
+
+  final daysInMonth = ent.currentDate.daysInMonth;
+  final marginal = generateMarginalStatement(
+    ent.ledger,
+    from: startOfMonth,
+    to: ent.currentDate,
+  );
+
+  // Экстраполируем накопленный маржинальный доход (выручка − себестоимость − порча − эквайринг)
+  // на полный календарный месяц.
+  final projectedContribution = marginal.contributionMargin.multiplyRate(
+    daysInMonth / elapsedDays,
+  );
+
+  // 1. Месячный ФОТ, страховые взносы и амортизация
   final monthlyGross = ent.employees.fold<Money>(
     Money.zero,
     (s, e) => s + e.monthlySalary,
@@ -153,12 +179,118 @@ Money computeEstimatedFullMonthProfit(Enterprise ent) {
       ent.settings.payroll.fsznEmployerPensionBp +
       ent.settings.payroll.fsznEmployerSocialBp +
       ent.settings.payroll.belgosstrakhBp;
+  final monthlyPayrollTotal = monthlyGross + monthlyGross.percentBp(contribBp);
   final monthlyDepr = ent.equipment.fold<Money>(
     Money.zero,
     (s, e) => s + e.monthlyDepreciation,
   );
-  final unaccruedFixed =
-      monthlyGross + monthlyGross.percentBp(contribBp) + monthlyDepr;
-  final proportion = ent.currentDate.day / ent.currentDate.daysInMonth;
-  return pnl.netProfit - unaccruedFixed.multiplyRate(proportion);
+
+  // 2. Регулярные постоянные расходы месяца без НДС (как в PaymentsSystem)
+  var monthlyFixedOperating = Money.zero;
+  if (ent.areFixedExpensesEnabled) {
+    final isVatEnabled = ent.settings.tax.effectiveVatEnabled;
+    for (final exp in ent.preset.fixedExpenses) {
+      final lower = exp.name.toLowerCase();
+      final isMaintenance = lower.contains('то');
+      if (isMaintenance && !(ent.equipmentMaintenanceEnabled['all'] ?? true)) {
+        continue;
+      }
+      var amountGross = exp.amountGross;
+      if (lower.contains('аренда') || lower.contains('rent')) {
+        final mult =
+            ent.tariffMultipliers['rent'] ??
+            ent.tariffMultipliers['all'] ??
+            1.0;
+        amountGross = amountGross.multiplyRate(mult);
+      } else if (lower.contains('коммунал') || lower.contains('utilities')) {
+        final mult =
+            (ent.tariffMultipliers['utilities'] ??
+                ent.tariffMultipliers['all'] ??
+                1.0) *
+            ent.inflationMultiplier;
+        amountGross = amountGross.multiplyRate(mult);
+      } else if (lower.contains('маркетинг') || lower.contains('marketing')) {
+        final mult =
+            ent.tariffMultipliers['marketing'] ??
+            ent.tariffMultipliers['all'] ??
+            1.0;
+        amountGross = amountGross.multiplyRate(mult);
+      }
+      final netExpense = (isVatEnabled && exp.vatRateBp > 0)
+          ? amountGross.netFromGross(exp.vatRateBp)
+          : amountGross;
+      monthlyFixedOperating = monthlyFixedOperating + netExpense;
+    }
+    for (final extra in ent.extraRecurringExpenses) {
+      monthlyFixedOperating = monthlyFixedOperating + extra.amountPerMonth;
+    }
+  }
+
+  // Разовые внеплановые расходы текущего месяца (ремонты, подбор персонала и т.п.)
+  var oneOffExpenses = Money.zero;
+  for (final p in ent.ledger.postings) {
+    if (p.date.compareTo(startOfMonth) < 0 ||
+        p.date.compareTo(ent.currentDate) > 0) {
+      continue;
+    }
+    if (p.debit == Account.a26 &&
+        (p.tags.contains('repair') || p.tags.contains('recruitment'))) {
+      oneOffExpenses = oneOffExpenses + p.amount;
+    }
+  }
+
+  // 3. Месячные проценты по кредитам (факт месяца, если уже начислены, иначе расчёт)
+  var monthlyInterest = pnl.interestExpense;
+  if (monthlyInterest <= Money.zero) {
+    for (final loan in ent.loans) {
+      if (loan.remainingPrincipal > Money.zero && loan.remainingMonths > 0) {
+        monthlyInterest =
+            monthlyInterest +
+            interestForPeriod(
+              remainingPrincipal: loan.remainingPrincipal,
+              annualInterestRate: loan.annualRate,
+              daysInPeriod: daysInMonth,
+              baseDays: 365,
+            );
+      }
+    }
+  }
+
+  final totalMonthlyFixed =
+      monthlyPayrollTotal +
+      monthlyDepr +
+      monthlyFixedOperating +
+      oneOffExpenses;
+
+  final projectedPbt =
+      projectedContribution -
+      totalMonthlyFixed +
+      pnl.otherIncome -
+      pnl.otherExpenses -
+      monthlyInterest;
+
+  // 4. Оценка налога (УСН 6% от выручки или налог на прибыль 20% в конце квартала)
+  var estimatedTax = Money.zero;
+  final isQuarterEnd = ent.currentDate.month % 3 == 0;
+  if (ent.settings.tax.isUsn) {
+    final projectedRevenue = pnl.revenueNet.multiplyRate(
+      daysInMonth / elapsedDays,
+    );
+    if (projectedRevenue > Money.zero) {
+      estimatedTax = projectedRevenue.percentBp(ent.settings.tax.usnRateBp);
+    }
+  } else if (projectedPbt > Money.zero) {
+    var taxableBase = projectedPbt;
+    if (ent.settings.tax.lossCarryforward &&
+        ent.accumulatedLossCarryforward > Money.zero) {
+      taxableBase = taxableBase > ent.accumulatedLossCarryforward
+          ? taxableBase - ent.accumulatedLossCarryforward
+          : Money.zero;
+    }
+    if (isQuarterEnd && taxableBase > Money.zero) {
+      estimatedTax = taxableBase.percentBp(ent.settings.tax.incomeTaxRateBp);
+    }
+  }
+
+  return projectedPbt - estimatedTax;
 }

@@ -220,10 +220,10 @@ class _DesktopAnalyticsWorkspaceState extends State<DesktopAnalyticsWorkspace> {
               ),
               if (showPeriodControls) ...[
                 const SizedBox(width: AppSpacing.sm),
-                // Кнопка экспорта (.md / .csv)
+                // Кнопка экспорта (.md / .csv / .pdf)
                 PopupMenuButton<ReportExportFormat>(
                   key: const Key('analytics_export_btn'),
-                  tooltip: 'Экспорт отчёта (.md / .csv)',
+                  tooltip: 'Экспорт отчёта (.md / .csv / .pdf)',
                   onSelected: (fmt) => _handleExport(
                     context: context,
                     format: fmt,
@@ -250,6 +250,16 @@ class _DesktopAnalyticsWorkspaceState extends State<DesktopAnalyticsWorkspace> {
                           Icon(Icons.table_chart_outlined, size: 18),
                           SizedBox(width: 8),
                           Expanded(child: Text('Экспорт в таблицу CSV (.csv)')),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: ReportExportFormat.pdf,
+                      child: Row(
+                        children: [
+                          Icon(Icons.picture_as_pdf_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('Экспорт в PDF (.pdf)')),
                         ],
                       ),
                     ),

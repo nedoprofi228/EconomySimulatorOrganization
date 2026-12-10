@@ -77,4 +77,10 @@ class BookProgressCubit extends Cubit<BookProgress> {
     emit(state.copyWith(mistakeTopics: updated));
     _persist();
   }
+
+  /// Полностью сбросить прогресс изучения книги (уроки, закладки, тесты, ошибки).
+  Future<void> resetProgress() async {
+    await _saveStorage?.clearBookProgress();
+    emit(const BookProgress());
+  }
 }

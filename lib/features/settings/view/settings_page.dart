@@ -9,6 +9,7 @@ import '../../../app/ui_scale.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/page_header.dart';
+import '../../../core/widgets/reset_progress_dialog.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/money.dart';
 import '../../../engine/settings/sim_settings.dart';
@@ -198,6 +199,9 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.shield_outlined,
           child: _buildCrisisSection(settings),
         ),
+        const SizedBox(height: AppSpacing.md),
+
+        _buildResetProgressCard(),
         const SizedBox(height: AppSpacing.xxl),
       ],
     );
@@ -266,6 +270,99 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _onResetProgressPressed() async {
+    final reset = await confirmAndResetAllProgress(context);
+    if (reset && mounted) {
+      setState(() => _idleSettings = null);
+    }
+  }
+
+  Widget _buildResetProgressCard() {
+    return Card(
+      key: const Key('settings_reset_progress_card'),
+      elevation: 0,
+      color: AppColors.dangerLight.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusMd,
+        side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
+      ),
+      child: Padding(
+        padding: AppSpacing.cardPadding,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 560;
+            final infoRow = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.danger.withValues(alpha: 0.12),
+                    borderRadius: AppSpacing.borderRadiusSm,
+                  ),
+                  child: const Icon(
+                    Icons.restart_alt_rounded,
+                    color: AppColors.danger,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Сброс прогресса',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: AppColors.dangerDark,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Удаляет все сохранения, активную симуляцию, прогресс книги и возвращает настройки по умолчанию.',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+
+            final resetButton = FilledButton.icon(
+              key: const Key('settings_reset_progress_btn'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: _onResetProgressPressed,
+              icon: const Icon(Icons.delete_forever_outlined, size: 18),
+              label: const Text('Сбросить прогресс'),
+            );
+
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  infoRow,
+                  const SizedBox(height: AppSpacing.md),
+                  resetButton,
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: infoRow),
+                const SizedBox(width: AppSpacing.md),
+                resetButton,
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -498,217 +595,316 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // 4. Налоги (по макету N11)
+  // 4. Налоги (по макету N11 + поддержка ОСН / УСН 6% РБ)
   Widget _buildTaxSection(SimSettings settings) {
+    final isUsn = settings.tax.isUsn;
     final isVatEnabled = settings.tax.isVatEnabled;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // НДС переключатель
+        // Налоговый режим: ОСН или УСН
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Expanded(
-              child: Text('НДС', style: AppTextStyles.titleMedium),
+              child: Text('Налоговый режим', style: AppTextStyles.titleMedium),
             ),
-            Row(
-              children: [
-                Text(
-                  isVatEnabled ? 'Включён' : 'Выключен',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: isVatEnabled
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Switch(
-                  value: isVatEnabled,
-                  onChanged: (val) =>
-                      _onSettingChanged('tax.isVatEnabled', val),
-                ),
+            SegmentedButton<String>(
+              key: const Key('settings_tax_system_segment'),
+              segments: const [
+                ButtonSegment(value: 'general', label: Text('ОСН')),
+                ButtonSegment(value: 'usn', label: Text('УСН')),
               ],
+              selected: {settings.tax.taxSystem},
+              onSelectionChanged: (sel) {
+                _onSettingChanged('tax.taxSystem', sel.first);
+              },
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
 
-        // Ставки НДС
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Expanded(
-              child: Text('Ставки НДС', style: AppTextStyles.bodyMedium),
+        if (isUsn) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.primarySurface,
+              borderRadius: AppSpacing.borderRadiusSm,
+              border: Border.all(color: AppColors.primaryLight),
             ),
-            Row(
-              children: [
-                _buildRateChip(
-                  '${(settings.tax.vatRateReducedBp / 100).round()}%',
-                  isSelected: isVatEnabled,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                _buildRateChip(
-                  '${(settings.tax.vatRateStandardBp / 100).round()}%',
-                  isSelected: isVatEnabled,
-                ),
-              ],
+            child: Text(
+              'Упрощённая система налогообложения (РБ): НДС не исчисляется '
+              '(входной НДС включается в стоимость), налог на прибыль заменяется '
+              'квартальным налогом от валовой выручки.',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Период и день уплаты
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          InkWell(
+            onTap: () => _showNumberEditDialog(
+              title: 'Ставка налога при УСН',
+              path: 'tax.usnRateBp',
+              initialDisplayValue: settings.tax.usnRateBp / 100.0,
+              min: 1,
+              max: 20,
+              isInteger: false,
+              suffix: '%',
+              onSaveValue: (val) => (val * 100).round(),
+            ),
+            borderRadius: AppSpacing.borderRadiusSm,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Отчётный период',
-                    style: AppTextStyles.labelSmall,
+                  const Expanded(
+                    child: Text(
+                      'Ставка УСН (от выручки)',
+                      style: AppTextStyles.bodyMedium,
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.cardBorder),
-                      borderRadius: AppSpacing.borderRadiusSm,
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<bool>(
-                        value: settings.tax.vatPeriodQuarter,
-                        isExpanded: true,
-                        items: const [
-                          DropdownMenuItem(
-                            value: true,
-                            child: Text(
-                              'Квартал',
-                              style: AppTextStyles.bodyMedium,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: false,
-                            child: Text(
-                              'Месяц',
-                              style: AppTextStyles.bodyMedium,
-                            ),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            _onSettingChanged('tax.vatPeriodQuarter', val);
-                          }
-                        },
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildRateChip(
+                        '${(settings.tax.usnRateBp / 100).toStringAsFixed(settings.tax.usnRateBp % 100 == 0 ? 0 : 1)}%',
+                        isSelected: true,
                       ),
-                    ),
+                      const SizedBox(width: AppSpacing.xs),
+                      const Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _buildEditableRow(
+            label: 'День уплаты налога (после квартала)',
+            value: '${settings.tax.vatPaymentDay}-е число',
+            onTap: () => _showNumberEditDialog(
+              title: 'День уплаты налога УСН',
+              path: 'tax.vatPaymentDay',
+              initialDisplayValue: settings.tax.vatPaymentDay,
+              min: 1,
+              max: 28,
+              isInteger: true,
+              onSaveValue: (val) => val.toInt(),
+            ),
+          ),
+        ] else ...[
+          // НДС переключатель
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Text('НДС', style: AppTextStyles.titleMedium),
+              ),
+              Row(
                 children: [
-                  const Text('День уплаты', style: AppTextStyles.labelSmall),
-                  const SizedBox(height: AppSpacing.xs),
-                  InkWell(
-                    onTap: () => _showNumberEditDialog(
-                      title: 'День уплаты НДС',
-                      path: 'tax.vatPaymentDay',
-                      initialDisplayValue: settings.tax.vatPaymentDay,
-                      min: 1,
-                      max: 28,
-                      isInteger: true,
-                      onSaveValue: (val) => val.toInt(),
+                  Text(
+                    isVatEnabled ? 'Включён' : 'Выключен',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: isVatEnabled
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
-                    borderRadius: AppSpacing.borderRadiusSm,
-                    child: Container(
-                      height: 48,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Switch(
+                    value: isVatEnabled,
+                    onChanged: (val) =>
+                        _onSettingChanged('tax.isVatEnabled', val),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Ставки НДС
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Text('Ставки НДС', style: AppTextStyles.bodyMedium),
+              ),
+              Row(
+                children: [
+                  _buildRateChip(
+                    '${(settings.tax.vatRateReducedBp / 100).round()}%',
+                    isSelected: isVatEnabled,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _buildRateChip(
+                    '${(settings.tax.vatRateStandardBp / 100).round()}%',
+                    isSelected: isVatEnabled,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Период и день уплаты
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Отчётный период',
+                      style: AppTextStyles.labelSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
                       ),
                       decoration: BoxDecoration(
                         border: Border.all(color: AppColors.cardBorder),
                         borderRadius: AppSpacing.borderRadiusSm,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${settings.tax.vatPaymentDay}',
-                            style: AppTextStyles.bodyMedium,
-                          ),
-                          const Icon(
-                            Icons.edit_outlined,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                        ],
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<bool>(
+                          value: settings.tax.vatPeriodQuarter,
+                          isExpanded: true,
+                          items: const [
+                            DropdownMenuItem(
+                              value: true,
+                              child: Text(
+                                'Квартал',
+                                style: AppTextStyles.bodyMedium,
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: false,
+                              child: Text(
+                                'Месяц',
+                                style: AppTextStyles.bodyMedium,
+                              ),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              _onSettingChanged('tax.vatPeriodQuarter', val);
+                            }
+                          },
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('День уплаты', style: AppTextStyles.labelSmall),
+                    const SizedBox(height: AppSpacing.xs),
+                    InkWell(
+                      onTap: () => _showNumberEditDialog(
+                        title: 'День уплаты НДС',
+                        path: 'tax.vatPaymentDay',
+                        initialDisplayValue: settings.tax.vatPaymentDay,
+                        min: 1,
+                        max: 28,
+                        isInteger: true,
+                        onSaveValue: (val) => val.toInt(),
+                      ),
+                      borderRadius: AppSpacing.borderRadiusSm,
+                      child: Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.cardBorder),
+                          borderRadius: AppSpacing.borderRadiusSm,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${settings.tax.vatPaymentDay}',
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                            const Icon(
+                              Icons.edit_outlined,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // Налог на прибыль
+          InkWell(
+            onTap: () => _showNumberEditDialog(
+              title: 'Ставка налога на прибыль',
+              path: 'tax.incomeTaxRateBp',
+              initialDisplayValue: (settings.tax.incomeTaxRateBp / 100).round(),
+              min: 0,
+              max: 50,
+              isInteger: true,
+              suffix: '%',
+              onSaveValue: (val) => (val * 100).round(),
+            ),
+            borderRadius: AppSpacing.borderRadiusSm,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Налог на прибыль',
+                      style: AppTextStyles.bodyMedium,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildRateChip(
+                        '${(settings.tax.incomeTaxRateBp / 100).round()}%',
+                        isSelected: true,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      const Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Налог на прибыль
-        InkWell(
-          onTap: () => _showNumberEditDialog(
-            title: 'Ставка налога на прибыль',
-            path: 'tax.incomeTaxRateBp',
-            initialDisplayValue: (settings.tax.incomeTaxRateBp / 100).round(),
-            min: 0,
-            max: 50,
-            isInteger: true,
-            suffix: '%',
-            onSaveValue: (val) => (val * 100).round(),
           ),
-          borderRadius: AppSpacing.borderRadiusSm,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Налог на прибыль',
-                    style: AppTextStyles.bodyMedium,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildRateChip(
-                      '${(settings.tax.incomeTaxRateBp / 100).round()}%',
-                      isSelected: true,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    const Icon(
-                      Icons.edit_outlined,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.sm),
+          _buildSwitchRow(
+            label: 'Перенос убытков прошлых лет',
+            value: settings.tax.lossCarryforward,
+            onChanged: (val) => _onSettingChanged('tax.lossCarryforward', val),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _buildSwitchRow(
-          label: 'Перенос убытков прошлых лет',
-          value: settings.tax.lossCarryforward,
-          onChanged: (val) => _onSettingChanged('tax.lossCarryforward', val),
-        ),
+        ],
       ],
     );
   }

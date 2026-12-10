@@ -13,6 +13,8 @@ class EquipmentWearSystem implements SimulationSubsystem {
   /// Немеханическое пассивное оборудование, не подверженное аварийным поломкам.
   static const Set<String> _nonBreakdownEquipmentIds = {
     'furniture',
+    'furniture_racks',
+    'shop_furniture',
     'oven_upgrade',
   };
 
@@ -29,21 +31,24 @@ class EquipmentWearSystem implements SimulationSubsystem {
     bool deferOvenRepair = false,
     bool allowRandomBreakdowns = true,
   }) {
-    // 1. Расчёт суточной загрузки печи для определения интенсивности износа (§6, §11.4)
+    // 1. Расчёт суточной загрузки ключевого оборудования для определения интенсивности износа (§6, §11.4)
     var totalOvenNeeded = 0.0;
     for (final p in enterprise.preset.products) {
       final actualProduced = enterprise.lastDailyProduction[p.id] ?? 0;
       totalOvenNeeded += actualProduced * p.ovenLoadingUnits;
     }
-    // Базовая мощность печи 660 печных единиц в день (60 ед/ч × 11 ч)
-    final ovenLoadRatio = totalOvenNeeded / 660.0;
+    final baseCap = enterprise.preset.baseMachineCapacity > 0
+        ? enterprise.preset.baseMachineCapacity
+        : 660.0;
+    final ovenLoadRatio = totalOvenNeeded / baseCap;
 
     // Плановое ТО восстанавливает +0.05 раз в месяц 20-го числа (§6, §11.6)
     final isMaintenanceDay = enterprise.currentDate.day == 20;
 
     // 2. Обновление суточного износа оборудования (F215) до проверки поломок
+    final primaryMachineId = enterprise.preset.primaryMachineId;
     for (final eq in enterprise.equipment) {
-      final loadRatio = (eq.id == 'oven') ? ovenLoadRatio : 0.8;
+      final loadRatio = (eq.id == primaryMachineId) ? ovenLoadRatio : 0.8;
       final dailyWear = calculateDailyEquipmentWear(loadRatio: loadRatio);
       final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
 

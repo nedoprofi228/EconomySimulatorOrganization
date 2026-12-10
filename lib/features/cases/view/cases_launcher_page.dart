@@ -9,9 +9,11 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/storage/save_storage.dart';
+import '../../../core/widgets/reset_progress_dialog.dart';
 import '../../../engine/cases/case_definition.dart';
 import '../../../engine/cases/cases_catalog.dart';
 import '../../../engine/money.dart';
+import '../../../engine/presets/enterprises_catalog.dart';
 import '../../../engine/settings/realism_settings.dart';
 import '../../../engine/settings/sim_settings.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
@@ -30,6 +32,8 @@ class CasesLauncherPage extends StatefulWidget {
 class _CasesLauncherPageState extends State<CasesLauncherPage> {
   int _selectedMode = 0; // 0: Кейсы, 1: Свободная лаборатория, 2: Сохранения
   String _selectedCaseId = CasesCatalog.case02Shock.id;
+  String _selectedBusinessId = 'bakery';
+  String _selectedTaxSystem = 'general';
   late SimDifficulty _selectedDifficulty;
   bool _autoHolidayPlan = false;
   final int _seed = 42;
@@ -50,6 +54,35 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
         setState(() => _saves = saves);
       }
     } catch (_) {}
+  }
+
+  Future<void> _onDeleteSave(String slot, SimulationSave save) async {
+    final isAutosave = slot == SaveStorage.autosaveSlot;
+    final title =
+        save.title ?? (isAutosave ? 'Пекарня «Успех»' : 'Сохранённая сессия');
+    final confirmed = await showDeleteSaveDialog(
+      context,
+      title: title,
+      isAutosave: isAutosave,
+    );
+    if (!confirmed || !mounted) return;
+
+    final bloc = context.read<SimulationBloc>();
+    final prevRevision = bloc.state.revision;
+    final doneFuture = bloc.stream.firstWhere((s) => s.revision > prevRevision);
+    bloc.add(SaveDeleted(slot));
+    await doneFuture;
+    await _loadSaves();
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Сохранение удалено.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
   }
 
   CaseDefinition get _selectedCase =>
@@ -197,6 +230,16 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: const Text('Продолжить'),
           ),
+          const SizedBox(width: AppSpacing.xs),
+          IconButton(
+            key: const Key('cases_delete_autosave_banner_btn'),
+            onPressed: () => _onDeleteSave(SaveStorage.autosaveSlot, autosave),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.danger,
+            ),
+            tooltip: 'Удалить автосохранение',
+          ),
         ],
       ),
     );
@@ -326,104 +369,107 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
             : 'Реалистичная (17 событий)',
     };
 
-    return Container(
+    return Material(
       key: const Key('case_config_panel'),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
         borderRadius: AppSpacing.borderRadiusLg,
-        border: Border.all(color: AppColors.cardBorder),
+        side: BorderSide(color: AppColors.cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'ООО «Пекарня „Успех“»',
-            style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Параметры запуска · ${selected.shortTitle} (${selected.durationMonths} мес.)',
-            style: AppTextStyles.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          const Text(
-            'Уровень реалистичности экономики',
-            style: AppTextStyles.labelMedium,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              _buildDifficultyChip(SimDifficulty.textbook),
-              _buildDifficultyChip(SimDifficulty.realistic),
-              _buildDifficultyChip(SimDifficulty.hard),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          const Text(
-            'Стартовые условия кейса',
-            style: AppTextStyles.titleSmall,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          _ConditionRow(label: 'Деньги на счёте', value: startCashStr),
-          _ConditionRow(label: 'Инфляция закупок', value: inflationStr),
-          _ConditionRow(label: 'Износ оборудования', value: equipStr),
-          _ConditionRow(label: 'Частота событий', value: eventsStr),
-          const _ConditionRow(
-            label: 'Юрисдикция и налоги',
-            value: 'РБ 2026 · НДС 10/20% · ФСЗН 34,6%',
-          ),
-
-          if (_selectedDifficulty != SimDifficulty.textbook) ...[
-            const SizedBox(height: AppSpacing.xs),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text(
-                'Авто-план на праздники (E11)',
-                style: AppTextStyles.bodySmall,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'ООО «Пекарня „Успех“»',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textSecondary,
               ),
-              value: _autoHolidayPlan,
-              onChanged: (v) => setState(() => _autoHolidayPlan = v),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Параметры запуска · ${selected.shortTitle} (${selected.durationMonths} мес.)',
+              style: AppTextStyles.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            const Text(
+              'Уровень реалистичности экономики',
+              style: AppTextStyles.labelMedium,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _buildDifficultyChip(SimDifficulty.textbook),
+                _buildDifficultyChip(SimDifficulty.realistic),
+                _buildDifficultyChip(SimDifficulty.hard),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            const Text(
+              'Стартовые условия кейса',
+              style: AppTextStyles.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            _ConditionRow(label: 'Деньги на счёте', value: startCashStr),
+            _ConditionRow(label: 'Инфляция закупок', value: inflationStr),
+            _ConditionRow(label: 'Износ оборудования', value: equipStr),
+            _ConditionRow(label: 'Частота событий', value: eventsStr),
+            const _ConditionRow(
+              label: 'Юрисдикция и налоги',
+              value: 'РБ 2026 · НДС 10/20% · ФСЗН 34,6%',
+            ),
+
+            if (_selectedDifficulty != SimDifficulty.textbook) ...[
+              const SizedBox(height: AppSpacing.xs),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Авто-план на праздники (E11)',
+                  style: AppTextStyles.bodySmall,
+                ),
+                value: _autoHolidayPlan,
+                onChanged: (v) => setState(() => _autoHolidayPlan = v),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  GoRouter.maybeOf(context)?.go(AppRoutePaths.settings),
+              icon: const Icon(Icons.tune_rounded, size: 16),
+              label: const Text('Настроить параметры вручную'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            FilledButton.icon(
+              key: Key('start_case_${selected.id}'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () {
+                final settings = _buildConfiguredSettings(_selectedDifficulty);
+                context.read<SimulationBloc>().add(
+                  CaseStarted(
+                    caseDefinition: selected,
+                    difficulty: _selectedDifficulty,
+                    seed: _seed,
+                    baseSettings: settings,
+                  ),
+                );
+                GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
+              },
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text('Запустить ${selected.shortTitle}'),
             ),
           ],
-
-          const SizedBox(height: AppSpacing.md),
-          OutlinedButton.icon(
-            onPressed: () =>
-                GoRouter.maybeOf(context)?.go(AppRoutePaths.settings),
-            icon: const Icon(Icons.tune_rounded, size: 16),
-            label: const Text('Настроить параметры вручную'),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-
-          FilledButton.icon(
-            key: Key('start_case_${selected.id}'),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: () {
-              final settings = _buildConfiguredSettings(_selectedDifficulty);
-              context.read<SimulationBloc>().add(
-                CaseStarted(
-                  caseDefinition: selected,
-                  difficulty: _selectedDifficulty,
-                  seed: _seed,
-                  baseSettings: settings,
-                ),
-              );
-              GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
-            },
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text('Запустить ${selected.shortTitle}'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -450,11 +496,22 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
   }
 
   Widget _buildSandboxMode(BuildContext context) {
-    final previewCash = switch (_selectedDifficulty) {
-      SimDifficulty.textbook => const Money(1874400),
-      SimDifficulty.realistic => const Money(850000),
-      SimDifficulty.hard => const Money(600000),
-    };
+    final basePreset = EnterprisesCatalog.presetById(_selectedBusinessId);
+    final selectedEntry = EnterprisesCatalog.entryById(_selectedBusinessId);
+    final previewCash = _selectedBusinessId == 'bakery'
+        ? switch (_selectedDifficulty) {
+            SimDifficulty.textbook => const Money(1874420),
+            SimDifficulty.realistic => const Money(850000),
+            SimDifficulty.hard => const Money(600000),
+          }
+        : switch (_selectedDifficulty) {
+            SimDifficulty.textbook => basePreset.initialCash,
+            SimDifficulty.realistic => basePreset.initialCash.multiplyRate(
+              0.70,
+            ),
+            SimDifficulty.hard => basePreset.initialCash.multiplyRate(0.50),
+          };
+    final configuredPreset = basePreset.withInitialCash(previewCash);
 
     return Container(
       key: const Key('cases_sandbox_panel'),
@@ -473,12 +530,42 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Экспериментируйте без ограничения срока: тестируйте ценовую эластичность, инвестпроекты и живую динамику предприятия.',
+            'Экспериментируйте без ограничения срока: сравните экономику пекарни, мебельной фабрики и швейного предприятия на ОСН или УСН.',
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+
+          const Text('Предприятие:', style: AppTextStyles.labelLarge),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final entry in EnterprisesCatalog.entries)
+                ChoiceChip(
+                  key: Key('sandbox_business_${entry.businessId}'),
+                  avatar: Icon(switch (entry.businessId) {
+                    'furniture' => Icons.chair_rounded,
+                    'textile' => Icons.checkroom_rounded,
+                    _ => Icons.bakery_dining_rounded,
+                  }, size: 16),
+                  label: Text(entry.shortTitle),
+                  selected: _selectedBusinessId == entry.businessId,
+                  onSelected: (_) =>
+                      setState(() => _selectedBusinessId = entry.businessId),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            selectedEntry.description,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
 
           const Text(
             'Профиль реалистичности:',
@@ -495,6 +582,35 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
+
+          const Text('Налоговый режим (РБ):', style: AppTextStyles.labelLarge),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ChoiceChip(
+                key: const Key('sandbox_tax_general'),
+                label: Text(
+                  'ОСН (НДС ${basePreset.productVatRateBp ~/ 100}% + налог на прибыль 20%)',
+                ),
+                selected: _selectedTaxSystem == 'general',
+                onSelected: (_) =>
+                    setState(() => _selectedTaxSystem = 'general'),
+              ),
+              ChoiceChip(
+                key: const Key('sandbox_tax_usn'),
+                label: const Text('УСН (6% от выручки, без НДС)'),
+                selected: _selectedTaxSystem == 'usn',
+                onSelected: (_) => setState(() => _selectedTaxSystem = 'usn'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _ConditionRow(
+            label: 'Профиль отрасли',
+            value: selectedEntry.economicHighlight,
+          ),
           _ConditionRow(
             label: 'Стартовый остаток денег',
             value: formatMoney(previewCash, showKopecks: false),
@@ -513,9 +629,16 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
             child: FilledButton.icon(
               key: const Key('launch_sandbox_btn'),
               onPressed: () {
+                final baseSettings = _buildConfiguredSettings(
+                  _selectedDifficulty,
+                );
+                final configuredSettings = baseSettings.copyWith(
+                  tax: baseSettings.tax.copyWith(taxSystem: _selectedTaxSystem),
+                );
                 context.read<SimulationBloc>().add(
                   GameStarted(
-                    settings: _buildConfiguredSettings(_selectedDifficulty),
+                    preset: configuredPreset,
+                    settings: configuredSettings,
                     seed: _seed,
                   ),
                 );
@@ -560,46 +683,66 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
     }
 
     final entries = _saves.entries.toList();
-    return Container(
+    return Material(
       key: const Key('cases_saves_panel'),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
         borderRadius: AppSpacing.borderRadiusLg,
-        border: Border.all(color: AppColors.cardBorder),
+        side: BorderSide(color: AppColors.cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final entry in entries) ...[
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 4,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final entry in entries) ...[
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 4,
+                ),
+                leading: const Icon(
+                  Icons.folder_open_rounded,
+                  color: AppColors.primaryDark,
+                ),
+                title: Text(
+                  entry.value.title ?? 'Сохранённая сессия',
+                  style: AppTextStyles.titleSmall,
+                ),
+                subtitle: Text(
+                  'Слот: ${entry.key} · Дата: ${entry.value.virtualDate}',
+                  style: AppTextStyles.bodySmall,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: Key('cases_delete_save_${entry.key}'),
+                      onPressed: () => _onDeleteSave(entry.key, entry.value),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.danger,
+                      ),
+                      tooltip: 'Удалить сохранение',
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    FilledButton(
+                      onPressed: () {
+                        context.read<SimulationBloc>().add(
+                          GameLoaded(entry.key),
+                        );
+                        GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
+                      },
+                      child: const Text('Загрузить'),
+                    ),
+                  ],
+                ),
               ),
-              leading: const Icon(
-                Icons.folder_open_rounded,
-                color: AppColors.primaryDark,
-              ),
-              title: Text(
-                entry.value.title ?? 'Сохранённая сессия',
-                style: AppTextStyles.titleSmall,
-              ),
-              subtitle: Text(
-                'Слот: ${entry.key} · Дата: ${entry.value.virtualDate}',
-                style: AppTextStyles.bodySmall,
-              ),
-              trailing: FilledButton(
-                onPressed: () {
-                  context.read<SimulationBloc>().add(GameLoaded(entry.key));
-                  GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
-                },
-                child: const Text('Загрузить'),
-              ),
-            ),
-            const Divider(height: 1),
+              const Divider(height: 1),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
