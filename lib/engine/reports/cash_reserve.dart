@@ -197,6 +197,9 @@ Money computeEstimatedFullMonthProfit(Enterprise ent) {
       }
       var amountGross = exp.amountGross;
       if (lower.contains('аренда') || lower.contains('rent')) {
+        if (ent.isHqOwned) {
+          continue; // Собственное головное помещение: базовая аренда = 0
+        }
         final mult =
             ent.tariffMultipliers['rent'] ??
             ent.tariffMultipliers['all'] ??
@@ -223,6 +226,27 @@ Money computeEstimatedFullMonthProfit(Enterprise ent) {
     }
     for (final extra in ent.extraRecurringExpenses) {
       monthlyFixedOperating = monthlyFixedOperating + extra.amountPerMonth;
+    }
+    final extraRentGross = ent.totalExtraMonthlyRentGross;
+    if (extraRentGross > Money.zero) {
+      final mult =
+          ent.tariffMultipliers['rent'] ?? ent.tariffMultipliers['all'] ?? 1.0;
+      final adjRent = extraRentGross.multiplyRate(mult);
+      monthlyFixedOperating =
+          monthlyFixedOperating +
+          (isVatEnabled ? adjRent.netFromGross(2000) : adjRent);
+    }
+    final extraUtilGross = ent.totalExtraMonthlyUtilitiesGross;
+    if (extraUtilGross > Money.zero) {
+      final mult =
+          (ent.tariffMultipliers['utilities'] ??
+              ent.tariffMultipliers['all'] ??
+              1.0) *
+          ent.inflationMultiplier;
+      final adjUtil = extraUtilGross.multiplyRate(mult);
+      monthlyFixedOperating =
+          monthlyFixedOperating +
+          (isVatEnabled ? adjUtil.netFromGross(2000) : adjUtil);
     }
   }
 

@@ -46,6 +46,7 @@ class DesktopManagementView extends StatelessWidget {
     'Персонал и смены',
     'Оборудование',
     'Финансы и кредиты',
+    'Развитие и филиалы',
   ];
 
   @override

@@ -554,6 +554,36 @@ class _DecisionHistoryPageState extends State<DecisionHistoryPage> {
         icon: Icons.local_offer_outlined,
         lessonId: '7.1',
       ),
+      BuyEquipment() => _DecisionFormatInfo(
+        title: 'Покупка оборудования',
+        variant: d.useLoan ? 'В инвест-кредит (36 мес.)' : 'Со счёта',
+        effectDescription:
+            'Вложения в ОС через сч. 08 → 01 (${d.catalogItemId})',
+        category: _DecisionCategory.production,
+        icon: Icons.precision_manufacturing_outlined,
+        lessonId: 'L04',
+      ),
+      ExpandPremises() => _DecisionFormatInfo(
+        title: 'Расширение / постройка помещения',
+        variant: d.useLoan ? 'В инвест-кредит (60 мес.)' : 'Со счёта',
+        effectDescription:
+            'Увеличение площади, лимитов оборудования и персонала',
+        category: _DecisionCategory.production,
+        icon: Icons.domain_add_outlined,
+        lessonId: 'L04',
+      ),
+      OpenBranch() => _DecisionFormatInfo(
+        title: d.optionId == 'buyout_branch'
+            ? 'Выкуп здания филиала'
+            : 'Открытие филиала',
+        variant: d.useLoan ? 'В инвест-кредит (60 мес.)' : 'Со счёта',
+        effectDescription: d.optionId == 'buyout_branch'
+            ? 'Перевод филиала в собственность (аренда → 0)'
+            : 'Рост спроса, площади и лимитов сети',
+        category: _DecisionCategory.production,
+        icon: Icons.store_mall_directory_outlined,
+        lessonId: 'L04',
+      ),
     };
   }
 

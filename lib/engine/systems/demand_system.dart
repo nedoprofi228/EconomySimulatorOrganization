@@ -120,6 +120,7 @@ class DemandSystem implements SimulationSubsystem {
       final mult =
           (enterprise.demandMultipliers['all'] ?? 1.0) *
           (enterprise.demandMultipliers[product.id] ?? 1.0) *
+          enterprise.expansionDemandMultiplier *
           rampCoeff *
           weatherCoeff *
           cannibalizationCoeff *

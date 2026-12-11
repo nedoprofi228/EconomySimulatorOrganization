@@ -129,6 +129,26 @@ class StaffTab extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.xs),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: enterprise.usedStaffSlots >= enterprise.maxStaffSlots
+                      ? AppColors.warningLight
+                      : AppColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Text(
+                  'до ${enterprise.maxStaffSlots} (${enterprise.totalAreaSqm} м²)',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: enterprise.usedStaffSlots >= enterprise.maxStaffSlots
+                        ? AppColors.warning
+                        : AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

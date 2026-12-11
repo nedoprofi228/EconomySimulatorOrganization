@@ -85,10 +85,17 @@ class SalesSystem implements SimulationSubsystem {
         }
         return matches && e.sickDaysRemaining == 0;
       }).length;
-      if (activeCashiers >= 2) {
+      final requiredCashiers = 2 + enterprise.branches.length;
+      if (activeCashiers >= requiredCashiers) {
         cashierCapacityFactor = 1.0;
-      } else if (activeCashiers == 1) {
+      } else if (enterprise.branches.isEmpty && activeCashiers == 1) {
         cashierCapacityFactor = 0.75;
+      } else if (activeCashiers >= 1) {
+        cashierCapacityFactor =
+            (0.20 + 0.80 * (activeCashiers / requiredCashiers)).clamp(
+              0.20,
+              0.95,
+            );
       } else {
         cashierCapacityFactor = 0.20;
       }

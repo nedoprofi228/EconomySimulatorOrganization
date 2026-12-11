@@ -15,6 +15,7 @@ import '../reports/monthly_report.dart';
 import '../settings/sim_settings.dart';
 import 'employee.dart';
 import 'equipment.dart';
+import 'expansion.dart';
 import 'loan.dart';
 import 'material_lot.dart';
 import 'material_order.dart';
@@ -276,6 +277,12 @@ class Enterprise {
   /// Идентификатор активного учебного кейса (null для свободной лаборатории, §4).
   String? activeCaseId;
 
+  /// Помещения и филиалы предприятия (пустой список = стартовое головное помещение из каталога).
+  final List<PremisesState> premises;
+
+  /// Инвестиционные проекты в пути / на ремонте / на стройке (сч. 08 → 01).
+  final List<PendingInvestment> pendingInvestments;
+
   int _nextOrderId = 1;
 
   Enterprise({
@@ -359,6 +366,8 @@ class Enterprise {
     Map<String, int>? dailyDefectQty,
     Map<String, int>? supplierPrepayPenaltyUntilDay,
     this.activeCaseId,
+    List<PremisesState>? premises,
+    List<PendingInvestment>? pendingInvestments,
     List<LoanState>? loans,
     List<PendingHire>? pendingHires,
     int? nextEmployeeId,
@@ -457,7 +466,109 @@ class Enterprise {
        materialLots = materialLots ?? [],
        dailyDefectQty = dailyDefectQty ?? {},
        supplierPrepayPenaltyUntilDay = supplierPrepayPenaltyUntilDay ?? {},
+       premises = premises ?? [],
+       pendingInvestments = pendingInvestments ?? [],
        supplyRules = supplyRules ?? {};
+
+  /// Актуальный список помещений (если игрок ещё не расширялся — базовое головное помещение пресета).
+  List<PremisesState> get effectivePremises => premises.isEmpty
+      ? [ExpansionCatalog.initialHeadquarters(preset)]
+      : premises;
+
+  /// Инициализирует изменяемый список [premises], если он ещё пуст.
+  void ensurePremisesInitialized() {
+    if (premises.isEmpty) {
+      premises.add(ExpansionCatalog.initialHeadquarters(preset));
+    }
+  }
+
+  /// Головное помещение предприятия.
+  PremisesState get headquartersPremises => effectivePremises.firstWhere(
+    (p) => p.isHeadquarters,
+    orElse: () => effectivePremises.first,
+  );
+
+  /// Список открытых дополнительных филиалов (без головного помещения).
+  List<PremisesState> get branches =>
+      effectivePremises.where((p) => !p.isHeadquarters).toList();
+
+  /// Находится ли головное помещение в собственности (тогда базовая аренда = 0).
+  bool get isHqOwned => headquartersPremises.isOwned;
+
+  /// Суммарная площадь всех помещений предприятия (м²).
+  int get totalAreaSqm =>
+      effectivePremises.fold<int>(0, (sum, p) => sum + p.areaSqm);
+
+  /// Максимальное число единиц крупного оборудования на всех площадях.
+  int get maxEquipmentSlots =>
+      effectivePremises.fold<int>(0, (sum, p) => sum + p.equipmentSlots);
+
+  /// Занятые слоты оборудования (без зданий, плюс заказанное оборудование в пути).
+  int get usedEquipmentSlots {
+    final activeEq = equipment
+        .where((e) => !e.id.startsWith('building_') && e.id != 'oven_upgrade')
+        .length;
+    final pendingEq = pendingInvestments
+        .where((inv) => inv.kind == InvestmentKind.equipment)
+        .length;
+    return activeEq + pendingEq;
+  }
+
+  /// Максимальное число сотрудников на всех площадях.
+  int get maxStaffSlots =>
+      effectivePremises.fold<int>(0, (sum, p) => sum + p.staffSlots);
+
+  /// Занятые места штата (действующие + ожидающие выхода на работу).
+  int get usedStaffSlots => employees.length + pendingHires.length;
+
+  /// Дополнительная ежемесячная аренда сверх базовой (расширение HQ + арендованные филиалы).
+  Money get totalExtraMonthlyRentGross => effectivePremises.fold<Money>(
+    Money.zero,
+    (sum, p) => p.isOwned ? sum : sum + p.monthlyRentGross,
+  );
+
+  /// Дополнительная ежемесячная коммуналка сверх базовой (расширение HQ + филиалы).
+  Money get totalExtraMonthlyUtilitiesGross => effectivePremises.fold<Money>(
+    Money.zero,
+    (sum, p) => sum + p.monthlyUtilitiesExtraGross,
+  );
+
+  /// Множитель спроса от филиалов, расширенных залов и торговых витрин (1.0 на старте).
+  double get expansionDemandMultiplier {
+    var bonus = 0.0;
+    for (final p in effectivePremises) {
+      bonus += p.demandBonusFactor;
+    }
+    for (final eq in equipment) {
+      if (eq.demandBonus > 0.0 && !isEquipmentBroken(eq.id)) {
+        bonus += eq.demandBonus;
+      }
+    }
+    return 1.0 + bonus;
+  }
+
+  /// Множитель вместимости склада сырья от расширений и складского оборудования (1.0 на старте).
+  double get warehouseCapacityMultiplier {
+    var bonus = 0.0;
+    for (final p in effectivePremises) {
+      bonus += p.warehouseMultiplierBonus;
+    }
+    for (final eq in equipment) {
+      if (eq.warehouseBonus > 0.0 && !isEquipmentBroken(eq.id)) {
+        bonus += eq.warehouseBonus;
+      }
+    }
+    return 1.0 + bonus;
+  }
+
+  /// Суммарная номинальная мощность производственных машин (базовая + купленные доп. станки).
+  double get totalNominalMachineCapacity {
+    var cap = preset.baseMachineCapacity;
+    for (final eq in equipment) {
+      cap += eq.capacityBonusUnits;
+    }
+    return cap;
+  }
 
   /// Возвращает действующее правило поставки для указанного материала (§8, U01).
   SupplyRule effectiveSupplyRule(String materialId) {
@@ -576,9 +687,10 @@ class Enterprise {
   double availableWarehouseCapacity(String materialId) {
     final limit = kWarehouseMaterialLimits[materialId];
     if (limit == null) return double.infinity;
+    final effectiveLimit = limit * warehouseCapacityMultiplier;
     final used =
         (materialStock[materialId] ?? 0.0) + materialOnOrder(materialId);
-    final free = limit - used;
+    final free = effectiveLimit - used;
     return free > 0.0 ? free : 0.0;
   }
 
@@ -1064,6 +1176,10 @@ class Enterprise {
           ..sort((a, b) => a.key.compareTo(b.key)),
       ),
     if (activeCaseId != null) 'activeCaseId': activeCaseId,
+    if (premises.isNotEmpty)
+      'premises': premises.map((p) => p.toJson()).toList(),
+    if (pendingInvestments.isNotEmpty)
+      'pendingInvestments': pendingInvestments.map((i) => i.toJson()).toList(),
   };
 
   factory Enterprise.fromJson(
@@ -1509,6 +1625,16 @@ class Enterprise {
         json['supplierPrepayPenaltyUntilDay'],
       ),
       activeCaseId: json['activeCaseId'] as String?,
+      premises: (json['premises'] as List<dynamic>? ?? const [])
+          .map((item) => PremisesState.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      pendingInvestments:
+          (json['pendingInvestments'] as List<dynamic>? ?? const [])
+              .map(
+                (item) =>
+                    PendingInvestment.fromJson(item as Map<String, dynamic>),
+              )
+              .toList(),
     );
     if (json.containsKey('nextOrderId')) {
       enterprise._nextOrderId = json['nextOrderId'] as int;

@@ -47,7 +47,21 @@ class ResourcesSystem implements SimulationSubsystem {
         }
       }
     }
-    enterprise.dailyOvenCapacity = ovenCapacity;
+
+    // Прибавляем мощность исправного дополнительно купленного оборудования
+    // (даже если базовая печь/станок в ремонте, вторая машина продолжает работать!)
+    var extraMachineCapacity = 0.0;
+    var extraLaborProdBonus = 0.0;
+    for (final eq in enterprise.equipment) {
+      if (enterprise.isEquipmentBroken(eq.id)) continue;
+      if (eq.capacityBonusUnits > 0.0) {
+        extraMachineCapacity += eq.capacityBonusUnits;
+      }
+      if (eq.laborProductivityBonus > 0.0) {
+        extraLaborProdBonus += eq.laborProductivityBonus;
+      }
+    }
+    enterprise.dailyOvenCapacity = ovenCapacity + extraMachineCapacity;
 
     // 2. Суточный лимит фонда труда основного производственного персонала (§11.5)
     final roleKeywords = preset.productionRoleKeywords;
@@ -105,7 +119,10 @@ class ResourcesSystem implements SimulationSubsystem {
         enterprise.laborCapacityBonuses['baker'] ??
         enterprise.laborCapacityBonuses['all'] ??
         1.0;
-    final productivity = bonus * enterprise.laborProductivityMultiplier;
+    final productivity =
+        bonus *
+        enterprise.laborProductivityMultiplier *
+        (1.0 + extraLaborProdBonus);
 
     enterprise.dailyLaborLimitMinutes = bakersOnShift * 660.0 * productivity;
 

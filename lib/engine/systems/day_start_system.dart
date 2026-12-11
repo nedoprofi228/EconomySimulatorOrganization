@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import '../accounting/accounts.dart';
 import '../model/employee.dart';
 import '../model/enterprise.dart';
+import '../model/equipment.dart';
+import '../model/expansion.dart';
 import '../model/supply_rule.dart';
 import '../money.dart';
 import 'base_system.dart';
@@ -60,12 +62,167 @@ class DayStartSystem implements SimulationSubsystem {
       enterprise.pendingHires.removeWhere((h) => ready.contains(h));
     }
 
+    // 3б. Ввод в эксплуатацию завершённых инвестиционных проектов (сч. 08 → 01, помещения и филиалы)
+    if (enterprise.pendingInvestments.isNotEmpty) {
+      _commissionReadyInvestments(enterprise);
+    }
+
     // 4. Списание просроченных партий скоропортящегося сырья (§3.5)
     if (enterprise.settings.realism.perishableMaterials) {
       _expirePerishableLots(enterprise, dayIndex);
     }
 
     _processSupplyRules(enterprise, dayIndex);
+  }
+
+  void _commissionReadyInvestments(Enterprise enterprise) {
+    final ready = enterprise.pendingInvestments
+        .where(
+          (inv) => inv.completionDate.compareTo(enterprise.currentDate) <= 0,
+        )
+        .toList();
+    if (ready.isEmpty) return;
+
+    for (final inv in ready) {
+      // Перенос капитальных вложений со сч. 08 на сч. 01 при наличии суммы ОС
+      if (inv.netCost > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a01,
+          credit: Account.a08,
+          amount: inv.netCost,
+          description: 'Ввод ОС в эксплуатацию: ${inv.title}',
+          tags: ['capex', 'commission', inv.catalogItemId],
+        );
+      }
+
+      switch (inv.kind) {
+        case InvestmentKind.equipment:
+          final prefix = inv.equipmentIdPrefix ?? 'extra_eq';
+          final eqId = '${prefix}_${enterprise.equipment.length + 1}';
+          final months =
+              (inv.usefulLifeYears > 0 ? inv.usefulLifeYears : 5) * 12;
+          final monthlyDepr = Money((inv.netCost.kopecks / months).round());
+          enterprise.equipment.add(
+            EquipmentState(
+              id: eqId,
+              name: inv.title,
+              cost: inv.netCost,
+              usefulLifeYears: inv.usefulLifeYears > 0
+                  ? inv.usefulLifeYears
+                  : 5,
+              commissionedDate: enterprise.currentDate,
+              method: 'linear',
+              monthlyDepreciation: monthlyDepr,
+              residualValue: inv.netCost,
+              debitAccountCode: inv.debitAccountCode,
+              capacityBonusUnits: inv.capacityBonusUnits,
+              laborProductivityBonus: inv.laborProductivityBonus,
+              demandBonus: inv.demandBonus,
+              warehouseBonus: inv.warehouseBonus,
+            ),
+          );
+          enterprise.equipmentCondition[eqId] = 1.0;
+
+        case InvestmentKind.expandRent:
+          enterprise.ensurePremisesInitialized();
+          final hq = enterprise.headquartersPremises;
+          hq.areaSqm += inv.areaSqmDelta;
+          hq.equipmentSlots += inv.equipmentSlotsDelta;
+          hq.staffSlots += inv.staffSlotsDelta;
+          if (!hq.isOwned) {
+            hq.monthlyRentGross =
+                hq.monthlyRentGross + inv.monthlyRentGrossDelta;
+          }
+          hq.monthlyUtilitiesExtraGross =
+              hq.monthlyUtilitiesExtraGross + inv.monthlyUtilitiesGrossDelta;
+          hq.demandBonusFactor += inv.demandBonus;
+          hq.warehouseMultiplierBonus += inv.warehouseBonus;
+
+        case InvestmentKind.buildOwnHq:
+          enterprise.ensurePremisesInitialized();
+          final hq = enterprise.headquartersPremises;
+          hq.isOwned = true;
+          hq.monthlyRentGross = Money.zero;
+          hq.areaSqm += inv.areaSqmDelta;
+          hq.equipmentSlots += inv.equipmentSlotsDelta;
+          hq.staffSlots += inv.staffSlotsDelta;
+          hq.monthlyUtilitiesExtraGross =
+              hq.monthlyUtilitiesExtraGross + inv.monthlyUtilitiesGrossDelta;
+          hq.demandBonusFactor += inv.demandBonus;
+          hq.warehouseMultiplierBonus += inv.warehouseBonus;
+          _addBuildingFixedAsset(enterprise, inv, 'building_hq');
+
+        case InvestmentKind.openRentBranch:
+        case InvestmentKind.buildOwnBranch:
+          enterprise.ensurePremisesInitialized();
+          final branchNum = enterprise.branches.length + 1;
+          final branchId = 'branch_$branchNum';
+          final isOwned = inv.kind == InvestmentKind.buildOwnBranch;
+          enterprise.premises.add(
+            PremisesState(
+              id: branchId,
+              name: 'Филиал №$branchNum (${inv.areaSqmDelta} м²)',
+              isHeadquarters: false,
+              areaSqm: inv.areaSqmDelta,
+              isOwned: isOwned,
+              monthlyRentGross: isOwned
+                  ? Money.zero
+                  : inv.monthlyRentGrossDelta,
+              monthlyUtilitiesExtraGross: inv.monthlyUtilitiesGrossDelta,
+              demandBonusFactor: inv.demandBonus,
+              equipmentSlots: inv.equipmentSlotsDelta,
+              staffSlots: inv.staffSlotsDelta,
+              warehouseMultiplierBonus: inv.warehouseBonus,
+            ),
+          );
+          if (isOwned) {
+            _addBuildingFixedAsset(enterprise, inv, 'building_$branchId');
+          }
+
+        case InvestmentKind.buyoutBranch:
+          enterprise.ensurePremisesInitialized();
+          final target = enterprise.premises
+              .where((p) => p.id == inv.targetBranchId)
+              .firstOrNull;
+          if (target != null) {
+            target.isOwned = true;
+            target.monthlyRentGross = Money.zero;
+          }
+          _addBuildingFixedAsset(
+            enterprise,
+            inv,
+            'building_${inv.targetBranchId ?? enterprise.equipment.length + 1}',
+          );
+      }
+    }
+
+    enterprise.pendingInvestments.removeWhere((inv) => ready.contains(inv));
+  }
+
+  void _addBuildingFixedAsset(
+    Enterprise enterprise,
+    PendingInvestment inv,
+    String idPrefix,
+  ) {
+    if (inv.netCost <= Money.zero) return;
+    final years = inv.usefulLifeYears > 0 ? inv.usefulLifeYears : 30;
+    final monthlyDepr = Money((inv.netCost.kopecks / (years * 12)).round());
+    final eqId = '${idPrefix}_${enterprise.equipment.length + 1}';
+    enterprise.equipment.add(
+      EquipmentState(
+        id: eqId,
+        name: inv.title,
+        cost: inv.netCost,
+        usefulLifeYears: years,
+        commissionedDate: enterprise.currentDate,
+        method: 'linear',
+        monthlyDepreciation: monthlyDepr,
+        residualValue: inv.netCost,
+        debitAccountCode: '26',
+      ),
+    );
+    enterprise.equipmentCondition[eqId] = 1.0;
   }
 
   void _expirePerishableLots(Enterprise enterprise, int dayIndex) {

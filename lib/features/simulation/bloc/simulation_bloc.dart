@@ -412,7 +412,13 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
     Emitter<SimulationState> emit,
   ) {
     if (_simulation == null) return;
-    _simulation!.submitDecision(event.decision);
+    if (event.decision is BuyEquipment ||
+        event.decision is ExpandPremises ||
+        event.decision is OpenBranch) {
+      _simulation!.applyDecisionNow(event.decision);
+    } else {
+      _simulation!.submitDecision(event.decision);
+    }
     if (event.decision is ChangeSetting) {
       final cs = event.decision as ChangeSetting;
       if (cs.path == 'currency.symbol') {

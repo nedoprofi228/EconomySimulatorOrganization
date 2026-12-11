@@ -17,6 +17,7 @@ import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
 import '../widgets/desktop/desktop_management_view.dart';
 import '../widgets/equipment_tab.dart';
+import '../widgets/expansion_tab.dart';
 import '../widgets/finance_tab.dart';
 import '../widgets/hire_sheet.dart';
 import '../widgets/loan_sheet.dart';
@@ -56,6 +57,7 @@ class _ManagementPageState extends State<ManagementPage> {
     'Персонал',
     'Оборудование',
     'Финансы',
+    'Развитие',
   ];
 
   @override
@@ -115,6 +117,8 @@ class _ManagementPageState extends State<ManagementPage> {
         return 'N07_equipment';
       case 5:
         return 'N08_finance_loans';
+      case 6:
+        return 'N09_expansion';
       case 0:
       default:
         return '06_business_management';
@@ -440,6 +444,8 @@ class _ManagementPageState extends State<ManagementPage> {
         return EquipmentTab(simulation: sim, state: state, cubit: cubit);
       case 5:
         return FinanceTab(simulation: sim, state: state, cubit: cubit);
+      case 6:
+        return ExpansionTab(simulation: sim, state: state, cubit: cubit);
       default:
         return Center(
           child: Padding(

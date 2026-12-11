@@ -41,6 +41,12 @@ sealed class Decision {
         return ApplyAnticrisisDecision.fromJson(json);
       case 'SetEveningDiscount':
         return SetEveningDiscount.fromJson(json);
+      case 'BuyEquipment':
+        return BuyEquipment.fromJson(json);
+      case 'ExpandPremises':
+        return ExpandPremises.fromJson(json);
+      case 'OpenBranch':
+        return OpenBranch.fromJson(json);
       default:
         throw ArgumentError('Неизвестный тип решения: $type');
     }
@@ -564,4 +570,137 @@ class SetEveningDiscount extends Decision {
 
   @override
   int get hashCode => Object.hash(date, discountPercent);
+}
+
+/// Решение о покупке дополнительного оборудования из каталога развития.
+class BuyEquipment extends Decision {
+  final String catalogItemId;
+  final bool useLoan;
+
+  const BuyEquipment({
+    required super.date,
+    required this.catalogItemId,
+    this.useLoan = false,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'BuyEquipment',
+    'date': date.toJson(),
+    'catalogItemId': catalogItemId,
+    'useLoan': useLoan,
+  };
+
+  factory BuyEquipment.fromJson(Map<String, dynamic> json) => BuyEquipment(
+    date: SimDate.fromJson(json['date']),
+    catalogItemId: json['catalogItemId'] as String,
+    useLoan: json['useLoan'] as bool? ?? false,
+  );
+
+  @override
+  String toString() =>
+      'BuyEquipment(date: $date, item: $catalogItemId, loan: $useLoan)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BuyEquipment &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          catalogItemId == other.catalogItemId &&
+          useLoan == other.useLoan;
+
+  @override
+  int get hashCode => Object.hash(date, catalogItemId, useLoan);
+}
+
+/// Решение о расширении аренды или постройке собственного головного помещения.
+class ExpandPremises extends Decision {
+  final String optionId;
+  final bool useLoan;
+
+  const ExpandPremises({
+    required super.date,
+    required this.optionId,
+    this.useLoan = false,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'ExpandPremises',
+    'date': date.toJson(),
+    'optionId': optionId,
+    'useLoan': useLoan,
+  };
+
+  factory ExpandPremises.fromJson(Map<String, dynamic> json) => ExpandPremises(
+    date: SimDate.fromJson(json['date']),
+    optionId: json['optionId'] as String,
+    useLoan: json['useLoan'] as bool? ?? false,
+  );
+
+  @override
+  String toString() =>
+      'ExpandPremises(date: $date, option: $optionId, loan: $useLoan)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExpandPremises &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          optionId == other.optionId &&
+          useLoan == other.useLoan;
+
+  @override
+  int get hashCode => Object.hash(date, optionId, useLoan);
+}
+
+/// Решение об открытии нового филиала (в аренду или постройка) либо выкупе существующего филиала.
+class OpenBranch extends Decision {
+  final String optionId;
+  final bool useLoan;
+
+  /// Задаётся только для выкупа существующего арендованного филиала (`optionId == 'buyout_branch'`).
+  final String? targetBranchId;
+
+  const OpenBranch({
+    required super.date,
+    required this.optionId,
+    this.useLoan = false,
+    this.targetBranchId,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'OpenBranch',
+    'date': date.toJson(),
+    'optionId': optionId,
+    'useLoan': useLoan,
+    if (targetBranchId != null) 'targetBranchId': targetBranchId,
+  };
+
+  factory OpenBranch.fromJson(Map<String, dynamic> json) => OpenBranch(
+    date: SimDate.fromJson(json['date']),
+    optionId: json['optionId'] as String,
+    useLoan: json['useLoan'] as bool? ?? false,
+    targetBranchId: json['targetBranchId'] as String?,
+  );
+
+  @override
+  String toString() =>
+      'OpenBranch(date: $date, option: $optionId, loan: $useLoan, target: $targetBranchId)';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OpenBranch &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          optionId == other.optionId &&
+          useLoan == other.useLoan &&
+          targetBranchId == other.targetBranchId;
+
+  @override
+  int get hashCode => Object.hash(date, optionId, useLoan, targetBranchId);
 }

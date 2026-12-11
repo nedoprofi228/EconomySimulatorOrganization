@@ -279,6 +279,9 @@ class PaymentsSystem implements SimulationSubsystem {
         var amountGross = exp.amountGross;
         // Применяем инфляцию и тарифные модификаторы (§1, §10, F03, F11)
         if (isRent) {
+          if (enterprise.isHqOwned) {
+            continue; // Собственное головное помещение: базовая аренда = 0
+          }
           final rentMult =
               (enterprise.tariffMultipliers['rent'] ??
               enterprise.tariffMultipliers['all'] ??
@@ -431,6 +434,109 @@ class PaymentsSystem implements SimulationSubsystem {
             );
           }
         }
+      }
+    }
+
+    // Дополнительная аренда расширенных площадей и филиалов (5-го числа)
+    if (enterprise.currentDate.day == 5) {
+      final extraRentBase = enterprise.totalExtraMonthlyRentGross;
+      if (extraRentBase > Money.zero) {
+        final rentMult =
+            enterprise.tariffMultipliers['rent'] ??
+            enterprise.tariffMultipliers['all'] ??
+            1.0;
+        final amountGross = extraRentBase.multiplyRate(rentMult);
+        _postAndPayExpansionFixedExpense(
+          enterprise: enterprise,
+          name: 'Аренда расширенных площадей и филиалов',
+          amountGross: amountGross,
+          obType: ObligationType.rent,
+          obIdPrefix: 'expansion_rent',
+        );
+      }
+    }
+
+    // Дополнительная коммуналка расширенных площадей и филиалов (15-го числа)
+    if (enterprise.currentDate.day == 15) {
+      final extraUtilBase = enterprise.totalExtraMonthlyUtilitiesGross;
+      if (extraUtilBase > Money.zero) {
+        final utilMult =
+            (enterprise.tariffMultipliers['utilities'] ??
+                enterprise.tariffMultipliers['all'] ??
+                1.0) *
+            enterprise.inflationMultiplier;
+        final amountGross = extraUtilBase.multiplyRate(utilMult);
+        _postAndPayExpansionFixedExpense(
+          enterprise: enterprise,
+          name: 'Коммунальные услуги филиалов и расширений',
+          amountGross: amountGross,
+          obType: ObligationType.utilities,
+          obIdPrefix: 'expansion_utilities',
+        );
+      }
+    }
+  }
+
+  void _postAndPayExpansionFixedExpense({
+    required Enterprise enterprise,
+    required String name,
+    required Money amountGross,
+    required ObligationType obType,
+    required String obIdPrefix,
+  }) {
+    final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
+    if (isVatEnabled) {
+      final vat = amountGross.vatFromGross(2000);
+      final net = amountGross - vat;
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a60,
+        amount: net,
+        description: '$name: затраты',
+        tags: ['fixed_expense', obIdPrefix],
+      );
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a18,
+        credit: Account.a60,
+        amount: vat,
+        description: 'НДС: $name',
+        tags: ['fixed_expense', 'vat', obIdPrefix],
+      );
+    } else {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a60,
+        amount: amountGross,
+        description: '$name: затраты',
+        tags: ['fixed_expense', obIdPrefix],
+      );
+    }
+
+    if (enterprise.availableCash >= amountGross) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a60,
+        credit: Account.a51,
+        amount: amountGross,
+        description: 'Оплата: $name',
+        tags: ['payment', 'fixed_expense', obIdPrefix],
+      );
+    } else {
+      final obId =
+          '${obIdPrefix}_${enterprise.currentDate.year}_${enterprise.currentDate.month}';
+      if (!enterprise.obligations.any((o) => o.id == obId)) {
+        enterprise.obligations.add(
+          Obligation(
+            id: obId,
+            description: name,
+            type: obType,
+            dueDate: enterprise.currentDate,
+            originalAmount: amountGross,
+          ),
+        );
       }
     }
   }

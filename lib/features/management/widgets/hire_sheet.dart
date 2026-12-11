@@ -204,37 +204,52 @@ class _HireSheetState extends State<HireSheet> {
       normalizePeriodTax: true,
     );
 
+    final hasFreeStaffSlot =
+        enterprise.usedStaffSlots < enterprise.maxStaffSlots;
+
     return AppBottomSheet(
       title: 'Нанять сотрудника',
       subtitle:
           '${enterprise.preset.enterpriseName} · ${formatSimDate(enterprise.currentDate)}',
-      primaryActionLabel: 'Нанять',
-      onPrimaryAction: () {
-        final simBloc = context.read<SimulationBloc>();
-        simBloc.add(
-          DecisionSubmitted(
-            HireEmployee(
-              date: enterprise.currentDate,
-              position: _selectedPosition,
-              monthlySalary: salary,
-              schedule: _getSchedule(_selectedPosition),
-              departmentAccountCode: _getDepartment(_selectedPosition),
-            ),
-          ),
-        );
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Решение о найме сотрудника ($_selectedPosition) принято',
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      },
+      primaryActionLabel: hasFreeStaffSlot ? 'Нанять' : 'Нет мест по площади',
+      onPrimaryAction: hasFreeStaffSlot
+          ? () {
+              final simBloc = context.read<SimulationBloc>();
+              simBloc.add(
+                DecisionSubmitted(
+                  HireEmployee(
+                    date: enterprise.currentDate,
+                    position: _selectedPosition,
+                    monthlySalary: salary,
+                    schedule: _getSchedule(_selectedPosition),
+                    departmentAccountCode: _getDepartment(_selectedPosition),
+                  ),
+                ),
+              );
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Решение о найме сотрудника ($_selectedPosition) принято',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!hasFreeStaffSlot) ...[
+            StatusBanner(
+              type: StatusBannerType.warning,
+              title:
+                  'Достигнут лимит персонала (${enterprise.usedStaffSlots}/${enterprise.maxStaffSlots} чел.)',
+              message:
+                  'На текущей площади ${enterprise.totalAreaSqm} м² нет свободных рабочих мест. Расширьте аренду, постройте помещение или откройте филиал во вкладке «Развитие».',
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           // Выбор должности
           const Text('Должность', style: AppTextStyles.labelMedium),
           const SizedBox(height: AppSpacing.xs),

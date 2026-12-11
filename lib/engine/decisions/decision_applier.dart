@@ -2,6 +2,7 @@ import '../accounting/accounts.dart';
 import '../crisis/anticrisis_applier.dart';
 import '../formulas/investments.dart';
 import '../model/enterprise.dart';
+import '../model/expansion.dart';
 import '../model/loan.dart';
 import '../model/obligation.dart';
 import '../model/pending_hire.dart';
@@ -50,6 +51,12 @@ class DecisionApplier {
           0.0,
           0.40,
         );
+      case final BuyEquipment buyEq:
+        _applyBuyEquipment(enterprise, buyEq);
+      case final ExpandPremises expand:
+        _applyExpandPremises(enterprise, expand);
+      case final OpenBranch branch:
+        _applyOpenBranch(enterprise, branch);
     }
   }
 
@@ -363,6 +370,377 @@ class DecisionApplier {
         }
       }
     }
+  }
+
+  void _applyBuyEquipment(Enterprise enterprise, BuyEquipment decision) {
+    final item = ExpansionCatalog.findEquipment(decision.catalogItemId);
+    if (item == null) return;
+    if (enterprise.usedEquipmentSlots >= enterprise.maxEquipmentSlots) return;
+
+    final gross = item.priceGross;
+    if (!decision.useLoan && enterprise.availableCash < gross) return;
+
+    final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
+    final vat = (isVatEnabled && item.vatRateBp > 0)
+        ? gross.vatFromGross(item.vatRateBp)
+        : Money.zero;
+    final net = gross - vat;
+
+    final creditAcc = decision.useLoan ? Account.a67 : Account.a51;
+    enterprise.ledger.post(
+      date: enterprise.currentDate,
+      debit: Account.a08,
+      credit: creditAcc,
+      amount: net,
+      description: 'Вложения в ОС: ${item.name}',
+      tags: ['capex', 'equipment_purchase', item.id],
+    );
+    if (vat > Money.zero) {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a18,
+        credit: creditAcc,
+        amount: vat,
+        description: 'НДС по покупке ОС: ${item.name}',
+        tags: ['capex', 'vat', item.id],
+      );
+    }
+
+    if (decision.useLoan) {
+      _createInvestmentLoan(
+        enterprise: enterprise,
+        principal: gross,
+        termMonths: item.loanTermMonths,
+        idPrefix: 'loan_eq',
+      );
+    }
+
+    final invId =
+        'inv_eq_${enterprise.currentDate.dayIndex}_${enterprise.pendingInvestments.length + 1}';
+    enterprise.pendingInvestments.add(
+      PendingInvestment(
+        id: invId,
+        kind: InvestmentKind.equipment,
+        title: item.name,
+        catalogItemId: item.id,
+        startDate: enterprise.currentDate,
+        completionDate: enterprise.currentDate.addDays(item.deliveryDays),
+        netCost: net,
+        usefulLifeYears: item.usefulLifeYears,
+        debitAccountCode: item.debitAccountCode,
+        capacityBonusUnits: item.capacityBonusUnits,
+        laborProductivityBonus: item.laborProductivityBonus,
+        demandBonus: item.demandBonus,
+        warehouseBonus: item.warehouseBonus,
+        equipmentIdPrefix: item.equipmentIdPrefix,
+      ),
+    );
+  }
+
+  void _applyExpandPremises(Enterprise enterprise, ExpandPremises decision) {
+    final option = ExpansionCatalog.findPremisesOption(decision.optionId);
+    if (option == null) return;
+    if (option.kind != InvestmentKind.expandRent &&
+        option.kind != InvestmentKind.buildOwnHq) {
+      return;
+    }
+    if (option.kind == InvestmentKind.buildOwnHq &&
+        (enterprise.isHqOwned ||
+            enterprise.pendingInvestments.any(
+              (i) => i.kind == InvestmentKind.buildOwnHq,
+            ))) {
+      return;
+    }
+
+    final useLoan = decision.useLoan && option.allowLoan;
+    final gross = option.costGross;
+    if (!useLoan && enterprise.availableCash < gross) return;
+
+    final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
+    final vat = (isVatEnabled && option.vatRateBp > 0)
+        ? gross.vatFromGross(option.vatRateBp)
+        : Money.zero;
+    final net = gross - vat;
+
+    if (option.kind == InvestmentKind.buildOwnHq) {
+      final creditAcc = useLoan ? Account.a67 : Account.a51;
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a08,
+        credit: creditAcc,
+        amount: net,
+        description: 'Строительство/выкуп помещения: ${option.title}',
+        tags: ['capex', 'building', option.id],
+      );
+      if (vat > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a18,
+          credit: creditAcc,
+          amount: vat,
+          description: 'НДС по строительству помещения: ${option.title}',
+          tags: ['capex', 'vat', option.id],
+        );
+      }
+      if (useLoan) {
+        _createInvestmentLoan(
+          enterprise: enterprise,
+          principal: gross,
+          termMonths: option.loanTermMonths,
+          idPrefix: 'loan_hq',
+        );
+      }
+    } else {
+      // Ремонт/обустройство расширяемой аренды — расход периода (Дт 26 / 18 Кт 51)
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a51,
+        amount: net,
+        description: 'Обустройство и переезд: ${option.title}',
+        tags: ['expansion', 'rent_setup', option.id],
+      );
+      if (vat > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a18,
+          credit: Account.a51,
+          amount: vat,
+          description: 'НДС по обустройству помещения: ${option.title}',
+          tags: ['expansion', 'vat', option.id],
+        );
+      }
+    }
+
+    final invId =
+        'inv_hq_${enterprise.currentDate.dayIndex}_${enterprise.pendingInvestments.length + 1}';
+    enterprise.pendingInvestments.add(
+      PendingInvestment(
+        id: invId,
+        kind: option.kind,
+        title: option.title,
+        catalogItemId: option.id,
+        startDate: enterprise.currentDate,
+        completionDate: enterprise.currentDate.addDays(option.leadDays),
+        netCost: option.kind == InvestmentKind.buildOwnHq ? net : Money.zero,
+        usefulLifeYears: option.usefulLifeYears,
+        debitAccountCode: '26',
+        areaSqmDelta: option.areaSqmDelta,
+        equipmentSlotsDelta: option.equipmentSlotsDelta,
+        staffSlotsDelta: option.staffSlotsDelta,
+        monthlyRentGrossDelta: option.monthlyRentGrossDelta,
+        monthlyUtilitiesGrossDelta: option.monthlyUtilitiesGrossDelta,
+        demandBonus: option.demandBonus,
+        warehouseBonus: option.warehouseBonus,
+      ),
+    );
+  }
+
+  void _applyOpenBranch(Enterprise enterprise, OpenBranch decision) {
+    // Специальный случай: выкуп/постройка собственного здания для существующего арендованного филиала
+    if (decision.optionId == 'buyout_branch' &&
+        decision.targetBranchId != null) {
+      final branch = enterprise.branches
+          .where((b) => b.id == decision.targetBranchId && !b.isOwned)
+          .firstOrNull;
+      if (branch == null) return;
+      if (enterprise.pendingInvestments.any(
+        (i) =>
+            i.kind == InvestmentKind.buyoutBranch &&
+            i.targetBranchId == branch.id,
+      )) {
+        return;
+      }
+
+      final gross = ExpansionCatalog.branchBuyoutCostGross(
+        branch,
+        enterprise.preset.industry,
+      );
+      if (!decision.useLoan && enterprise.availableCash < gross) return;
+
+      final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
+      final vat = isVatEnabled ? gross.vatFromGross(2000) : Money.zero;
+      final net = gross - vat;
+      final creditAcc = decision.useLoan ? Account.a67 : Account.a51;
+
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a08,
+        credit: creditAcc,
+        amount: net,
+        description: 'Постройка/выкуп здания: ${branch.name}',
+        tags: ['capex', 'building', branch.id],
+      );
+      if (vat > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a18,
+          credit: creditAcc,
+          amount: vat,
+          description: 'НДС по строительству: ${branch.name}',
+          tags: ['capex', 'vat', branch.id],
+        );
+      }
+      if (decision.useLoan) {
+        _createInvestmentLoan(
+          enterprise: enterprise,
+          principal: gross,
+          termMonths: 60,
+          idPrefix: 'loan_branch',
+        );
+      }
+
+      enterprise.pendingInvestments.add(
+        PendingInvestment(
+          id: 'inv_buyout_${branch.id}_${enterprise.currentDate.dayIndex}',
+          kind: InvestmentKind.buyoutBranch,
+          title: 'Собственное здание (${branch.name})',
+          catalogItemId: 'buyout_branch',
+          startDate: enterprise.currentDate,
+          completionDate: enterprise.currentDate.addDays(45),
+          netCost: net,
+          usefulLifeYears: 30,
+          debitAccountCode: '26',
+          targetBranchId: branch.id,
+        ),
+      );
+      return;
+    }
+
+    final option = ExpansionCatalog.findPremisesOption(decision.optionId);
+    if (option == null) return;
+    if (option.kind != InvestmentKind.openRentBranch &&
+        option.kind != InvestmentKind.buildOwnBranch) {
+      return;
+    }
+
+    final pendingNewBranches = enterprise.pendingInvestments
+        .where(
+          (i) =>
+              i.kind == InvestmentKind.openRentBranch ||
+              i.kind == InvestmentKind.buildOwnBranch,
+        )
+        .length;
+    if (enterprise.branches.length + pendingNewBranches >=
+        ExpansionCatalog.maxBranches) {
+      return;
+    }
+
+    final useLoan = decision.useLoan && option.allowLoan;
+    final gross = option.costGross;
+    if (!useLoan && enterprise.availableCash < gross) return;
+
+    final isVatEnabled = enterprise.settings.tax.effectiveVatEnabled;
+    final vat = (isVatEnabled && option.vatRateBp > 0)
+        ? gross.vatFromGross(option.vatRateBp)
+        : Money.zero;
+    final net = gross - vat;
+
+    if (option.kind == InvestmentKind.buildOwnBranch) {
+      final creditAcc = useLoan ? Account.a67 : Account.a51;
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a08,
+        credit: creditAcc,
+        amount: net,
+        description: 'Строительство филиала: ${option.title}',
+        tags: ['capex', 'building', option.id],
+      );
+      if (vat > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a18,
+          credit: creditAcc,
+          amount: vat,
+          description: 'НДС по строительству филиала: ${option.title}',
+          tags: ['capex', 'vat', option.id],
+        );
+      }
+      if (useLoan) {
+        _createInvestmentLoan(
+          enterprise: enterprise,
+          principal: gross,
+          termMonths: option.loanTermMonths,
+          idPrefix: 'loan_branch',
+        );
+      }
+    } else {
+      enterprise.ledger.post(
+        date: enterprise.currentDate,
+        debit: Account.a26,
+        credit: Account.a51,
+        amount: net,
+        description: 'Запуск арендованного филиала: ${option.title}',
+        tags: ['expansion', 'branch_setup', option.id],
+      );
+      if (vat > Money.zero) {
+        enterprise.ledger.post(
+          date: enterprise.currentDate,
+          debit: Account.a18,
+          credit: Account.a51,
+          amount: vat,
+          description: 'НДС по запуску филиала: ${option.title}',
+          tags: ['expansion', 'vat', option.id],
+        );
+      }
+    }
+
+    final invId =
+        'inv_br_${enterprise.currentDate.dayIndex}_${enterprise.pendingInvestments.length + 1}';
+    enterprise.pendingInvestments.add(
+      PendingInvestment(
+        id: invId,
+        kind: option.kind,
+        title: option.title,
+        catalogItemId: option.id,
+        startDate: enterprise.currentDate,
+        completionDate: enterprise.currentDate.addDays(option.leadDays),
+        netCost: option.kind == InvestmentKind.buildOwnBranch
+            ? net
+            : Money.zero,
+        usefulLifeYears: option.usefulLifeYears,
+        debitAccountCode: '26',
+        areaSqmDelta: option.areaSqmDelta,
+        equipmentSlotsDelta: option.equipmentSlotsDelta,
+        staffSlotsDelta: option.staffSlotsDelta,
+        monthlyRentGrossDelta: option.monthlyRentGrossDelta,
+        monthlyUtilitiesGrossDelta: option.monthlyUtilitiesGrossDelta,
+        demandBonus: option.demandBonus,
+        warehouseBonus: option.warehouseBonus,
+      ),
+    );
+  }
+
+  void _createInvestmentLoan({
+    required Enterprise enterprise,
+    required Money principal,
+    required int termMonths,
+    required String idPrefix,
+  }) {
+    final rate =
+        ExpansionCatalog.investmentLoanRate +
+        (enterprise.newLoansRateModifier / 100.0);
+    final annuityRes = monthlyAnnuityPayment(
+      principal: principal,
+      annualInterestRate: rate,
+      termMonths: termMonths,
+    );
+    final annuity = annuityRes.isDefined
+        ? annuityRes.valueOrThrow
+        : Money((principal.kopecks / termMonths).round());
+    enterprise.loans.add(
+      LoanState(
+        id: '${idPrefix}_${enterprise.currentDate.dayIndex}_${enterprise.loans.length + 1}',
+        originalPrincipal: principal,
+        remainingPrincipal: principal,
+        annualRate: rate,
+        totalTermMonths: termMonths,
+        remainingMonths: termMonths,
+        monthlyAnnuity: annuity,
+        paymentDay: 5,
+        accountCode: '67',
+      ),
+    );
   }
 
   /// Применяет [ChangeSetting] к объекту настроек [SimSettings].

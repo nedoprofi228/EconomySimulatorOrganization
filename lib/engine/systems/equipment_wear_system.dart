@@ -18,6 +18,13 @@ class EquipmentWearSystem implements SimulationSubsystem {
     'oven_upgrade',
   };
 
+  static bool _isNonBreakdownEquipment(String id) {
+    return _nonBreakdownEquipmentIds.contains(id) ||
+        id.startsWith('building_') ||
+        id.startsWith('storage_') ||
+        id.startsWith('showcase_');
+  }
+
   const EquipmentWearSystem();
 
   @override
@@ -37,10 +44,10 @@ class EquipmentWearSystem implements SimulationSubsystem {
       final actualProduced = enterprise.lastDailyProduction[p.id] ?? 0;
       totalOvenNeeded += actualProduced * p.ovenLoadingUnits;
     }
-    final baseCap = enterprise.preset.baseMachineCapacity > 0
-        ? enterprise.preset.baseMachineCapacity
+    final totalCap = enterprise.totalNominalMachineCapacity > 0
+        ? enterprise.totalNominalMachineCapacity
         : 660.0;
-    final ovenLoadRatio = totalOvenNeeded / baseCap;
+    final ovenLoadRatio = totalOvenNeeded / totalCap;
 
     // Плановое ТО восстанавливает +0.05 раз в месяц 20-го числа (§6, §11.6)
     final isMaintenanceDay = enterprise.currentDate.day == 20;
@@ -48,7 +55,10 @@ class EquipmentWearSystem implements SimulationSubsystem {
     // 2. Обновление суточного износа оборудования (F215) до проверки поломок
     final primaryMachineId = enterprise.preset.primaryMachineId;
     for (final eq in enterprise.equipment) {
-      final loadRatio = (eq.id == primaryMachineId) ? ovenLoadRatio : 0.8;
+      if (eq.id.startsWith('building_')) continue;
+      final isPrimaryOrExtraCapacity =
+          eq.id == primaryMachineId || eq.capacityBonusUnits > 0.0;
+      final loadRatio = isPrimaryOrExtraCapacity ? ovenLoadRatio : 0.8;
       final dailyWear = calculateDailyEquipmentWear(loadRatio: loadRatio);
       final currentCond = enterprise.equipmentCondition[eq.id] ?? 1.0;
 
@@ -83,8 +93,7 @@ class EquipmentWearSystem implements SimulationSubsystem {
               : (c + 0.15).clamp(0.0, 1.0);
           enterprise.equipmentCondition[eq.id] = restored;
         }
-      } else if (allowRandomBreakdowns &&
-          !_nonBreakdownEquipmentIds.contains(eq.id)) {
+      } else if (allowRandomBreakdowns && !_isNonBreakdownEquipment(eq.id)) {
         // Оборудование исправно: проверяем вероятность поломки (F216)
         final cond = enterprise.equipmentCondition[eq.id] ?? 1.0;
         final prob = equipmentBreakdownProbability(

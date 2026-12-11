@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/forecast_badge.dart';
@@ -16,12 +17,14 @@ import '../../../engine/accounting/accounts.dart';
 import '../../../engine/formulas/fixed_assets.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/equipment.dart';
+import '../../../engine/model/expansion.dart';
 import '../../../engine/money.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/simulation.dart';
 import '../../simulation/bloc/simulation_bloc.dart';
 import '../cubit/management_cubit.dart';
 import '../cubit/management_state.dart';
+import 'buy_equipment_sheet.dart';
 import 'repair_equipment_sheet.dart';
 
 /// Вкладка «Оборудование» экрана управления (макет N07_equipment, SCREENS.md §26).
@@ -120,9 +123,89 @@ class EquipmentTab extends StatelessWidget {
                   label: 'Ежемесячная амортизация',
                   value: '${formatMoney(totalMonthlyDepreciation)} / мес',
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                ValueRow(
+                  label: 'Слоты по площади (${enterprise.totalAreaSqm} м²)',
+                  valueWidget: Text(
+                    '${enterprise.usedEquipmentSlots} / ${enterprise.maxEquipmentSlots} ед.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color:
+                          enterprise.usedEquipmentSlots >=
+                              enterprise.maxEquipmentSlots
+                          ? AppColors.warning
+                          : AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('equipment_buy_btn'),
+                        onPressed: () {
+                          final simBloc = context.read<SimulationBloc>();
+                          showAdaptiveActionSheet<void>(
+                            context: context,
+                            builder: (ctx) =>
+                                BlocProvider<SimulationBloc>.value(
+                                  value: simBloc,
+                                  child: BuyEquipmentSheet(
+                                    simulation: simulation,
+                                    onGoToExpansion: () => cubit.selectTab(6),
+                                  ),
+                                ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.add_shopping_cart_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Купить оборудование'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton(
+                      key: const Key('equipment_go_expansion_btn'),
+                      onPressed: () => cubit.selectTab(6),
+                      child: const Text('Площади →'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
+
+          if (enterprise.pendingInvestments.any(
+            (i) => i.kind == InvestmentKind.equipment,
+          )) ...[
+            const SizedBox(height: AppSpacing.md),
+            SectionCard(
+              title: 'Оборудование в пути и на монтаже (сч. 08)',
+              subtitle: 'Автоматически вводится в эксплуатацию по сроку',
+              child: Column(
+                children: enterprise.pendingInvestments
+                    .where((i) => i.kind == InvestmentKind.equipment)
+                    .map(
+                      (inv) => Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                        child: ValueRow(
+                          label: inv.title,
+                          valueWidget: Text(
+                            'ввод ${formatSimDate(inv.completionDate)} (осталось ${inv.daysRemaining(enterprise.currentDate)} дн.)',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
 
           const SizedBox(height: AppSpacing.lg),
 
