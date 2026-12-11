@@ -1,5 +1,6 @@
 import '../decisions/decision.dart';
 import '../model/enterprise.dart';
+import '../model/supply_rule.dart';
 import 'supply_forecast.dart';
 
 /// Статус этапа производственного конвейера.
@@ -106,12 +107,19 @@ BakeryPipelineSnapshot buildBakeryPipeline(
         (m.currentStock <= 0 ||
             (m.daysUntilStockout != null && m.daysUntilStockout! <= 1)),
   );
+  // Предупреждение по сырью поднимаем только если:
+  // 1) прогнозируется реальная просадка в течение 14 дней (hasStockoutRisk), либо
+  // 2) материал на ручном управлении без заказа в пути и запас опустился ниже ROP / <= 3 дн.
+  // При включённом автозаказе и отсутствии просадок штатное пополнение — это Норма.
   final hasWarningSupply = supplyList.any(
     (m) =>
         m.dailyConsumption > 0 &&
         (m.hasStockoutRisk ||
-            m.daysOfCurrentStock <= 3.0 ||
-            (m.days.isNotEmpty && m.days.first.health != SupplyDayHealth.ok)),
+            (m.effectiveRule.mode == SupplyMode.manual &&
+                m.onOrderQty <= 0 &&
+                (m.daysOfCurrentStock <= 3.0 ||
+                    (m.days.isNotEmpty &&
+                        m.days.first.health != SupplyDayHealth.ok)))),
   );
 
   final supplyStatus = hasStockoutNow

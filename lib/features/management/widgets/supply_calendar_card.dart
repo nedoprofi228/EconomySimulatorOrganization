@@ -181,6 +181,16 @@ class SupplyCalendarCard extends StatelessWidget {
                               fontSize: 10.5,
                               fontWeight: FontWeight.w500,
                             ),
+                          )
+                        else if (earliestStockout.effectiveRule.mode !=
+                            SupplyMode.manual)
+                          Text(
+                            'Автозаказ включён, но срок доставки больше текущего запаса при выбранном плане — снизьте план выпуска или увеличьте страховой запас.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.dangerDark,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                       ],
                     ),
@@ -266,7 +276,11 @@ class SupplyCalendarCard extends StatelessWidget {
                                     Text(
                                       '${f.daysOfCurrentStock > 99 ? '>99' : f.daysOfCurrentStock.toStringAsFixed(1)} дн.',
                                       style: AppTextStyles.labelSmall.copyWith(
-                                        color: f.daysOfCurrentStock <= 2.0
+                                        color:
+                                            (f.effectiveRule.mode ==
+                                                    SupplyMode.manual &&
+                                                f.onOrderQty <= 0 &&
+                                                f.daysOfCurrentStock <= 2.0)
                                             ? AppColors.warning
                                             : AppColors.textSecondary,
                                         fontWeight: FontWeight.w600,

@@ -2,9 +2,11 @@ import 'package:economic_lab/app/theme/app_theme.dart';
 import 'package:economic_lab/core/storage/save_storage.dart';
 import 'package:economic_lab/engine/decisions/decision.dart';
 import 'package:economic_lab/engine/model/supply_rule.dart';
+import 'package:economic_lab/engine/presets/bakery_preset.dart';
 import 'package:economic_lab/engine/presets/furniture_preset.dart';
 import 'package:economic_lab/engine/presets/textile_preset.dart';
 import 'package:economic_lab/engine/reports/bakery_pipeline.dart';
+import 'package:economic_lab/engine/reports/business_pulse.dart';
 import 'package:economic_lab/engine/reports/supply_forecast.dart';
 import 'package:economic_lab/engine/settings/sim_settings.dart';
 import 'package:economic_lab/engine/simulation.dart';
@@ -222,6 +224,86 @@ void main() {
           textileForecasts.every((f) => f.dailyMarginAtRisk.kopecks >= 0),
           isTrue,
         );
+      },
+    );
+
+    test(
+      'With auto-order ON at default plan, Bakery, Furniture and Textile produce zero false supply warnings over 30 days',
+      () {
+        for (final preset in [
+          BakeryPreset.defaultPreset(),
+          FurniturePreset.create(),
+          TextilePreset.create(),
+        ]) {
+          final sim = Simulation.fromPreset(
+            preset: preset,
+            settings: SimSettings.realistic(),
+            seed: 42,
+            registerEvents: false,
+          );
+          for (var d = 0; d <= 30; d++) {
+            final forecasts = buildSupplyForecast(
+              enterprise: sim.enterprise,
+              horizonDays: 14,
+              pendingDecisions: sim.pendingDecisions,
+            );
+            final pipe = buildBakeryPipeline(
+              sim.enterprise,
+              pendingDecisions: sim.pendingDecisions,
+            );
+            final pulse = buildBusinessPulse(
+              sim.enterprise,
+              pipeline: pipe,
+              pendingDecisions: sim.pendingDecisions,
+            );
+
+            expect(
+              forecasts.every((f) => !f.hasStockoutRisk),
+              isTrue,
+              reason: '${preset.industry} day $d false stockout',
+            );
+            expect(
+              pipe.supply.status,
+              PipelineStageStatus.ok,
+              reason: '${preset.industry} day $d false supply warning',
+            );
+            expect(
+              pulse.any(
+                (s) => s.actionRoute == '/simulator/management/purchases',
+              ),
+              isFalse,
+              reason: '${preset.industry} day $d false pulse supply alert',
+            );
+            if (d < 30) sim.step();
+          }
+        }
+      },
+    );
+
+    test(
+      'Exact-zero end stock (stock == dailyConsumption) is not flagged as a stockout',
+      () {
+        final sim = Simulation.fromPreset(seed: 42);
+        sim.enterprise.isAutoOrderEnabled = false;
+        var exactButterDaily = 0.0;
+        for (final p in sim.enterprise.preset.products) {
+          final plan =
+              sim.enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
+          exactButterDaily +=
+              plan *
+              (sim.enterprise.preset.consumptionNorms[p.id]?['butter'] ?? 0.0);
+        }
+        sim.enterprise.materialStock['butter'] = exactButterDaily;
+        sim.enterprise.orderMaterial(materialId: 'butter', quantity: 40.0);
+
+        final forecasts = buildSupplyForecast(
+          enterprise: sim.enterprise,
+          horizonDays: 3,
+        );
+        final butter = forecasts.firstWhere((f) => f.materialId == 'butter');
+        expect(butter.days[0].projectedStockEnd, 0.0);
+        expect(butter.days[0].health, isNot(SupplyDayHealth.stockout));
+        expect(butter.hasStockoutRisk, isFalse);
       },
     );
   });

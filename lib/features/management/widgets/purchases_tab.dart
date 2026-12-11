@@ -12,6 +12,7 @@ import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/material_lot.dart';
+import '../../../engine/model/supply_rule.dart';
 import '../../../engine/money.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/reports/supply_forecast.dart';
@@ -227,7 +228,7 @@ class PurchasesTab extends StatelessWidget {
             ),
           ),
 
-          if (!isAutoOrder || state.draftAutoOrder != null) ...[
+          if (!isAutoOrder) ...[
             const SizedBox(height: AppSpacing.xs),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -235,6 +236,18 @@ class PurchasesTab extends StatelessWidget {
                 'Автозаказ выключен — настройте правила по материалам ниже или оформляйте заказы вручную',
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ] else if (state.draftAutoOrder == true) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Text(
+                'Автозаказ будет включён со следующего дня — нажмите «Применить со следующего дня»',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.primaryDark,
                   fontSize: 11,
                 ),
               ),
@@ -644,6 +657,9 @@ class PurchasesTab extends StatelessWidget {
                           .fold<double>(0.0, (sum, d) => sum + d.quantity);
                       final onOrder =
                           enterprise.materialOnOrder(m.id) + queuedQty;
+                      final matForecast = forecasts
+                          .where((f) => f.materialId == m.id)
+                          .firstOrNull;
                       final dailyConsumption = _calcDailyConsumption(
                         enterprise,
                         m.id,
@@ -651,8 +667,15 @@ class PurchasesTab extends StatelessWidget {
                       final daysOfStock = dailyConsumption > 0
                           ? stock / dailyConsumption
                           : 999.0;
-                      final rop = (m.deliveryDays + 2) * dailyConsumption;
-                      final isWarning = stock <= rop;
+                      final rop =
+                          matForecast?.rop ??
+                          ((m.deliveryDays + 2) * dailyConsumption);
+                      final isWarning =
+                          (matForecast?.hasStockoutRisk ?? false) ||
+                          ((matForecast?.effectiveRule.mode ??
+                                      SupplyMode.manual) ==
+                                  SupplyMode.manual &&
+                              (stock + onOrder) <= rop);
                       final shelfLife = kPerishableShelfLifeDays[m.id];
                       int? nearestExpiryDays;
                       if (shelfLife != null &&

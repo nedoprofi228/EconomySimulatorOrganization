@@ -216,9 +216,13 @@ List<MaterialSupplyForecast> buildSupplyForecast({
       return total;
     }
 
+    final supplierId = enterprise.switchedSuppliers[material.id] ?? material.id;
+    final effectiveDeliveryDays = supplierId == 'agro_kombinat'
+        ? 3
+        : material.deliveryDays;
     final baseDailyConsumption = getDayConsumption(0);
     final rop =
-        (material.deliveryDays + effectiveRule.safetyDays) *
+        (effectiveDeliveryDays + effectiveRule.safetyDays) *
         baseDailyConsumption;
     final currentStock = enterprise.materialStock[material.id] ?? 0.0;
     var onOrderQty = enterprise.materialOnOrder(material.id);
@@ -275,10 +279,6 @@ List<MaterialSupplyForecast> buildSupplyForecast({
       }
     }
 
-    final supplierId = enterprise.switchedSuppliers[material.id] ?? material.id;
-    final effectiveDeliveryDays = supplierId == 'agro_kombinat'
-        ? 3
-        : material.deliveryDays;
     for (final pending in pendingOrderDecisions) {
       if (pending.materialId != material.id || pending.quantity <= 0) continue;
       final applyDate = pending.date.compareTo(enterprise.currentDate) >= 0
@@ -340,7 +340,7 @@ List<MaterialSupplyForecast> buildSupplyForecast({
                 : material.minBatch;
           }
           orderQty = (orderQty * 10).round() / 10.0;
-          final deliveryDay = d + material.deliveryDays;
+          final deliveryDay = d + effectiveDeliveryDays;
           incomingByDay[deliveryDay] =
               (incomingByDay[deliveryDay] ?? 0.0) + orderQty;
         }
@@ -355,7 +355,7 @@ List<MaterialSupplyForecast> buildSupplyForecast({
             effectiveRule.orderQuantity ?? material.minBatch,
           );
           orderQty = (orderQty * 10).round() / 10.0;
-          final deliveryDay = d + material.deliveryDays;
+          final deliveryDay = d + effectiveDeliveryDays;
           incomingByDay[deliveryDay] =
               (incomingByDay[deliveryDay] ?? 0.0) + orderQty;
           scheduledLastDay = currentDayIndex;
@@ -366,18 +366,26 @@ List<MaterialSupplyForecast> buildSupplyForecast({
       final dayConsumption = getDayConsumption(d);
       final endStockRaw = simStock - dayConsumption;
 
+      // Суммарный объём уже заказанного сырья, которое приедет после дня d
+      var futureOnOrder = 0.0;
+      for (final entry in incomingByDay.entries) {
+        if (entry.key > d) {
+          futureOnOrder += entry.value;
+        }
+      }
+
       // 4..6) Определение здоровья остатка
       SupplyDayHealth health;
-      if (dayConsumption > 0 && endStockRaw <= 0) {
+      if (dayConsumption > 0 && endStockRaw < -1e-6) {
         health = SupplyDayHealth.stockout;
         if (daysUntilStockout == null) {
           daysUntilStockout = d;
           stockoutDate = dayDate;
         }
         simStock = 0.0;
-      } else if (dayConsumption > 0 && endStockRaw <= rop) {
+      } else if (dayConsumption > 0 && (endStockRaw + futureOnOrder) <= rop) {
         health = SupplyDayHealth.belowRop;
-        simStock = (endStockRaw * 10).round() / 10.0;
+        simStock = endStockRaw <= 0 ? 0.0 : (endStockRaw * 10).round() / 10.0;
       } else {
         health = SupplyDayHealth.ok;
         simStock = endStockRaw <= 0 ? 0.0 : (endStockRaw * 10).round() / 10.0;

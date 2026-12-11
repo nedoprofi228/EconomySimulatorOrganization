@@ -11,6 +11,7 @@ import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/stepper_field.dart';
 import '../../../engine/model/enterprise.dart';
+import '../../../engine/model/supply_rule.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
@@ -403,12 +404,18 @@ class ProductionTab extends StatelessWidget {
     final daysOfCurrentStock = criticalForecast?.daysOfCurrentStock ?? 999.0;
     final hasOrderOnWay = (criticalForecast?.onOrderQty ?? 0.0) > 0;
     final hasStockoutRisk = criticalForecast?.hasStockoutRisk ?? false;
+    final isAutoCovered =
+        (criticalForecast?.effectiveRule.mode ?? SupplyMode.manual) !=
+            SupplyMode.manual &&
+        !hasStockoutRisk;
 
     Color statusColor;
     Color statusBgColor;
     String statusLabel;
     if (hasStockoutRisk ||
-        (daysOfCurrentStock < deliveryDays + 1 && !hasOrderOnWay)) {
+        (!isAutoCovered &&
+            daysOfCurrentStock < deliveryDays + 1 &&
+            !hasOrderOnWay)) {
       statusColor = AppColors.danger;
       statusBgColor = AppColors.dangerLight;
       statusLabel = 'Риск остановки!';
@@ -416,6 +423,10 @@ class ProductionTab extends StatelessWidget {
       statusColor = AppColors.primary;
       statusBgColor = AppColors.primaryLight;
       statusLabel = 'Заказ в пути';
+    } else if (isAutoCovered) {
+      statusColor = AppColors.primary;
+      statusBgColor = AppColors.primaryLight;
+      statusLabel = 'Автозаказ';
     } else if (daysOfCurrentStock < deliveryDays + 2) {
       statusColor = AppColors.warning;
       statusBgColor = AppColors.warningLight;

@@ -130,12 +130,19 @@ class DayStartSystem implements SimulationSubsystem {
       final rule = enterprise.effectiveSupplyRule(material.id);
       if (rule.mode == SupplyMode.manual) continue;
 
-      // Суммарный среднедневной расход материала по актуальному плану производства (§11.1, §11.2, F03)
+      // Суммарный среднедневной расход материала по актуальному плану производства и B2B-контрактам (§11.1, §11.2, F03)
       var dailyConsumption = 0.0;
       for (final product in enterprise.preset.products) {
+        var extraB2b = 0;
+        for (final c in enterprise.activeContracts) {
+          if (c.daysRemaining > 0 && c.productId == product.id) {
+            extraB2b += c.qtyPerDay;
+          }
+        }
         final plan =
-            enterprise.productionPlan[product.id] ??
-            product.dailyProductionPlan;
+            (enterprise.productionPlan[product.id] ??
+                product.dailyProductionPlan) +
+            extraB2b;
         final norms = enterprise.preset.consumptionNorms[product.id] ?? {};
         final norm = norms[material.id] ?? 0.0;
         dailyConsumption += plan * norm;
@@ -143,10 +150,16 @@ class DayStartSystem implements SimulationSubsystem {
 
       if (dailyConsumption <= 0.0) continue;
 
+      final supplierId =
+          enterprise.switchedSuppliers[material.id] ?? material.id;
+      final effectiveDeliveryDays = supplierId == 'agro_kombinat'
+          ? 3
+          : material.deliveryDays;
+
       if (rule.mode == SupplyMode.autoRop) {
         // Точка заказа = (срок поставки + страховой запас) * среднедневной расход (§8)
         final rop =
-            (material.deliveryDays + rule.safetyDays) * dailyConsumption;
+            (effectiveDeliveryDays + rule.safetyDays) * dailyConsumption;
 
         final currentStock = enterprise.materialStock[material.id] ?? 0.0;
         final onOrder = enterprise.materialOnOrder(material.id);

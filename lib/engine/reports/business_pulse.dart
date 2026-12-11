@@ -1,5 +1,6 @@
 import '../decisions/decision.dart';
 import '../model/enterprise.dart';
+import '../model/supply_rule.dart';
 import '../money.dart';
 import 'bakery_pipeline.dart';
 import 'cash_reserve.dart';
@@ -78,18 +79,30 @@ List<PulseSignal> buildBusinessPulse(
       pendingDecisions: pendingDecisions,
     );
     final atRisk = forecasts.where((f) => f.dailyConsumption > 0).toList()
-      ..sort((a, b) => a.daysOfCurrentStock.compareTo(b.daysOfCurrentStock));
+      ..sort((a, b) {
+        final aEmpty = a.currentStock <= 0 ? 0 : 1;
+        final bEmpty = b.currentStock <= 0 ? 0 : 1;
+        if (aEmpty != bEmpty) return aEmpty.compareTo(bEmpty);
+        final aSo = a.hasStockoutRisk ? 0 : 1;
+        final bSo = b.hasStockoutRisk ? 0 : 1;
+        if (aSo != bSo) return aSo.compareTo(bSo);
+        return a.daysOfCurrentStock.compareTo(b.daysOfCurrentStock);
+      });
     if (atRisk.isNotEmpty) {
       final crit = atRisk.first;
+      final isAutoOrder = crit.effectiveRule.mode != SupplyMode.manual;
+      final msg = crit.currentStock <= 0
+          ? 'Закончилось сырьё «${crit.materialName}» — выпуск остановлен!'
+          : (isAutoOrder && crit.hasStockoutRisk
+                ? 'Сырьё «${crit.materialName}» не успевает прийти к сроку доставки (${crit.daysUntilStockout} дн.) — снизьте план или увеличьте страховой запас.'
+                : 'Запас сырья «${crit.materialName}» на исходе — оформите поставку.');
       signals.add(
         PulseSignal(
           role: 'Технолог',
           severity: pipe.supply.status == PipelineStageStatus.danger
               ? PulseSeverity.danger
               : PulseSeverity.warning,
-          message: crit.currentStock <= 0
-              ? 'Закончилось сырьё «${crit.materialName}» — выпуск остановлен!'
-              : 'Запас сырья «${crit.materialName}» на исходе — оформите поставку.',
+          message: msg,
           actionLabel: 'Закупки →',
           actionRoute: '/simulator/management/purchases',
         ),
