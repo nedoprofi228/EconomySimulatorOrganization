@@ -220,7 +220,11 @@ class _ManagementPageState extends State<ManagementPage> {
       create: (context) =>
           ManagementCubit(simulation: sim, initialTab: widget.initialTab),
       child: BlocListener<SimulationBloc, SimulationState>(
-        listenWhen: (prev, curr) => prev.revision != curr.revision,
+        listenWhen: (prev, curr) =>
+            prev.revision != curr.revision &&
+            (prev.view?.daysInSimulation != curr.view?.daysInSimulation ||
+                prev.status != curr.status ||
+                prev.view?.cash != curr.view?.cash),
         listener: (context, _) {
           if (identical(
             context.read<ManagementCubit>().simulation,

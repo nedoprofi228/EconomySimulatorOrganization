@@ -560,13 +560,18 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
         needsAutosave = true;
       }
 
-      // Сначала синхронно обновляем статус, чтобы последующие тики не срабатывали повторно
+      // Сначала синхронно обновляем статус, чтобы последующие тики не срабатывали повторно.
+      // Если новых виртуальных дней не было (steps == 0), обновляем только dayProgress
+      // без пересчёта 30-дневного прогноза ДДС и без фоновых перезагрузок.
+      final nextView = (steps == 0 && state.view != null)
+          ? state.view!.withDayProgress(_dayProgress)
+          : SimView.fromSimulation(_simulation!, dayProgress: _dayProgress);
       emit(
         state.copyWith(
           status: nextStatus,
           targetMode: () => nextTarget,
-          view: SimView.fromSimulation(_simulation!, dayProgress: _dayProgress),
-          revision: state.revision + 1,
+          view: nextView,
+          revision: steps > 0 ? state.revision + 1 : state.revision,
         ),
       );
 
@@ -670,7 +675,7 @@ class SimulationBloc extends Bloc<SimulationEvent, SimulationState> {
       decisions: _simulation!.decisions.map((d) => d.toJson()).toList(),
       monthlySnapshots: _simulation!.monthlySnapshots,
       pendingEvent: _simulation!.pendingEvent?.toJson(),
-      title: 'Пекарня «Успех»',
+      title: _simulation!.enterprise.preset.enterpriseName,
       activeCaseId: _simulation!.enterprise.activeCaseId,
     );
     await _saveStorage.saveGame(SaveStorage.autosaveSlot, save);

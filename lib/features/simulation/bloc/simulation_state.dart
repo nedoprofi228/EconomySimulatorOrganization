@@ -657,6 +657,68 @@ class SimView extends Equatable {
     );
   }
 
+  /// Лёгкое обновление только прогресса времени внутри текущего дня (без пересчёта прогнозов).
+  SimView withDayProgress(double nextDayProgress) {
+    final clamped = nextDayProgress.clamp(0.0, 1.0);
+    final totalMinutes = (8 * 60) + (clamped * 12 * 60).round();
+    final hour = (totalMinutes ~/ 60).toString().padLeft(2, '0');
+    final minute = (totalMinutes % 60).toString().padLeft(2, '0');
+    final nextTimeStr = '$hour:$minute';
+
+    return SimView(
+      date: date,
+      dayProgress: clamped,
+      timeOfDay: nextTimeStr,
+      cash: cash,
+      cashRegister: cashRegister,
+      bankAccount: bankAccount,
+      cashInTransit: cashInTransit,
+      dailyRevenue: dailyRevenue,
+      netProfitMonth: netProfitMonth,
+      monthRevenueNet: monthRevenueNet,
+      rosMonth: rosMonth,
+      headcount: headcount,
+      loanPrincipal: loanPrincipal,
+      loanMonthlyAnnuity: loanMonthlyAnnuity,
+      vatPayable: vatPayable,
+      incomeTaxPayable: incomeTaxPayable,
+      fsznPayable: fsznPayable,
+      pitPayable: pitPayable,
+      upcomingPayments7Days: upcomingPayments7Days,
+      cashForecast16Days: cashForecast16Days,
+      monthlyProfits: monthlyProfits,
+      estimatedUnaccruedMonthlyFixed: estimatedUnaccruedMonthlyFixed,
+      lastClosedMonthSummary: lastClosedMonthSummary,
+      crisisLevel: crisisLevel,
+      recentFeed: recentFeed,
+      activeEvent: activeEvent,
+      warnings: warnings,
+      daysInSimulation: daysInSimulation,
+      dailyProduction: dailyProduction,
+      dailySales: dailySales,
+      finishedGoodsStock: finishedGoodsStock,
+      materialStock: materialStock,
+      equipmentCondition: equipmentCondition,
+      freeCash: freeCash,
+      cashReserve: cashReserve,
+      estimatedFullMonthProfit: estimatedFullMonthProfit,
+      pipelineSnapshot: pipelineSnapshot,
+      pulseSignals: pulseSignals,
+      weatherLabel: weatherLabel,
+      caseEvaluation: caseEvaluation,
+      revenueDeltaPercent: revenueDeltaPercent,
+      breakEvenRevenue: breakEvenRevenue,
+      safetyMarginPercent: safetyMarginPercent,
+      reputationPercent: reputationPercent,
+      sanitationPercent: sanitationPercent,
+      fatiguePercent: fatiguePercent,
+      cashHistoryPoints: cashHistoryPoints,
+      cashForecastPoints: cashForecastPoints,
+      cashPinMarkers: cashPinMarkers,
+      upcomingPaymentItems: upcomingPaymentItems,
+    );
+  }
+
   @override
   List<Object?> get props => [
     date,

@@ -10,6 +10,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../engine/presets/enterprises_catalog.dart';
 import '../bloc/simulation_bloc.dart';
 import '../widgets/desktop/desktop_dashboard_view.dart';
 import '../widgets/finance_tab.dart';
@@ -175,7 +176,14 @@ class _SimulationPageState extends State<SimulationPage> {
                   style: AppTextStyles.titleLarge,
                 ),
                 Text(
-                  'Пекарня «Успех»',
+                  EnterprisesCatalog.entryById(
+                    context
+                        .read<SimulationBloc>()
+                        .simulation
+                        ?.enterprise
+                        .preset
+                        .presetId,
+                  ).shortTitle,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textSecondary,
                   ),

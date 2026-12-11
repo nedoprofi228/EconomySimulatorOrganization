@@ -324,6 +324,7 @@ GoRouter createAppRouter({
                       cubit: state.extra is NewGameCubit
                           ? state.extra as NewGameCubit
                           : null,
+                      initialBusinessId: state.uri.queryParameters['business'],
                     ),
                   ),
                   GoRoute(

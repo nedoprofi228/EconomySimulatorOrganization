@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/value_row.dart';
+import '../../../engine/presets/bakery_preset.dart';
 import '../bloc/simulation_bloc.dart';
 
 /// Вкладка «Производство» панели предприятия (SCREENS.md §72).
@@ -13,8 +15,27 @@ class ProductionTab extends StatelessWidget {
 
   const ProductionTab({super.key, required this.view});
 
+  String _formatMaterialQty(double qty, String unit) {
+    if (unit == 'шт' || unit == 'шт.' || unit == 'компл.') {
+      return '${qty.round()} $unit';
+    }
+    final formatted = qty >= 100
+        ? qty.toStringAsFixed(1)
+        : qty.toStringAsFixed(2);
+    return '${formatted.replaceAll('.', ',')} $unit';
+  }
+
   @override
   Widget build(BuildContext context) {
+    SimulationBloc? simBloc;
+    try {
+      simBloc = context.read<SimulationBloc>();
+    } catch (_) {
+      simBloc = null;
+    }
+    final preset =
+        simBloc?.simulation?.enterprise.preset ?? BakeryPreset.defaultPreset();
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Column(
@@ -26,26 +47,15 @@ class ProductionTab extends StatelessWidget {
             subtitle: 'Фактические показатели за рабочий день',
             child: Column(
               children: [
-                _ProductRow(
-                  name: 'Батон классический',
-                  produced: view.dailyProduction['baton'] ?? 0,
-                  sold: view.dailySales['baton'] ?? 0,
-                  stock: view.finishedGoodsStock['baton'] ?? 0,
-                ),
-                const Divider(color: AppColors.cardBorder),
-                _ProductRow(
-                  name: 'Булочка с маком',
-                  produced: view.dailyProduction['bun'] ?? 0,
-                  sold: view.dailySales['bun'] ?? 0,
-                  stock: view.finishedGoodsStock['bun'] ?? 0,
-                ),
-                const Divider(color: AppColors.cardBorder),
-                _ProductRow(
-                  name: 'Круассан',
-                  produced: view.dailyProduction['croissant'] ?? 0,
-                  sold: view.dailySales['croissant'] ?? 0,
-                  stock: view.finishedGoodsStock['croissant'] ?? 0,
-                ),
+                for (var i = 0; i < preset.products.length; i++) ...[
+                  if (i > 0) const Divider(color: AppColors.cardBorder),
+                  _ProductRow(
+                    name: preset.products[i].name,
+                    produced: view.dailyProduction[preset.products[i].id] ?? 0,
+                    sold: view.dailySales[preset.products[i].id] ?? 0,
+                    stock: view.finishedGoodsStock[preset.products[i].id] ?? 0,
+                  ),
+                ],
               ],
             ),
           ),
@@ -57,35 +67,14 @@ class ProductionTab extends StatelessWidget {
             subtitle: 'Физические остатки на начало смены',
             child: Column(
               children: [
-                ValueRow(
-                  label: 'Мука пшеничная в/с',
-                  value:
-                      '${(view.materialStock['flour'] ?? 0.0).toStringAsFixed(1).replaceAll('.', ',')} кг',
-                ),
-                ValueRow(
-                  label: 'Масло сливочное',
-                  value:
-                      '${(view.materialStock['butter'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
-                ),
-                ValueRow(
-                  label: 'Сахар-песок',
-                  value:
-                      '${(view.materialStock['sugar'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
-                ),
-                ValueRow(
-                  label: 'Яйца куриные',
-                  value: '${(view.materialStock['eggs'] ?? 0.0).round()} шт',
-                ),
-                ValueRow(
-                  label: 'Прочее сырьё (дрожжи, соль, мак)',
-                  value:
-                      '${(view.materialStock['other'] ?? 0.0).toStringAsFixed(2).replaceAll('.', ',')} кг',
-                ),
-                ValueRow(
-                  label: 'Пакеты упаковочные',
-                  value:
-                      '${(view.materialStock['packaging'] ?? 0.0).round()} шт',
-                ),
+                for (final mat in preset.materials)
+                  ValueRow(
+                    label: mat.name,
+                    value: _formatMaterialQty(
+                      view.materialStock[mat.id] ?? 0.0,
+                      mat.unit,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -97,26 +86,11 @@ class ProductionTab extends StatelessWidget {
             subtitle: 'Износ и техническое состояние',
             child: Column(
               children: [
-                _EquipmentRow(
-                  name: 'Печь ротационная',
-                  condition: view.equipmentCondition['oven'] ?? 1.0,
-                ),
-                _EquipmentRow(
-                  name: 'Тестомес спиральный',
-                  condition: view.equipmentCondition['mixer'] ?? 1.0,
-                ),
-                _EquipmentRow(
-                  name: 'Расстоечный шкаф',
-                  condition: view.equipmentCondition['proofer'] ?? 1.0,
-                ),
-                _EquipmentRow(
-                  name: 'Холодильная камера',
-                  condition: view.equipmentCondition['fridge'] ?? 1.0,
-                ),
-                _EquipmentRow(
-                  name: 'Торговая мебель и витрина',
-                  condition: view.equipmentCondition['furniture'] ?? 1.0,
-                ),
+                for (final eq in preset.equipment)
+                  _EquipmentRow(
+                    name: eq.name,
+                    condition: view.equipmentCondition[eq.id] ?? 1.0,
+                  ),
               ],
             ),
           ),

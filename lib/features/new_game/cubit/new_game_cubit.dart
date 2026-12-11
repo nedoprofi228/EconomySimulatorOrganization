@@ -6,7 +6,12 @@ import 'new_game_state.dart';
 
 /// Cubit управления настройками новой игры (ARCHITECTURE.md §4).
 class NewGameCubit extends Cubit<NewGameState> {
-  NewGameCubit() : super(NewGameState.initial());
+  NewGameCubit({String initialBusinessId = 'bakery'})
+    : super(NewGameState.initial()) {
+    if (initialBusinessId != 'bakery') {
+      selectBusiness(initialBusinessId);
+    }
+  }
 
   /// Выбор типа предприятия с автоматической подстановкой его стартовых параметров.
   void selectBusiness(String businessId) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
@@ -152,6 +153,16 @@ class _HealthReputationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    SimulationBloc? simBloc;
+    try {
+      simBloc = context.read<SimulationBloc>();
+    } catch (_) {
+      simBloc = null;
+    }
+    final isBakery =
+        (simBloc?.simulation?.enterprise.preset.industry ?? 'bakery') ==
+        'bakery';
+
     return Card(
       key: const Key('inspector_health_reputation_card'),
       child: Padding(
@@ -162,7 +173,7 @@ class _HealthReputationCard extends StatelessWidget {
             const Text('Здоровье и репутация', style: AppTextStyles.titleLarge),
             const SizedBox(height: AppSpacing.md),
             _HealthMetricRow(
-              label: 'Репутация пекарни',
+              label: isBakery ? 'Репутация пекарни' : 'Репутация предприятия',
               percent: view.reputationPercent,
               barValue: (view.reputationPercent / 120.0).clamp(0.0, 1.0),
               color: view.reputationPercent >= 95
@@ -171,7 +182,9 @@ class _HealthReputationCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             _HealthMetricRow(
-              label: 'Санитарное состояние',
+              label: isBakery
+                  ? 'Санитарное состояние'
+                  : 'Порядок и культура цеха',
               percent: view.sanitationPercent,
               barValue: (view.sanitationPercent / 100.0).clamp(0.0, 1.0),
               color: view.sanitationPercent >= 80
@@ -180,7 +193,7 @@ class _HealthReputationCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             _HealthMetricRow(
-              label: 'Усталость пекарей',
+              label: isBakery ? 'Усталость пекарей' : 'Усталость персонала',
               percent: view.fatiguePercent,
               barValue: (view.fatiguePercent / 100.0).clamp(0.0, 1.0),
               color: view.fatiguePercent >= 70

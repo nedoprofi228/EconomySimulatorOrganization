@@ -17,16 +17,20 @@ import '../cubit/new_game_cubit.dart';
 /// Экран настройки стартовых параметров бизнеса (макет N01_game_setup.png).
 class GameSetupPage extends StatelessWidget {
   final NewGameCubit? cubit;
+  final String? initialBusinessId;
 
-  const GameSetupPage({super.key, this.cubit});
+  const GameSetupPage({super.key, this.cubit, this.initialBusinessId});
 
   @override
   Widget build(BuildContext context) {
-    if (cubit != null) {
-      return BlocProvider.value(value: cubit!, child: const _GameSetupView());
+    final external = cubit;
+    if (external != null && !external.isClosed) {
+      return BlocProvider.value(value: external, child: const _GameSetupView());
     }
+    final businessId =
+        initialBusinessId ?? external?.state.selectedBusinessId ?? 'bakery';
     return BlocProvider(
-      create: (context) => NewGameCubit(),
+      create: (context) => NewGameCubit(initialBusinessId: businessId),
       child: const _GameSetupView(),
     );
   }
@@ -164,6 +168,7 @@ class _GameSetupView extends StatelessWidget {
                         price:
                             state.retailPrices[preset.products[i].id] ??
                             preset.products[i].retailPriceWithVat,
+                        basePrice: preset.products[i].retailPriceWithVat,
                         onChanged: (p) =>
                             cubit.updatePrice(preset.products[i].id, p),
                       ),
@@ -360,30 +365,41 @@ class _SetupParamCard extends StatelessWidget {
 class _PriceStepperRow extends StatelessWidget {
   final String name;
   final Money price;
+  final Money basePrice;
   final ValueChanged<Money> onChanged;
 
   const _PriceStepperRow({
     required this.name,
     required this.price,
+    required this.basePrice,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isLargePrice = basePrice.kopecks >= 5000;
+    final stepKopecks = isLargePrice ? 500 : 10;
+    final minKopecks = isLargePrice ? (basePrice.kopecks * 0.5).round() : 50;
+    final maxKopecks = isLargePrice ? (basePrice.kopecks * 2.0).round() : 2000;
+
     return Row(
       children: [
         Expanded(child: Text(name, style: AppTextStyles.bodyMedium)),
         IconButton(
           icon: const Icon(Icons.remove_circle_outline, size: 22),
           color: AppColors.textSecondary,
-          onPressed: price.kopecks > 50
-              ? () => onChanged(Money(price.kopecks - 10))
+          onPressed: price.kopecks > minKopecks
+              ? () => onChanged(
+                  Money(
+                    (price.kopecks - stepKopecks).clamp(minKopecks, maxKopecks),
+                  ),
+                )
               : null,
         ),
         SizedBox(
-          width: 80,
+          width: 92,
           child: Text(
-            formatMoney(price),
+            formatMoney(price, showKopecks: !isLargePrice),
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.bold,
@@ -393,8 +409,12 @@ class _PriceStepperRow extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.add_circle_outline, size: 22),
           color: AppColors.primary,
-          onPressed: price.kopecks < 2000
-              ? () => onChanged(Money(price.kopecks + 10))
+          onPressed: price.kopecks < maxKopecks
+              ? () => onChanged(
+                  Money(
+                    (price.kopecks + stepKopecks).clamp(minKopecks, maxKopecks),
+                  ),
+                )
               : null,
         ),
       ],

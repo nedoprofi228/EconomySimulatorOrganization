@@ -28,12 +28,31 @@ class HireSheet extends StatefulWidget {
 }
 
 class _HireSheetState extends State<HireSheet> {
-  static const _positions = [
+  static const _bakeryPositions = [
     'Пекарь',
     'Продавец-кассир',
     'Технолог-управляющий',
     'Уборщик (0,5 ставки)',
   ];
+  static const _furniturePositions = [
+    'Столяр-сборщик',
+    'Менеджер продаж',
+    'Кладовщик-комплектовщик',
+    'Технолог производства',
+  ];
+  static const _textilePositions = [
+    'Швея-мотористка',
+    'Раскройщик',
+    'Менеджер продаж',
+    'Упаковщик-логист',
+  ];
+
+  List<String> get _positions {
+    final industry = widget.simulation.enterprise.preset.industry;
+    if (industry == 'furniture') return _furniturePositions;
+    if (industry == 'textile') return _textilePositions;
+    return _bakeryPositions;
+  }
 
   late String _selectedPosition;
   int _paySystemIndex = 0;
@@ -56,8 +75,22 @@ class _HireSheetState extends State<HireSheet> {
         return 2200;
       case 'Уборщик (0,5 ставки)':
         return 600;
+      case 'Столяр-сборщик':
+        return 2200;
+      case 'Менеджер продаж':
+        return 1900;
+      case 'Кладовщик-комплектовщик':
+        return 1700;
+      case 'Технолог производства':
+        return 2400;
+      case 'Швея-мотористка':
+        return 1650;
+      case 'Раскройщик':
+        return 1850;
+      case 'Упаковщик-логист':
+        return 1400;
       default:
-        return 1000;
+        return 1500;
     }
   }
 
@@ -67,10 +100,13 @@ class _HireSheetState extends State<HireSheet> {
         return '2/2 · 06:00–17:00';
       case 'Продавец-кассир':
         return '2/2 · 08:00–20:00';
-      case 'Технолог-управляющий':
-        return '5/2';
       case 'Уборщик (0,5 ставки)':
         return '5/2 · 4 часа в день';
+      case 'Столяр-сборщик':
+        return '2/2 · 08:00–19:00';
+      case 'Швея-мотористка':
+      case 'Раскройщик':
+        return '2/2 · 08:00–19:00';
       default:
         return '5/2';
     }
@@ -79,14 +115,30 @@ class _HireSheetState extends State<HireSheet> {
   String _getDepartment(String position) {
     switch (position) {
       case 'Пекарь':
+      case 'Столяр-сборщик':
+      case 'Технолог производства':
+      case 'Швея-мотористка':
+      case 'Раскройщик':
         return '20';
       case 'Продавец-кассир':
+      case 'Менеджер продаж':
+      case 'Кладовщик-комплектовщик':
+      case 'Упаковщик-логист':
         return '44';
       case 'Технолог-управляющий':
       case 'Уборщик (0,5 ставки)':
       default:
         return '26';
     }
+  }
+
+  bool _isProductionRole(String position) {
+    final lower = position.toLowerCase();
+    for (final kw
+        in widget.simulation.enterprise.preset.productionRoleKeywords) {
+      if (lower.contains(kw)) return true;
+    }
+    return false;
   }
 
   @override
@@ -108,14 +160,14 @@ class _HireSheetState extends State<HireSheet> {
       bakerMinutesNeeded += plan * p.bakerTimeMinutes;
     }
     final currentBakers = enterprise.employees
-        .where((e) => e.position == 'Пекарь')
+        .where((e) => _isProductionRole(e.position))
         .length;
     final currentBakerDailyMinutes = (currentBakers / 2.0) * 11.0 * 60.0;
     final currentBakerUtil = currentBakerDailyMinutes > 0
         ? (bakerMinutesNeeded / currentBakerDailyMinutes * 100).round()
         : 100;
 
-    final newBakers = _selectedPosition == 'Пекарь'
+    final newBakers = _isProductionRole(_selectedPosition)
         ? currentBakers + 1
         : currentBakers;
     final newBakerDailyMinutes = (newBakers / 2.0) * 11.0 * 60.0;
@@ -123,13 +175,16 @@ class _HireSheetState extends State<HireSheet> {
         ? (bakerMinutesNeeded / newBakerDailyMinutes * 100).round()
         : 100;
 
-    // 2. Печь
+    // 2. Основное оборудование
     var ovenUnitsNeeded = 0.0;
     for (final p in enterprise.preset.products) {
       final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
       ovenUnitsNeeded += plan * p.ovenLoadingUnits;
     }
-    final ovenUtil = (ovenUnitsNeeded / 660.0 * 100).round();
+    final machineCap = enterprise.preset.baseMachineCapacity;
+    final ovenUtil = machineCap > 0
+        ? (ovenUnitsNeeded / machineCap * 100).round()
+        : 0;
 
     // 3. Прогноз чистой прибыли через compareForecast
     final proposed = [

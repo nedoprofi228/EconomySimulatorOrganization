@@ -17,21 +17,24 @@ class ChooseBusinessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (cubit != null) {
+    final external = cubit;
+    if (external != null && !external.isClosed) {
       return BlocProvider.value(
-        value: cubit!,
-        child: const _ChooseBusinessView(),
+        value: external,
+        child: const _ChooseBusinessView(hasExternalCubit: true),
       );
     }
     return BlocProvider(
       create: (context) => NewGameCubit(),
-      child: const _ChooseBusinessView(),
+      child: const _ChooseBusinessView(hasExternalCubit: false),
     );
   }
 }
 
 class _ChooseBusinessView extends StatelessWidget {
-  const _ChooseBusinessView();
+  final bool hasExternalCubit;
+
+  const _ChooseBusinessView({required this.hasExternalCubit});
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +161,11 @@ class _ChooseBusinessView extends StatelessWidget {
             FilledButton.icon(
               key: const Key('choose_business_continue_button'),
               onPressed: () {
-                context.go(AppRoutePaths.gameSetup, extra: cubit);
+                final uri = Uri(
+                  path: AppRoutePaths.gameSetup,
+                  queryParameters: {'business': state.selectedBusinessId},
+                ).toString();
+                context.go(uri, extra: hasExternalCubit ? cubit : null);
               },
               icon: const Icon(Icons.arrow_forward_rounded),
               label: const Text('К стартовым параметрам'),

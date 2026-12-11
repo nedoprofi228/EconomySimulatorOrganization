@@ -36,7 +36,7 @@ abstract final class EnterprisesCatalog {
     EnterpriseCatalogEntry(
       businessId: 'furniture',
       presetId: FurniturePreset.presetId,
-      shortTitle: 'Мебельная фабрика «Лесной Мастер»',
+      shortTitle: 'Мебельная фабрика',
       levelLabel: 'Средний уровень',
       description:
           'Выпуск столов, шкафов и стульев. Высокая фондоёмкость (станки ЧПУ), склад ГП без ежедневной порчи и НДС 20%.',
@@ -45,7 +45,7 @@ abstract final class EnterprisesCatalog {
     EnterpriseCatalogEntry(
       businessId: 'textile',
       presetId: TextilePreset.presetId,
-      shortTitle: 'Швейное предприятие «БелСтиль»',
+      shortTitle: 'Швейное предприятие',
       levelLabel: 'Сложный уровень',
       description:
           'Пошив одежды с высокой трудоёмкостью (14 сотрудников), выраженной сезонностью коллекций и расходами на логистику.',

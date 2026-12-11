@@ -52,8 +52,11 @@ class PricesTab extends StatelessWidget {
           : p.baseDemandDaily;
 
       if (basePlan > newDemand && state.draftPrices.containsKey(p.id)) {
+        final tail = preset.isFinishedGoodsPerishable
+            ? 'непроданное спишется.'
+            : 'излишек останется на складе ГП.';
         overproductionWarning =
-            'План выпуска ${p.name.split(' ').first.toLowerCase()} $basePlan шт. больше нового спроса $newDemand шт. — непроданное спишется.';
+            'План выпуска ${p.name.split(' ').first.toLowerCase()} $basePlan шт. больше нового спроса $newDemand шт. — $tail';
         break;
       }
     }
@@ -172,8 +175,15 @@ class PricesTab extends StatelessWidget {
       (enterprise.preset.directCostPerUnit(product) * 100).round(),
     );
 
-    final baseNet = basePrice.netFromGross(1000);
-    final draftNet = currentDraft.netFromGross(1000);
+    final effectiveVatBp = enterprise.settings.tax.effectiveVatEnabled
+        ? enterprise.preset.productVatRateBp
+        : 0;
+    final baseNet = effectiveVatBp > 0
+        ? basePrice.netFromGross(effectiveVatBp)
+        : basePrice;
+    final draftNet = effectiveVatBp > 0
+        ? currentDraft.netFromGross(effectiveVatBp)
+        : currentDraft;
 
     final baseUnitMargin = baseNet - directCost;
     final draftUnitMargin = draftNet - directCost;
@@ -181,8 +191,22 @@ class PricesTab extends StatelessWidget {
     final baseDailyMargin = baseUnitMargin * baseDemand;
     final draftDailyMargin = draftUnitMargin * newDemand;
 
-    const sliderMax = 15.0;
-    final sliderValue = (currentDraft.kopecks / 100.0).clamp(0.50, sliderMax);
+    final basePriceByn = product.retailPriceWithVat.kopecks / 100.0;
+    final isLargePrice = basePriceByn >= 20.0;
+    final double sliderMin = isLargePrice
+        ? ((basePriceByn * 0.5) / 5.0).floor() * 5.0
+        : 0.50;
+    final double sliderMax = isLargePrice
+        ? ((basePriceByn * 2.0) / 5.0).ceil() * 5.0
+        : 15.0;
+    final double priceStep = isLargePrice ? 5.0 : 0.10;
+    final int sliderDivisions = isLargePrice
+        ? ((sliderMax - sliderMin) / priceStep).round().clamp(10, 200)
+        : 145;
+    final sliderValue = (currentDraft.kopecks / 100.0).clamp(
+      sliderMin,
+      sliderMax,
+    );
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -240,11 +264,14 @@ class PricesTab extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               StepperField(
                 value: currentDraft.kopecks / 100.0,
-                min: 0.50,
-                max: 15.0,
-                step: 0.10,
+                min: sliderMin,
+                max: sliderMax,
+                step: priceStep,
                 unit: 'Br',
-                formatter: (val) => formatMoney(Money((val * 100).round())),
+                formatter: (val) => formatMoney(
+                  Money((val * 100).round()),
+                  showKopecks: !isLargePrice,
+                ),
                 onChanged: (val) {
                   final kopecks = (val * 100).round();
                   cubit.setRetailPrice(product.id, Money(kopecks));
@@ -273,13 +300,15 @@ class PricesTab extends StatelessWidget {
             ),
             child: Slider(
               value: sliderValue,
-              min: 0.50,
+              min: sliderMin,
               max: sliderMax,
-              divisions: 145,
+              divisions: sliderDivisions,
               activeColor: AppColors.primary,
               inactiveColor: AppColors.surfaceMuted,
               onChanged: (val) {
-                final snappedKopecks = (val * 10).round() * 10;
+                final stepKopecks = (priceStep * 100).round();
+                final snappedKopecks =
+                    ((val * 100) / stepKopecks).round() * stepKopecks;
                 cubit.setRetailPrice(
                   product.id,
                   Money(snappedKopecks),
@@ -395,8 +424,18 @@ class PricesTab extends StatelessWidget {
         icon = Icons.cookie_outlined;
       case 'croissant':
         icon = Icons.breakfast_dining_outlined;
+      case 'table_oak':
+        icon = Icons.table_restaurant_outlined;
+      case 'wardrobe':
+        icon = Icons.door_sliding_outlined;
+      case 'chair_set':
+        icon = Icons.chair_outlined;
+      case 'jacket':
+      case 'trousers':
+      case 'shirt':
+        icon = Icons.checkroom_outlined;
       default:
-        icon = Icons.fastfood_outlined;
+        icon = Icons.inventory_2_outlined;
     }
 
     return Container(

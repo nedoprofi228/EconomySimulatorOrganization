@@ -38,6 +38,7 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
   bool _autoHolidayPlan = false;
   final int _seed = 42;
   Map<String, SimulationSave> _saves = const {};
+  bool _isLoadingSaves = false;
 
   @override
   void initState() {
@@ -47,13 +48,18 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
   }
 
   Future<void> _loadSaves() async {
+    if (_isLoadingSaves) return;
+    _isLoadingSaves = true;
     try {
       final storage = context.read<SimulationBloc>().saveStorage;
       final saves = await storage.getAllSaves();
       if (mounted) {
         setState(() => _saves = saves);
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _isLoadingSaves = false;
+    }
   }
 
   Future<void> _onDeleteSave(String slot, SimulationSave save) async {
@@ -174,7 +180,11 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
     );
 
     final wrapped = BlocListener<SimulationBloc, SimulationState>(
-      listenWhen: (prev, curr) => prev.revision != curr.revision,
+      listenWhen: (prev, curr) =>
+          prev.activeSlot != curr.activeSlot ||
+          prev.status != curr.status ||
+          (prev.view == null) != (curr.view == null) ||
+          prev.view?.date.month != curr.view?.date.month,
       listener: (_, _) => _loadSaves(),
       child: content,
     );
@@ -513,142 +523,155 @@ class _CasesLauncherPageState extends State<CasesLauncherPage> {
           };
     final configuredPreset = basePreset.withInitialCash(previewCash);
 
-    return Container(
+    return Material(
       key: const Key('cases_sandbox_panel'),
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
         borderRadius: AppSpacing.borderRadiusLg,
-        border: Border.all(color: AppColors.cardBorder),
+        side: BorderSide(color: AppColors.cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Свободная экономическая лаборатория',
-            style: AppTextStyles.headlineMedium,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Экспериментируйте без ограничения срока: сравните экономику пекарни, мебельной фабрики и швейного предприятия на ОСН или УСН.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textSecondary,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Свободная экономическая лаборатория',
+              style: AppTextStyles.headlineMedium,
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          const Text('Предприятие:', style: AppTextStyles.labelLarge),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final entry in EnterprisesCatalog.entries)
-                ChoiceChip(
-                  key: Key('sandbox_business_${entry.businessId}'),
-                  avatar: Icon(switch (entry.businessId) {
-                    'furniture' => Icons.chair_rounded,
-                    'textile' => Icons.checkroom_rounded,
-                    _ => Icons.bakery_dining_rounded,
-                  }, size: 16),
-                  label: Text(entry.shortTitle),
-                  selected: _selectedBusinessId == entry.businessId,
-                  onSelected: (_) =>
-                      setState(() => _selectedBusinessId = entry.businessId),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            selectedEntry.description,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Экспериментируйте без ограничения срока: тестируйте ценовую эластичность, инвестпроекты и живую динамику предприятия.',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
 
-          const Text(
-            'Профиль реалистичности:',
-            style: AppTextStyles.labelLarge,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              _buildDifficultyChip(SimDifficulty.textbook),
-              _buildDifficultyChip(SimDifficulty.realistic),
-              _buildDifficultyChip(SimDifficulty.hard),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          const Text('Налоговый режим (РБ):', style: AppTextStyles.labelLarge),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              ChoiceChip(
-                key: const Key('sandbox_tax_general'),
-                label: Text(
-                  'ОСН (НДС ${basePreset.productVatRateBp ~/ 100}% + налог на прибыль 20%)',
-                ),
-                selected: _selectedTaxSystem == 'general',
-                onSelected: (_) =>
-                    setState(() => _selectedTaxSystem = 'general'),
-              ),
-              ChoiceChip(
-                key: const Key('sandbox_tax_usn'),
-                label: const Text('УСН (6% от выручки, без НДС)'),
-                selected: _selectedTaxSystem == 'usn',
-                onSelected: (_) => setState(() => _selectedTaxSystem = 'usn'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _ConditionRow(
-            label: 'Профиль отрасли',
-            value: selectedEntry.economicHighlight,
-          ),
-          _ConditionRow(
-            label: 'Стартовый остаток денег',
-            value: formatMoney(previewCash, showKopecks: false),
-          ),
-          _ConditionRow(
-            label: 'Режим экономики',
-            value: _difficultyDescription(_selectedDifficulty),
-          ),
-          const _ConditionRow(
-            label: 'Зерно генератора (seed)',
-            value: '42 (детерминированный прогон)',
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              key: const Key('launch_sandbox_btn'),
-              onPressed: () {
-                final baseSettings = _buildConfiguredSettings(
-                  _selectedDifficulty,
-                );
-                final configuredSettings = baseSettings.copyWith(
-                  tax: baseSettings.tax.copyWith(taxSystem: _selectedTaxSystem),
-                );
-                context.read<SimulationBloc>().add(
-                  GameStarted(
-                    preset: configuredPreset,
-                    settings: configuredSettings,
-                    seed: _seed,
+            const Text('Предприятие:', style: AppTextStyles.labelLarge),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final entry in EnterprisesCatalog.entries)
+                  ChoiceChip(
+                    key: Key('sandbox_business_${entry.businessId}'),
+                    avatar: Icon(switch (entry.businessId) {
+                      'furniture' => Icons.chair_rounded,
+                      'textile' => Icons.checkroom_rounded,
+                      _ => Icons.bakery_dining_rounded,
+                    }, size: 16),
+                    label: Text(entry.shortTitle),
+                    selected: _selectedBusinessId == entry.businessId,
+                    onSelected: (_) =>
+                        setState(() => _selectedBusinessId = entry.businessId),
                   ),
-                );
-                GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
-              },
-              icon: const Icon(Icons.science_outlined),
-              label: const Text('Запустить свободную лабораторию'),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.md),
+
+            const Text(
+              'Профиль реалистичности:',
+              style: AppTextStyles.labelLarge,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _buildDifficultyChip(SimDifficulty.textbook),
+                _buildDifficultyChip(SimDifficulty.realistic),
+                _buildDifficultyChip(SimDifficulty.hard),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            const Text(
+              'Налоговый режим (РБ):',
+              style: AppTextStyles.labelLarge,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                ChoiceChip(
+                  key: const Key('sandbox_tax_general'),
+                  label: Text(
+                    'ОСН (НДС ${basePreset.productVatRateBp ~/ 100}%)',
+                  ),
+                  selected: _selectedTaxSystem == 'general',
+                  onSelected: (_) =>
+                      setState(() => _selectedTaxSystem = 'general'),
+                ),
+                ChoiceChip(
+                  key: const Key('sandbox_tax_usn'),
+                  label: const Text('УСН 6% (без НДС)'),
+                  selected: _selectedTaxSystem == 'usn',
+                  onSelected: (_) => setState(() => _selectedTaxSystem = 'usn'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _ConditionRow(
+              label: 'Предприятие',
+              value: selectedEntry.economicHighlight,
+            ),
+            _ConditionRow(
+              label: 'Стартовый остаток денег',
+              value: formatMoney(previewCash, showKopecks: false),
+            ),
+            _ConditionRow(
+              label: 'Режим экономики',
+              value: _difficultyDescription(_selectedDifficulty),
+            ),
+            const _ConditionRow(
+              label: 'Зерно генератора (seed)',
+              value: '42 (детерминированный прогон)',
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('sandbox_choose_business_btn'),
+                  onPressed: () => GoRouter.maybeOf(
+                    context,
+                  )?.go(AppRoutePaths.chooseBusiness),
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: const Text('Настроить вручную'),
+                ),
+                FilledButton.icon(
+                  key: const Key('launch_sandbox_btn'),
+                  onPressed: () {
+                    final baseSettings = _buildConfiguredSettings(
+                      _selectedDifficulty,
+                    );
+                    final configuredSettings = baseSettings.copyWith(
+                      tax: baseSettings.tax.copyWith(
+                        taxSystem: _selectedTaxSystem,
+                      ),
+                    );
+                    context.read<SimulationBloc>().add(
+                      GameStarted(
+                        preset: configuredPreset,
+                        settings: configuredSettings,
+                        seed: _seed,
+                      ),
+                    );
+                    GoRouter.maybeOf(context)?.go(AppRoutePaths.simulator);
+                  },
+                  icon: const Icon(Icons.science_outlined),
+                  label: const Text('Запустить свободную лабораторию'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

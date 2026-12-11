@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../engine/reports/bakery_pipeline.dart';
+import '../../bloc/simulation_bloc.dart';
 
 /// Интерактивный 4-этапный конвейер пекарни для ПК-дашборда (`desktop_01_dashboard.jpg`).
 class BakeryPipelineCard extends StatelessWidget {
@@ -36,6 +38,18 @@ class BakeryPipelineCard extends StatelessWidget {
         ? AppColors.warningDark
         : AppColors.primaryDark;
 
+    SimulationBloc? simBloc;
+    try {
+      simBloc = context.read<SimulationBloc>();
+    } catch (_) {
+      simBloc = null;
+    }
+    final industry =
+        simBloc?.simulation?.enterprise.preset.industry ?? 'bakery';
+    final pipelineTitle = industry == 'bakery'
+        ? 'Конвейер пекарни · Сегодня'
+        : 'Конвейер производства · Сегодня';
+
     return Card(
       key: const Key('desktop_bakery_pipeline_card'),
       child: Padding(
@@ -45,11 +59,8 @@ class BakeryPipelineCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
-                  child: Text(
-                    'Конвейер пекарни · Сегодня',
-                    style: AppTextStyles.titleLarge,
-                  ),
+                Expanded(
+                  child: Text(pipelineTitle, style: AppTextStyles.titleLarge),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -261,6 +272,22 @@ class _CapacityStageBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    SimulationBloc? simBloc;
+    try {
+      simBloc = context.read<SimulationBloc>();
+    } catch (_) {
+      simBloc = null;
+    }
+    final industry =
+        simBloc?.simulation?.enterprise.preset.industry ?? 'bakery';
+    final machineName = industry == 'bakery'
+        ? 'Печь'
+        : (industry == 'furniture' ? 'Станки' : 'Линии');
+    final workersName = industry == 'bakery'
+        ? 'Пекари'
+        : (industry == 'furniture' ? 'Столяры' : 'Швеи');
+    final salesRoleName = industry == 'bakery' ? 'Кассиры' : 'Продажи';
+
     final stage = pipeline.capacity;
     final ovenPct = (pipeline.ovenUtilization * 100.0).round();
     final laborPct = (pipeline.laborUtilization * 100.0).round();
@@ -286,7 +313,7 @@ class _CapacityStageBox extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               _MiniBarRow(
-                label: 'Печь $ovenPct% (сост. $condPct%)',
+                label: '$machineName $ovenPct% (сост. $condPct%)',
                 progress: ovenRatio,
                 color: ovenPct > 100 || pipeline.ovenCondition < 0.70
                     ? AppColors.warning
@@ -294,7 +321,7 @@ class _CapacityStageBox extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               _MiniBarRow(
-                label: 'Пекари $laborPct%',
+                label: '$workersName $laborPct%',
                 progress: laborRatio,
                 color: laborPct > 95 ? AppColors.warning : AppColors.primary,
               ),
@@ -302,7 +329,7 @@ class _CapacityStageBox extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Кассиры ${pipeline.activeCashiers}/${pipeline.totalCashiers}',
+            '$salesRoleName ${pipeline.activeCashiers}/${pipeline.totalCashiers}',
             style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

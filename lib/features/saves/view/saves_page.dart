@@ -25,6 +25,7 @@ class SavesPage extends StatefulWidget {
 class _SavesPageState extends State<SavesPage> {
   Map<String, SimulationSave> _saves = {};
   bool _isLoading = true;
+  bool _isFetchingSaves = false;
   bool? _autosaveOverride;
 
   @override
@@ -34,13 +35,19 @@ class _SavesPageState extends State<SavesPage> {
   }
 
   Future<void> _loadSaves() async {
-    final storage = context.read<SimulationBloc>().saveStorage;
-    final all = await storage.getAllSaves();
-    if (mounted) {
-      setState(() {
-        _saves = all;
-        _isLoading = false;
-      });
+    if (_isFetchingSaves) return;
+    _isFetchingSaves = true;
+    try {
+      final storage = context.read<SimulationBloc>().saveStorage;
+      final all = await storage.getAllSaves();
+      if (mounted) {
+        setState(() {
+          _saves = all;
+          _isLoading = false;
+        });
+      }
+    } finally {
+      _isFetchingSaves = false;
     }
   }
 
@@ -173,7 +180,11 @@ class _SavesPageState extends State<SavesPage> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<SimulationBloc, SimulationState>(
-      listenWhen: (prev, curr) => prev.revision != curr.revision,
+      listenWhen: (prev, curr) =>
+          prev.activeSlot != curr.activeSlot ||
+          prev.status != curr.status ||
+          (prev.view == null) != (curr.view == null) ||
+          prev.view?.date.month != curr.view?.date.month,
       listener: (_, _) => _loadSaves(),
       child: BlocBuilder<SimulationBloc, SimulationState>(
         builder: (context, simState) {
