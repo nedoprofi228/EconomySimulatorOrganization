@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'accounting/accounts.dart';
 import 'accounting/statements.dart';
 import 'calendar.dart';
@@ -11,6 +13,7 @@ import 'model/loan.dart';
 import 'model/obligation.dart';
 import 'money.dart';
 import 'presets/bakery_preset.dart';
+import 'settings/tax_settings.dart';
 import 'simulation.dart';
 
 /// Точка прогноза для отдельного виртуального дня (ARCHITECTURE.md §3, §5).
@@ -303,6 +306,59 @@ class DecisionComparison {
   bool get isProfitPositive => deltaNetProfit > Money.zero;
 }
 
+/// Возвращает длину одного полного календарного цикла (28–31 день) от [start],
+/// чтобы каждая ежемесячная дата начислений/платежей (5-е, 10-е, 15-е, 20-е, 22-е
+/// и последний день месяца `isLastDayOfMonth`) попала в окно ровно 1 раз.
+int calendarMonthForecastDays(SimDate start) {
+  if (start.day == 1) {
+    return start.daysInMonth;
+  }
+  final nextYear = start.month == 12 ? start.year + 1 : start.year;
+  final nextMonth = start.month == 12 ? 1 : start.month + 1;
+  final nextMonthDays = SimDate(nextYear, nextMonth, 1).daysInMonth;
+  final endDay = start.isLastDayOfMonth
+      ? nextMonthDays - 1
+      : math.min(start.day - 1, nextMonthDays - 1);
+  final targetEnd = SimDate(nextYear, nextMonth, endDay);
+  return targetEnd.dayIndex - start.dayIndex + 1;
+}
+
+/// Рассчитывает налог на прибыль (ОСН) или налог при УСН именно за окно прогноза,
+/// исключая искажение от квартального начисления за 3 месяца на 31.03 / 30.06 / 30.09 / 31.12.
+Money computePeriodIncomeTax({
+  required Money revenueNet,
+  required Money profitBeforeTax,
+  required TaxSettings taxSettings,
+  Money lossCarryforward = Money.zero,
+}) {
+  if (taxSettings.isUsn) {
+    return revenueNet > Money.zero
+        ? revenueNet.percentBp(taxSettings.usnRateBp)
+        : Money.zero;
+  }
+  var taxableProfit = profitBeforeTax;
+  if (taxSettings.lossCarryforward &&
+      lossCarryforward > Money.zero &&
+      taxableProfit > Money.zero) {
+    final offset = taxableProfit < lossCarryforward
+        ? taxableProfit
+        : lossCarryforward;
+    taxableProfit = taxableProfit - offset;
+  }
+  if (taxableProfit <= Money.zero) {
+    return Money.zero;
+  }
+  if (taxableProfit > taxSettings.incomeTaxHighThreshold) {
+    final baseTax = taxSettings.incomeTaxHighThreshold.percentBp(
+      taxSettings.incomeTaxRateBp,
+    );
+    final excessTax = (taxableProfit - taxSettings.incomeTaxHighThreshold)
+        .percentBp(taxSettings.incomeTaxHighRateBp);
+    return baseTax + excessTax;
+  }
+  return taxableProfit.percentBp(taxSettings.incomeTaxRateBp);
+}
+
 /// Выполняет изолированный расчёт прогноза на [days] дней вперёд.
 ///
 /// **Важное свойство детерминизма:** исходный объект [simulation] остаётся полностью
@@ -313,9 +369,13 @@ ForecastReport runForecast({
   List<Decision> proposedDecisions = const [],
   ScenarioModifiers? modifiers,
   bool allowRandomBreakdowns = true,
+  bool normalizePeriodTax = false,
 }) {
   // Полное изолированное клонирование состояния симуляции через сериализацию
-  final cloned = Simulation.fromJson(simulation.toJson());
+  final cloned = Simulation.fromJson(
+    simulation.toJson(),
+    preset: simulation.enterprise.preset,
+  );
 
   // Регистрируем предложенные решения в изолированной копии
   for (final decision in proposedDecisions) {
@@ -442,6 +502,7 @@ ForecastReport runForecast({
 
   final startDate = cloned.currentDate;
   final startCash = cloned.enterprise.totalCash;
+  final initialLossCarryforward = cloned.enterprise.accumulatedLossCarryforward;
   final startBalance = generateBalanceSheet(
     cloned.enterprise.ledger,
     asOf: startDate,
@@ -454,7 +515,9 @@ ForecastReport runForecast({
   bool bankruptcyOccurred = false;
   SimDate? bankruptcyDate;
 
-  const bakeryVatBp = 1000;
+  final productVatBp = cloned.enterprise.settings.tax.effectiveVatEnabled
+      ? cloned.enterprise.preset.productVatRateBp
+      : 0;
 
   for (var i = 0; i < days; i++) {
     cloned.step(allowRandomBreakdowns: allowRandomBreakdowns);
@@ -472,17 +535,28 @@ ForecastReport runForecast({
           cloned.enterprise.retailPrices[p.id] ?? p.retailPriceWithVat;
       final gross = price * sold;
       dayRev += gross;
-      final vat = gross.vatFromGross(bakeryVatBp);
+      final vat = productVatBp > 0
+          ? gross.vatFromGross(productVatBp)
+          : Money.zero;
       dayRevNet += (gross - vat);
     }
     totalRevenue += dayRev;
     totalRevenueNet += dayRevNet;
 
-    final profit = generateIncomeStatement(
+    final dayPnl = generateIncomeStatement(
       cloned.enterprise.ledger,
       from: startDate,
       to: stepDate,
-    ).netProfit;
+    );
+    final profit = normalizePeriodTax
+        ? dayPnl.profitBeforeTax -
+              computePeriodIncomeTax(
+                revenueNet: dayPnl.revenueNet,
+                profitBeforeTax: dayPnl.profitBeforeTax,
+                taxSettings: cloned.enterprise.settings.tax,
+                lossCarryforward: initialLossCarryforward,
+              )
+        : dayPnl.netProfit;
 
     final crisis = cloned.enterprise.crisisLevel;
     if (crisis.index > maxCrisis.index) {
@@ -521,7 +595,17 @@ ForecastReport runForecast({
           to: lastStepDate,
         )
       : null;
-  final netProfitForPeriod = pnl?.netProfit ?? Money.zero;
+  final netProfitForPeriod = pnl == null
+      ? Money.zero
+      : (normalizePeriodTax
+            ? pnl.profitBeforeTax -
+                  computePeriodIncomeTax(
+                    revenueNet: pnl.revenueNet,
+                    profitBeforeTax: pnl.profitBeforeTax,
+                    taxSettings: cloned.enterprise.settings.tax,
+                    lossCarryforward: initialLossCarryforward,
+                  )
+            : pnl.netProfit);
 
   double? operatingRosPct;
   double? productProfitabilityPct;
@@ -549,7 +633,7 @@ ForecastReport runForecast({
     final fullCost =
         pnl.costOfGoodsSold + pnl.administrativeExpenses + pnl.sellingExpenses;
     final annualFactor = 365.0 / days;
-    final annualNetProfit = pnl.netProfit.multiplyRate(annualFactor);
+    final annualNetProfit = netProfitForPeriod.multiplyRate(annualFactor);
     final annualRevenue = pnl.revenueNet.multiplyRate(annualFactor);
 
     operatingRosPct = returnOnSales(
@@ -637,17 +721,20 @@ DecisionComparison compareForecast({
   int days = 30,
   required List<Decision> proposedDecisions,
   bool allowRandomBreakdowns = true,
+  bool normalizePeriodTax = false,
 }) {
   final baseline = runForecast(
     simulation: simulation,
     days: days,
     allowRandomBreakdowns: allowRandomBreakdowns,
+    normalizePeriodTax: normalizePeriodTax,
   );
   final withDecisions = runForecast(
     simulation: simulation,
     days: days,
     proposedDecisions: proposedDecisions,
     allowRandomBreakdowns: allowRandomBreakdowns,
+    normalizePeriodTax: normalizePeriodTax,
   );
 
   return DecisionComparison(

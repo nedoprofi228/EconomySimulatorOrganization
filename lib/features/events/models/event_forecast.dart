@@ -4,7 +4,10 @@ import '../../../engine/accounting/accounts.dart';
 import '../../../engine/accounting/statements.dart';
 import '../../../engine/decisions/decision.dart';
 import '../../../engine/events/catalog/events_catalog.dart';
+import '../../../engine/events/catalog/industry_events_catalog.dart';
+import '../../../engine/events/catalog/realistic_events_catalog.dart';
 import '../../../engine/events/event_definition.dart';
+import '../../../engine/forecast.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/game_event.dart';
 import '../../../engine/model/obligation.dart';
@@ -112,6 +115,13 @@ class EventComparisonResult {
 
 /// Помощник для расчёта 30-дневных прогнозов вариантов игровых событий (mockups 04, 05).
 abstract final class EventForecastHelper {
+  /// Полный каталог определений событий (базовые, отраслевые F01–F04/T01–T04 и реалистичные E13–E17).
+  static List<EventDefinition> get _allEventDefinitions => [
+    ...EventsCatalog.all,
+    ...IndustryEventsCatalog.all,
+    ...RealisticEventsCatalog.all,
+  ];
+
   /// Облегчённое клонирование симуляции для прогноза (без тяжёлых `monthlySnapshots` и журнала `decisions`).
   static Simulation _cloneForForecast(
     Simulation simulation, {
@@ -150,7 +160,7 @@ abstract final class EventForecastHelper {
   }) {
     final cloned = _cloneForForecast(
       simulation,
-      eventDefinitions: EventsCatalog.all,
+      eventDefinitions: _allEventDefinitions,
     );
 
     final def = cloned.eventsSystem.getDefinition(eventId);
@@ -212,7 +222,7 @@ abstract final class EventForecastHelper {
         event.defaultChoiceId ??
         (event.choices.isNotEmpty ? event.choices.first.id : 'A');
 
-    final selectedDef = EventsCatalog.all
+    final selectedDef = _allEventDefinitions
         .where((e) => e.id == event.id)
         .firstOrNull
         ?.choices
@@ -283,10 +293,13 @@ abstract final class EventForecastHelper {
     bool? probabilisticSuccess,
   }) {
     final startDate = cloned.currentDate;
+    final simDays = days == 30 ? calendarMonthForecastDays(startDate) : days;
+    final initialLossCarryforward =
+        cloned.enterprise.accumulatedLossCarryforward;
     var bankruptcyOccurred = false;
     var minCash = cloned.enterprise.totalCash;
 
-    for (var i = 0; i < days; i++) {
+    for (var i = 0; i < simDays; i++) {
       // Отключаем случайные будущие поломки оборудования в изолированном прогнозе,
       // чтобы случайная авария не искажала экономический эффект самого решения.
       cloned.step(allowRandomBreakdowns: false);
@@ -306,18 +319,21 @@ abstract final class EventForecastHelper {
       }
     }
 
-    final endDate = cloned.currentDate;
+    final lastStepDate = simDays > 0
+        ? cloned.currentDate.addDays(-1)
+        : startDate;
     final isReport = generateIncomeStatement(
       cloned.enterprise.ledger,
       from: startDate,
-      to: endDate,
+      to: lastStepDate,
     );
 
     // Отделяем прямые затраты на сырьё и порчу (Дт 90.Себестоимость/Списания Кт 43)
     // от ФОТ пекарей (Дт 90.Себестоимость Кт 20), который относится к прочим расходам.
     var directMaterialsAndSpoilage = Money.zero;
     for (final p in cloned.enterprise.ledger.postings) {
-      if (p.date.compareTo(startDate) < 0 || p.date.compareTo(endDate) > 0) {
+      if (p.date.compareTo(startDate) < 0 ||
+          p.date.compareTo(lastStepDate) > 0) {
         continue;
       }
       if ((p.debit == Account.a90Cost || p.debit == Account.a90Spoilage) &&
@@ -336,14 +352,26 @@ abstract final class EventForecastHelper {
         isReport.interestExpense +
         isReport.otherExpenses;
 
+    // Расчёт налога на прибыль / УСН строго за окно прогноза (без захвата квартального
+    // начисления за прошлые 2 месяца в конце квартала 31.03 / 30.06 / 30.09 / 31.12).
+    final profitBeforeTax =
+        isReport.revenueNet - rawCost - otherExp + isReport.otherIncome;
+    final periodIncomeTax = computePeriodIncomeTax(
+      revenueNet: isReport.revenueNet,
+      profitBeforeTax: profitBeforeTax,
+      taxSettings: cloned.enterprise.settings.tax,
+      lossCarryforward: initialLossCarryforward,
+    );
+    final periodNetProfit = profitBeforeTax - periodIncomeTax;
+
     return EventChoiceForecast(
       choiceId: choiceId,
       revenueNet: isReport.revenueNet,
       rawMaterialsCost: rawCost,
       otherExpenses: otherExp,
       otherIncome: isReport.otherIncome,
-      incomeTax: isReport.incomeTax,
-      netProfit: isReport.netProfit,
+      incomeTax: periodIncomeTax,
+      netProfit: periodNetProfit,
       endCash: cloned.enterprise.totalCash,
       minCash: minCash,
       bankruptcyOccurred: bankruptcyOccurred,

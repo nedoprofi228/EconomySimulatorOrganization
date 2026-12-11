@@ -377,9 +377,10 @@ class ManagementCubit extends Cubit<ManagementState> {
 
     final comp = compareForecast(
       simulation: sim,
-      days: 30,
+      days: calendarMonthForecastDays(sim.currentDate),
       proposedDecisions: proposed,
       allowRandomBreakdowns: false,
+      normalizePeriodTax: true,
     );
 
     emit(

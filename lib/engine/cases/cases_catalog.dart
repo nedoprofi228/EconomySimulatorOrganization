@@ -1,6 +1,7 @@
 import '../accounting/accounts.dart';
 import '../calendar.dart';
 import '../events/catalog/events_catalog.dart';
+import '../events/catalog/industry_events_catalog.dart';
 import '../events/catalog/realistic_events_catalog.dart';
 import '../model/enterprise.dart';
 import '../model/obligation.dart';
@@ -244,6 +245,7 @@ Simulation createSimulationForCase(
   final eventsSystem = EventsSystem(
     definitions: [
       ...EventsCatalog.all,
+      ...IndustryEventsCatalog.forIndustry(preset.industry),
       if (settings.realism.realisticWearAndEvents)
         ...RealisticEventsCatalog.all,
     ],

@@ -101,9 +101,9 @@ class EquipmentWearSystem implements SimulationSubsystem {
           final repairCostKopecks = 50000 + rng.nextInt(150001);
           final repairCost = Money(repairCostKopecks);
 
-          // Если в этот же день сработает событие E04_oven_breakdown, расходы и способ
-          // ремонта определяет выбор игрока (исключаем двойное списание за ремонт печи).
-          if (eq.id == 'oven' && deferOvenRepair) {
+          // Если в этот же день сработает событие поломки ключевого станка (E04/F02/T02),
+          // расходы и способ ремонта определяет выбор игрока (исключаем двойное списание).
+          if (eq.id == primaryMachineId && deferOvenRepair) {
             continue;
           }
 

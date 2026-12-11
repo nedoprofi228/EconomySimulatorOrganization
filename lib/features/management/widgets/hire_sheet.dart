@@ -198,9 +198,10 @@ class _HireSheetState extends State<HireSheet> {
     ];
     final comp = compareForecast(
       simulation: widget.simulation,
-      days: 30,
+      days: calendarMonthForecastDays(enterprise.currentDate),
       proposedDecisions: proposed,
       allowRandomBreakdowns: false,
+      normalizePeriodTax: true,
     );
 
     return AppBottomSheet(

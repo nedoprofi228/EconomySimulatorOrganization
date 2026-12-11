@@ -212,17 +212,23 @@ class Simulation {
     accrualsSystem.step(enterprise, day, seed);
 
     // 10. Износ оборудования
-    final e04Def = eventsSystem.getDefinition('E04_oven_breakdown');
-    final e04LastFired = eventsSystem.lastFiredDay['E04_oven_breakdown'];
-    final willTriggerE04 =
-        e04Def != null &&
+    final breakdownEventId = switch (enterprise.preset.industry) {
+      'furniture' => 'F02_cnc_breakdown',
+      'textile' => 'T02_cutting_breakdown',
+      _ => 'E04_oven_breakdown',
+    };
+    final breakdownDef = eventsSystem.getDefinition(breakdownEventId);
+    final breakdownLastFired = eventsSystem.lastFiredDay[breakdownEventId];
+    final willTriggerBreakdownEvent =
+        breakdownDef != null &&
         eventsSystem.pendingEvent == null &&
-        (e04LastFired == null || (day - e04LastFired) >= e04Def.cooldown);
+        (breakdownLastFired == null ||
+            (day - breakdownLastFired) >= breakdownDef.cooldown);
     equipmentWearSystem.step(
       enterprise,
       day,
       seed,
-      deferOvenRepair: willTriggerE04,
+      deferOvenRepair: willTriggerBreakdownEvent,
       allowRandomBreakdowns: allowRandomBreakdowns,
     );
 
@@ -262,7 +268,7 @@ class Simulation {
       throw RangeError.index(snapshotIndex, monthlySnapshots, 'snapshotIndex');
     }
     final snapshotJson = monthlySnapshots[snapshotIndex];
-    enterprise = Enterprise.fromJson(snapshotJson);
+    enterprise = Enterprise.fromJson(snapshotJson, preset: enterprise.preset);
     monthlySnapshots.removeRange(snapshotIndex + 1, monthlySnapshots.length);
     decisions.removeWhere((d) => d.date.compareTo(enterprise.currentDate) >= 0);
     pendingDecisions.clear();

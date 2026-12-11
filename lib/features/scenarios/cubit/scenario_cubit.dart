@@ -14,32 +14,37 @@ class ScenarioCubit extends Cubit<ScenarioState> {
     emit(state.copyWith(status: ScenarioStatus.loading));
 
     try {
+      final forecastDays = calendarMonthForecastDays(simulation.currentDate);
       final baseline = runForecast(
         simulation: simulation,
-        days: 30,
+        days: forecastDays,
         modifiers: ScenarioDefinition.baseline.modifiers,
         allowRandomBreakdowns: false,
+        normalizePeriodTax: true,
       );
 
       final optimistic = runForecast(
         simulation: simulation,
-        days: 30,
+        days: forecastDays,
         modifiers: ScenarioDefinition.optimistic.modifiers,
         allowRandomBreakdowns: false,
+        normalizePeriodTax: true,
       );
 
       final pessimistic = runForecast(
         simulation: simulation,
-        days: 30,
+        days: forecastDays,
         modifiers: ScenarioDefinition.pessimistic.modifiers,
         allowRandomBreakdowns: false,
+        normalizePeriodTax: true,
       );
 
       final custom = runForecast(
         simulation: simulation,
-        days: 30,
+        days: forecastDays,
         modifiers: state.customModifiers,
         allowRandomBreakdowns: false,
+        normalizePeriodTax: true,
       );
 
       emit(
@@ -83,9 +88,10 @@ class ScenarioCubit extends Cubit<ScenarioState> {
     try {
       final custom = runForecast(
         simulation: simulation,
-        days: 30,
+        days: calendarMonthForecastDays(simulation.currentDate),
         modifiers: modifiers,
         allowRandomBreakdowns: false,
+        normalizePeriodTax: true,
       );
 
       emit(
