@@ -147,6 +147,7 @@ class SimView extends Equatable {
   final List<CashTimelinePoint> cashForecastPoints;
   final List<CashPinMarker> cashPinMarkers;
   final List<UpcomingPaymentItem> upcomingPaymentItems;
+  final int pendingDecisionsCount;
 
   const SimView({
     required this.date,
@@ -199,6 +200,7 @@ class SimView extends Equatable {
     this.cashForecastPoints = const [],
     this.cashPinMarkers = const [],
     this.upcomingPaymentItems = const [],
+    this.pendingDecisionsCount = 0,
   });
 
   static String _shortMonthLabel(int month) => switch (month) {
@@ -382,11 +384,15 @@ class SimView extends Equatable {
     final cashReserve = computeCashReserve(ent);
     final freeCash = cashReserve.freeCash;
     final estimatedFullMonthProfit = computeEstimatedFullMonthProfit(ent);
-    final pipelineSnapshot = buildBakeryPipeline(ent);
+    final pipelineSnapshot = buildBakeryPipeline(
+      ent,
+      pendingDecisions: sim.pendingDecisions,
+    );
     final pulseSignals = buildBusinessPulse(
       ent,
       reserve: cashReserve,
       pipeline: pipelineSnapshot,
+      pendingDecisions: sim.pendingDecisions,
     );
 
     final weatherLabel = switch (ent.weatherToday) {
@@ -654,6 +660,7 @@ class SimView extends Equatable {
       cashForecastPoints: cashForecastPoints,
       cashPinMarkers: cashPinMarkers,
       upcomingPaymentItems: upcomingItems,
+      pendingDecisionsCount: sim.pendingDecisions.length,
     );
   }
 
@@ -716,6 +723,7 @@ class SimView extends Equatable {
       cashForecastPoints: cashForecastPoints,
       cashPinMarkers: cashPinMarkers,
       upcomingPaymentItems: upcomingPaymentItems,
+      pendingDecisionsCount: pendingDecisionsCount,
     );
   }
 
@@ -755,6 +763,7 @@ class SimView extends Equatable {
     reputationPercent,
     sanitationPercent,
     fatiguePercent,
+    pendingDecisionsCount,
   ];
 }
 

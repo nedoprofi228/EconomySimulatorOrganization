@@ -9,8 +9,10 @@ import '../../../core/format/date_format.dart';
 import '../../../core/format/money_format.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../engine/decisions/decision.dart';
 import '../../../engine/model/enterprise.dart';
 import '../../../engine/model/material_lot.dart';
+import '../../../engine/money.dart';
 import '../../../engine/presets/bakery_preset.dart';
 import '../../../engine/reports/supply_forecast.dart';
 import '../../../engine/simulation.dart';
@@ -73,11 +75,18 @@ class PurchasesTab extends StatelessWidget {
       enterprise: enterprise,
       overridePlans: effectivePlans,
       overrideAutoOrder: state.draftAutoOrder ?? cubit.pendingAutoOrder(),
+      pendingDecisions: simulation.pendingDecisions,
     );
 
     final pendingOrders = enterprise.orders
         .where((o) => !o.isDelivered)
         .toList();
+    final queuedOrderDecisions = simulation.pendingDecisions
+        .whereType<OrderMaterial>()
+        .where((d) => d.quantity > 0)
+        .toList();
+    final totalActiveOrdersCount =
+        pendingOrders.length + queuedOrderDecisions.length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
@@ -254,7 +263,7 @@ class PurchasesTab extends StatelessWidget {
                     'Заказы в пути',
                     style: AppTextStyles.headlineMedium,
                   ),
-                  if (pendingOrders.isNotEmpty) ...[
+                  if (totalActiveOrdersCount > 0) ...[
                     const SizedBox(width: AppSpacing.xs),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -266,7 +275,7 @@ class PurchasesTab extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '${pendingOrders.length}',
+                        '$totalActiveOrdersCount',
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -280,7 +289,7 @@ class PurchasesTab extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
 
-          if (pendingOrders.isEmpty)
+          if (totalActiveOrdersCount == 0)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -306,7 +315,125 @@ class PurchasesTab extends StatelessWidget {
                 ],
               ),
             )
-          else
+          else ...[
+            ...queuedOrderDecisions.map((decision) {
+              final mat = enterprise.preset.materials.firstWhere(
+                (m) => m.id == decision.materialId,
+                orElse: () => enterprise.preset.materials.first,
+              );
+              final supplierId = enterprise.switchedSuppliers[mat.id] ?? mat.id;
+              final deliveryDays = supplierId == 'agro_kombinat'
+                  ? 3
+                  : mat.deliveryDays;
+              final applyDate =
+                  decision.date.compareTo(enterprise.currentDate) >= 0
+                  ? decision.date.addDays(1)
+                  : enterprise.currentDate;
+              final estDeliveryDate = applyDate.addDays(deliveryDays);
+              final mult =
+                  (enterprise.materialPriceMultipliers['all'] ?? 1.0) *
+                  (enterprise.materialPriceMultipliers[mat.id] ?? 1.0) *
+                  enterprise.seasonalMaterialPriceFactor(mat.id);
+              final unitNet = mult == 1.0
+                  ? mat.priceNet
+                  : mat.priceNet.multiplyRate(mult);
+              final baseNet = Money(
+                (decision.quantity * unitNet.kopecks).round(),
+              );
+              final rawVat = enterprise.settings.tax.isVatEnabled
+                  ? baseNet.percentBp(mat.vatRateBp)
+                  : Money.zero;
+              final estGross = baseNet + rawVat;
+              final effectivePrepay =
+                  mat.isPrepayment ||
+                  enterprise.isSupplierUnderPrepayPenalty(mat.id);
+
+              return Container(
+                key: Key('queued_order_${mat.id}'),
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.schedule_send_rounded,
+                        color: AppColors.primaryDark,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  mat.name,
+                                  style: AppTextStyles.titleMedium,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                '${_formatQuantity(decision.quantity)} ${mat.unit}',
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Оформлен · поставка ${formatSimDate(estDeliveryDate)}',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                formatMoney(estGross),
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            effectivePrepay
+                                ? 'Отправка завтра · предоплата при отгрузке'
+                                : 'Отправка завтра · отсрочка ${mat.deferredPaymentDays} дн.',
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.textSecondary,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
             ...pendingOrders.map((order) {
               final mat = enterprise.preset.materials.firstWhere(
                 (m) => m.id == order.materialId,
@@ -391,6 +518,7 @@ class PurchasesTab extends StatelessWidget {
                 ),
               );
             }),
+          ],
 
           const SizedBox(height: AppSpacing.lg),
 
@@ -511,7 +639,11 @@ class PurchasesTab extends StatelessWidget {
                     // Строки материалов (клик по строке открывает правило, кнопка справа — заказ)
                     ...enterprise.preset.materials.map((m) {
                       final stock = enterprise.materialStock[m.id] ?? 0.0;
-                      final onOrder = enterprise.materialOnOrder(m.id);
+                      final queuedQty = queuedOrderDecisions
+                          .where((d) => d.materialId == m.id)
+                          .fold<double>(0.0, (sum, d) => sum + d.quantity);
+                      final onOrder =
+                          enterprise.materialOnOrder(m.id) + queuedQty;
                       final dailyConsumption = _calcDailyConsumption(
                         enterprise,
                         m.id,
@@ -843,9 +975,30 @@ class PurchasesTab extends StatelessWidget {
       case 'sugar':
         return 'Сахар (Сахарный завод)';
       case 'egg':
+      case 'eggs':
         return 'Яйцо (Птицефабрика)';
       case 'packaging':
         return 'Упаковка (УпакСервис)';
+      case 'ldsp':
+        return 'ЛДСП (Плитный комбинат)';
+      case 'pine_wood':
+        return 'Массив сосны (Леспромхоз)';
+      case 'hardware':
+        return 'Мебельная фурнитура (ФурнитурБел)';
+      case 'edge_glue':
+        return 'Кромка и клей (ХимПромСнаб)';
+      case 'carton_pack':
+        return 'Гофроупаковка (ГофроПак)';
+      case 'linen_fabric':
+        return 'Льняная ткань (Оршанский льнокомбинат)';
+      case 'wool_fabric':
+        return 'Костюмная ткань (Камвольный комбинат)';
+      case 'lining':
+        return 'Подкладка и дублерин (ТекстильОпт)';
+      case 'notions':
+        return 'Швейная фурнитура (ШвейФурнитура)';
+      case 'garment_pack':
+        return 'Упаковка и бирки (ПакТекстиль)';
       default:
         return m.name;
     }

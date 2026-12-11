@@ -224,7 +224,9 @@ class _ManagementPageState extends State<ManagementPage> {
             prev.revision != curr.revision &&
             (prev.view?.daysInSimulation != curr.view?.daysInSimulation ||
                 prev.status != curr.status ||
-                prev.view?.cash != curr.view?.cash),
+                prev.view?.cash != curr.view?.cash ||
+                prev.view?.pendingDecisionsCount !=
+                    curr.view?.pendingDecisionsCount),
         listener: (context, _) {
           if (identical(
             context.read<ManagementCubit>().simulation,

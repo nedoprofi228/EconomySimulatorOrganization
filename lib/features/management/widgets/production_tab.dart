@@ -377,6 +377,7 @@ class ProductionTab extends StatelessWidget {
       enterprise: enterprise,
       overridePlans: effectivePlans,
       horizonDays: 14,
+      pendingDecisions: simulation.pendingDecisions,
     );
 
     MaterialSupplyForecast? criticalForecast;
@@ -400,14 +401,21 @@ class ProductionTab extends StatelessWidget {
 
     final deliveryDays = matConfig?.deliveryDays ?? 2;
     final daysOfCurrentStock = criticalForecast?.daysOfCurrentStock ?? 999.0;
+    final hasOrderOnWay = (criticalForecast?.onOrderQty ?? 0.0) > 0;
+    final hasStockoutRisk = criticalForecast?.hasStockoutRisk ?? false;
 
     Color statusColor;
     Color statusBgColor;
     String statusLabel;
-    if (daysOfCurrentStock < deliveryDays + 1) {
+    if (hasStockoutRisk ||
+        (daysOfCurrentStock < deliveryDays + 1 && !hasOrderOnWay)) {
       statusColor = AppColors.danger;
       statusBgColor = AppColors.dangerLight;
       statusLabel = 'Риск остановки!';
+    } else if (daysOfCurrentStock < deliveryDays + 1 && hasOrderOnWay) {
+      statusColor = AppColors.primary;
+      statusBgColor = AppColors.primaryLight;
+      statusLabel = 'Заказ в пути';
     } else if (daysOfCurrentStock < deliveryDays + 2) {
       statusColor = AppColors.warning;
       statusBgColor = AppColors.warningLight;
@@ -589,7 +597,7 @@ class ProductionTab extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${_getShortMaterialName(criticalForecast.materialId)} — хватит на ${criticalForecast.daysOfCurrentStock.toStringAsFixed(1)} дн.',
+              '${_getShortMaterialName(criticalForecast)} — хватит на ${criticalForecast.daysOfCurrentStock.toStringAsFixed(1)} дн.${hasOrderOnWay ? ' (заказ в пути)' : ''}',
               style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -611,8 +619,8 @@ class ProductionTab extends StatelessWidget {
     );
   }
 
-  String _getShortMaterialName(String materialId) {
-    switch (materialId) {
+  String _getShortMaterialName(MaterialSupplyForecast forecast) {
+    switch (forecast.materialId) {
       case 'flour':
         return 'Мука';
       case 'butter':
@@ -626,8 +634,28 @@ class ProductionTab extends StatelessWidget {
         return 'Прочее сырьё';
       case 'packaging':
         return 'Упаковка';
+      case 'ldsp':
+        return 'ЛДСП';
+      case 'pine_wood':
+        return 'Массив сосны';
+      case 'hardware':
+        return 'Фурнитура';
+      case 'edge_glue':
+        return 'Кромка и клей';
+      case 'carton_pack':
+        return 'Гофроупаковка';
+      case 'linen_fabric':
+        return 'Ткань льняная';
+      case 'wool_fabric':
+        return 'Ткань костюмная';
+      case 'lining':
+        return 'Подкладка';
+      case 'notions':
+        return 'Шв. фурнитура';
+      case 'garment_pack':
+        return 'Упаковка';
       default:
-        return materialId;
+        return forecast.materialName.split(',').first.trim();
     }
   }
 

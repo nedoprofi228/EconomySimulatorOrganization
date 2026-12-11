@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../calendar.dart';
+import '../decisions/decision.dart';
 import '../model/enterprise.dart';
 import '../model/supply_rule.dart';
 import '../money.dart';
@@ -134,8 +135,26 @@ List<MaterialSupplyForecast> buildSupplyForecast({
   Map<String, int>? overridePlans,
   Map<String, SupplyRule>? overrideRules,
   bool? overrideAutoOrder,
+  List<Decision>? pendingDecisions,
 }) {
   final result = <MaterialSupplyForecast>[];
+
+  // Извлекаем отложенные решения по снабжению (заказы и правила на следующий день)
+  bool? pendingAutoOrder;
+  final pendingRules = <String, SupplyRule>{};
+  final pendingOrderDecisions = <OrderMaterial>[];
+  if (pendingDecisions != null) {
+    for (final d in pendingDecisions) {
+      if (d is ToggleAutoOrder) {
+        pendingAutoOrder = d.isEnabled;
+      } else if (d is SetSupplyRule) {
+        pendingRules[d.rule.materialId] = d.rule;
+      } else if (d is OrderMaterial) {
+        pendingOrderDecisions.add(d);
+      }
+    }
+  }
+  final effectiveOverrideAutoOrder = overrideAutoOrder ?? pendingAutoOrder;
 
   // Вспомогательная функция расчёта B2B объёма для дня со смещением dayOffset
   int getExtraB2bQty(String productId, int dayOffset) {
@@ -154,8 +173,10 @@ List<MaterialSupplyForecast> buildSupplyForecast({
     SupplyRule effectiveRule;
     if (overrideRules != null && overrideRules.containsKey(material.id)) {
       effectiveRule = overrideRules[material.id]!;
-    } else if (overrideAutoOrder != null) {
-      if (overrideAutoOrder) {
+    } else if (pendingRules.containsKey(material.id)) {
+      effectiveRule = pendingRules[material.id]!;
+    } else if (effectiveOverrideAutoOrder != null) {
+      if (effectiveOverrideAutoOrder) {
         effectiveRule =
             enterprise.supplyRules[material.id] ??
             SupplyRule(
@@ -200,13 +221,16 @@ List<MaterialSupplyForecast> buildSupplyForecast({
         (material.deliveryDays + effectiveRule.safetyDays) *
         baseDailyConsumption;
     final currentStock = enterprise.materialStock[material.id] ?? 0.0;
-    final onOrderQty = enterprise.materialOnOrder(material.id);
+    var onOrderQty = enterprise.materialOnOrder(material.id);
     final daysOfCurrentStock = baseDailyConsumption > 0
         ? (currentStock / baseDailyConsumption)
         : 999.0;
 
     // 3. Оценка потерь маржинального дохода при остановке выпуска зависимых изделий
     var marginAtRiskByn = 0.0;
+    final effectiveProductVatBp = enterprise.settings.tax.effectiveVatEnabled
+        ? enterprise.preset.productVatRateBp
+        : 0;
     for (final product in enterprise.preset.products) {
       final norms = enterprise.preset.consumptionNorms[product.id] ?? {};
       final norm = norms[material.id] ?? 0.0;
@@ -218,10 +242,8 @@ List<MaterialSupplyForecast> buildSupplyForecast({
             getExtraB2bQty(product.id, 0);
         final priceGross =
             enterprise.retailPrices[product.id] ?? product.retailPriceWithVat;
-        final priceNet = enterprise.settings.tax.isVatEnabled
-            ? priceGross
-                  .netFromGross(enterprise.settings.tax.vatRateReducedBp)
-                  .toByn()
+        final priceNet = effectiveProductVatBp > 0
+            ? priceGross.netFromGross(effectiveProductVatBp).toByn()
             : priceGross.toByn();
         final unitVarCost = enterprise.preset.directCostPerUnit(product);
         final unitMargin = math.max(0.0, priceNet - unitVarCost);
@@ -230,7 +252,7 @@ List<MaterialSupplyForecast> buildSupplyForecast({
     }
     final dailyMarginAtRisk = Money.fromByn(marginAtRiskByn);
 
-    // 4. Сбор уже существующих заказов в пути
+    // 4. Сбор уже существующих заказов в пути + оформленных на следующий день
     final incomingByDay = <int, double>{};
     SimDate? nearestDeliveryDate;
 
@@ -250,6 +272,27 @@ List<MaterialSupplyForecast> buildSupplyForecast({
           incomingByDay[offset] =
               (incomingByDay[offset] ?? 0.0) + order.quantity;
         }
+      }
+    }
+
+    final supplierId = enterprise.switchedSuppliers[material.id] ?? material.id;
+    final effectiveDeliveryDays = supplierId == 'agro_kombinat'
+        ? 3
+        : material.deliveryDays;
+    for (final pending in pendingOrderDecisions) {
+      if (pending.materialId != material.id || pending.quantity <= 0) continue;
+      final applyDate = pending.date.compareTo(enterprise.currentDate) >= 0
+          ? pending.date.addDays(1)
+          : enterprise.currentDate;
+      final deliveryDate = applyDate.addDays(effectiveDeliveryDays);
+      final offset = deliveryDate.dayIndex - enterprise.currentDate.dayIndex;
+      final clampedOffset = offset < 0 ? 0 : offset;
+      incomingByDay[clampedOffset] =
+          (incomingByDay[clampedOffset] ?? 0.0) + pending.quantity;
+      onOrderQty += pending.quantity;
+      if (nearestDeliveryDate == null ||
+          deliveryDate.compareTo(nearestDeliveryDate) < 0) {
+        nearestDeliveryDate = deliveryDate;
       }
     }
 

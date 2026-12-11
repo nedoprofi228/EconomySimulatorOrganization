@@ -25,8 +25,8 @@ class SupplyCalendarCard extends StatelessWidget {
     required this.onQuickOrderTap,
   });
 
-  String _getShortMaterialName(String materialId) {
-    switch (materialId) {
+  String _getShortMaterialName(MaterialSupplyForecast forecast) {
+    switch (forecast.materialId) {
       case 'flour':
         return 'Мука';
       case 'butter':
@@ -40,8 +40,28 @@ class SupplyCalendarCard extends StatelessWidget {
         return 'Прочее сырьё';
       case 'packaging':
         return 'Упаковка';
+      case 'ldsp':
+        return 'ЛДСП';
+      case 'pine_wood':
+        return 'Массив сосны';
+      case 'hardware':
+        return 'Фурнитура';
+      case 'edge_glue':
+        return 'Кромка и клей';
+      case 'carton_pack':
+        return 'Гофроупаковка';
+      case 'linen_fabric':
+        return 'Ткань льняная';
+      case 'wool_fabric':
+        return 'Ткань костюмная';
+      case 'lining':
+        return 'Подкладка';
+      case 'notions':
+        return 'Шв. фурнитура';
+      case 'garment_pack':
+        return 'Упаковка';
       default:
-        return materialId;
+        return forecast.materialName.split(',').first.trim();
     }
   }
 
@@ -139,7 +159,7 @@ class SupplyCalendarCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ближайшая просадка: ${_getShortMaterialName(earliestStockout.materialId)} — ${formatSimDate(earliestStockout.stockoutDate!)} (через ${earliestStockout.daysUntilStockout} дн.)',
+                          'Ближайшая просадка: ${_getShortMaterialName(earliestStockout)} — ${formatSimDate(earliestStockout.stockoutDate!)} (через ${earliestStockout.daysUntilStockout} дн.)',
                           style: AppTextStyles.labelMedium.copyWith(
                             color: AppColors.danger,
                             fontWeight: FontWeight.bold,
@@ -152,11 +172,22 @@ class SupplyCalendarCard extends StatelessWidget {
                             fontSize: 11,
                           ),
                         ),
+                        if (earliestStockout.onOrderQty > 0 &&
+                            earliestStockout.nearestDeliveryDate != null)
+                          Text(
+                            'Заказ в пути (+${earliestStockout.onOrderQty.toStringAsFixed(earliestStockout.onOrderQty == earliestStockout.onOrderQty.roundToDouble() ? 0 : 1)} ${earliestStockout.unit}, поставка ${formatSimDate(earliestStockout.nearestDeliveryDate!)}) — до прихода партии возможен короткий простой.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.dangerDark,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   FilledButton(
+                    key: const Key('stockout_banner_order_btn'),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.danger,
                       foregroundColor: Colors.white,
@@ -208,7 +239,7 @@ class SupplyCalendarCard extends StatelessWidget {
                                       children: [
                                         Flexible(
                                           child: Text(
-                                            _getShortMaterialName(f.materialId),
+                                            _getShortMaterialName(f),
                                             style: AppTextStyles.titleSmall
                                                 .copyWith(
                                                   fontWeight: FontWeight.w600,

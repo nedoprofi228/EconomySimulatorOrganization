@@ -84,8 +84,28 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
         return 'Птицефабрика';
       case 'packaging':
         return 'УпакСервис';
+      case 'ldsp':
+        return 'Плитный комбинат';
+      case 'pine_wood':
+        return 'Леспромхоз';
+      case 'hardware':
+        return 'ФурнитурБел';
+      case 'edge_glue':
+        return 'ХимПромСнаб';
+      case 'carton_pack':
+        return 'ГофроПак';
+      case 'linen_fabric':
+        return 'Оршанский льнокомбинат';
+      case 'wool_fabric':
+        return 'Камвольный комбинат';
+      case 'lining':
+        return 'ТекстильОпт';
+      case 'notions':
+        return 'ШвейФурнитура';
+      case 'garment_pack':
+        return 'ПакТекстиль';
       default:
-        return 'БакалеяОпт';
+        return 'Поставщик сырья';
     }
   }
 
@@ -141,10 +161,11 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
     final simBloc = context.read<SimulationBloc>();
     final sim = widget.simulation;
     final matId = widget.materialId;
+    final hostContext = Navigator.of(context).overlay?.context ?? context;
 
     Navigator.of(context).pop();
     showAdaptiveActionSheet<void>(
-      context: context,
+      context: hostContext,
       builder: (ctx) => BlocProvider<SimulationBloc>.value(
         value: simBloc,
         child: OrderSheet(simulation: sim, initialMaterialId: matId),
@@ -159,10 +180,11 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
     final supplierName = _getSupplierName(mat.id);
     final dailyConsumption = _calcDailyConsumption(enterprise, mat.id);
 
-    // 14-дневный прогноз в реальном времени с учётом чернового правила
+    // 14-дневный прогноз в реальном времени с учётом чернового правила и оформленных заказов
     final forecasts = buildSupplyForecast(
       enterprise: enterprise,
       overrideRules: {widget.materialId: _draftRule},
+      pendingDecisions: widget.simulation.pendingDecisions,
     );
     final forecast = forecasts.firstWhere(
       (f) => f.materialId == widget.materialId,
@@ -368,7 +390,7 @@ class _SupplyRuleSheetState extends State<SupplyRuleSheet> {
               value: _orderQuantity.toInt(),
               min: mat.minBatch.toInt(),
               max: 10000,
-              step: (mat.minBatch / 2).round().clamp(10, 500),
+              step: (mat.minBatch / 2).round().clamp(1, 500),
               unit: mat.unit,
               onChanged: (val) {
                 setState(() => _orderQuantity = val.toDouble());

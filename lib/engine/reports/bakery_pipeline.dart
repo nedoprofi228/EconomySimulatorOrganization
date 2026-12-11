@@ -1,3 +1,4 @@
+import '../decisions/decision.dart';
 import '../model/enterprise.dart';
 import 'supply_forecast.dart';
 
@@ -77,9 +78,16 @@ class BakeryPipelineSnapshot {
 }
 
 /// Формирует снимок 4 этапов конвейера пекарни из состояния [ent].
-BakeryPipelineSnapshot buildBakeryPipeline(Enterprise ent) {
+BakeryPipelineSnapshot buildBakeryPipeline(
+  Enterprise ent, {
+  List<Decision>? pendingDecisions,
+}) {
   // 1. Этап «Сырьё»
-  final supplyList = buildSupplyForecast(enterprise: ent, horizonDays: 14);
+  final supplyList = buildSupplyForecast(
+    enterprise: ent,
+    horizonDays: 14,
+    pendingDecisions: pendingDecisions,
+  );
   final sortedByDays = [...supplyList]
     ..sort((a, b) => a.daysOfCurrentStock.compareTo(b.daysOfCurrentStock));
 

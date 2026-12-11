@@ -1,3 +1,4 @@
+import '../decisions/decision.dart';
 import '../model/enterprise.dart';
 import '../money.dart';
 import 'bakery_pipeline.dart';
@@ -29,9 +30,11 @@ List<PulseSignal> buildBusinessPulse(
   Enterprise ent, {
   CashReserveBreakdown? reserve,
   BakeryPipelineSnapshot? pipeline,
+  List<Decision>? pendingDecisions,
 }) {
   final res = reserve ?? computeCashReserve(ent);
-  final pipe = pipeline ?? buildBakeryPipeline(ent);
+  final pipe =
+      pipeline ?? buildBakeryPipeline(ent, pendingDecisions: pendingDecisions);
   final signals = <PulseSignal>[];
 
   // 1. Аварийная поломка оборудования
@@ -69,7 +72,11 @@ List<PulseSignal> buildBusinessPulse(
 
   // 3. Риск нехватки сырья на складе
   if (pipe.supply.status != PipelineStageStatus.ok) {
-    final forecasts = buildSupplyForecast(enterprise: ent, horizonDays: 14);
+    final forecasts = buildSupplyForecast(
+      enterprise: ent,
+      horizonDays: 14,
+      pendingDecisions: pendingDecisions,
+    );
     final atRisk = forecasts.where((f) => f.dailyConsumption > 0).toList()
       ..sort((a, b) => a.daysOfCurrentStock.compareTo(b.daysOfCurrentStock));
     if (atRisk.isNotEmpty) {

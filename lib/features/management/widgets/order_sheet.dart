@@ -76,8 +76,28 @@ class _OrderSheetState extends State<OrderSheet> {
         return 'Птицефабрика';
       case 'packaging':
         return 'УпакСервис';
+      case 'ldsp':
+        return 'Плитный комбинат';
+      case 'pine_wood':
+        return 'Леспромхоз';
+      case 'hardware':
+        return 'ФурнитурБел';
+      case 'edge_glue':
+        return 'ХимПромСнаб';
+      case 'carton_pack':
+        return 'ГофроПак';
+      case 'linen_fabric':
+        return 'Оршанский льнокомбинат';
+      case 'wool_fabric':
+        return 'Камвольный комбинат';
+      case 'lining':
+        return 'ТекстильОпт';
+      case 'notions':
+        return 'ШвейФурнитура';
+      case 'garment_pack':
+        return 'ПакТекстиль';
       default:
-        return 'БакалеяОпт';
+        return 'Поставщик сырья';
     }
   }
 
@@ -86,38 +106,69 @@ class _OrderSheetState extends State<OrderSheet> {
     final enterprise = widget.simulation.enterprise;
     final mat = _currentMaterial;
 
-    // Расчёт стоимости заказа с учётом инфляции
+    // Учёт лимита склада при включённой механике скоропорта
+    final queuedSameMat = widget.simulation.pendingDecisions
+        .whereType<OrderMaterial>()
+        .where((d) => d.materialId == mat.id)
+        .fold<double>(0.0, (sum, d) => sum + d.quantity);
+    final rawWarehouseCap = enterprise.settings.realism.perishableMaterials
+        ? enterprise.availableWarehouseCapacity(mat.id)
+        : double.infinity;
+    final warehouseCap = rawWarehouseCap.isFinite
+        ? math.max(0.0, rawWarehouseCap - queuedSameMat)
+        : double.infinity;
+    final isWarehouseFull = warehouseCap.isFinite && warehouseCap <= 0.0;
+    final effectiveOrderQty = warehouseCap.isFinite
+        ? math.min(_quantity, warehouseCap)
+        : _quantity;
+
+    // Расчёт стоимости заказа с учётом инфляции и налогового режима (ОСН / УСН)
     final mult =
         (enterprise.materialPriceMultipliers['all'] ?? 1.0) *
-        (enterprise.materialPriceMultipliers[mat.id] ?? 1.0);
+        (enterprise.materialPriceMultipliers[mat.id] ?? 1.0) *
+        enterprise.seasonalMaterialPriceFactor(mat.id);
     final effectivePrice = mult == 1.0
         ? mat.priceNet
         : mat.priceNet.multiplyRate(mult);
-    final costNet = Money((_quantity * effectivePrice.kopecks).round());
-    final vat = enterprise.settings.tax.isVatEnabled
-        ? costNet.percentBp(mat.vatRateBp)
+    final baseNet = Money((effectiveOrderQty * effectivePrice.kopecks).round());
+    final rawVat = enterprise.settings.tax.isVatEnabled
+        ? baseNet.percentBp(mat.vatRateBp)
+        : Money.zero;
+    final costNet = enterprise.settings.tax.isUsn
+        ? (baseNet + rawVat)
+        : baseNet;
+    final vat = enterprise.settings.tax.effectiveVatEnabled
+        ? rawVat
         : Money.zero;
     final totalPayable = costNet + vat;
 
-    // Расчёт дат поставки и оплаты
-    final deliveryDate = enterprise.currentDate.addDays(mat.deliveryDays);
-    final paymentDueDate = mat.isPrepayment
-        ? enterprise.currentDate
+    // Расчёт дат поставки и оплаты (заказ отправляется на следующий день)
+    final supplierId = enterprise.switchedSuppliers[mat.id] ?? mat.id;
+    final deliveryDays = supplierId == 'agro_kombinat' ? 3 : mat.deliveryDays;
+    final effectivePrepay =
+        mat.isPrepayment || enterprise.isSupplierUnderPrepayPenalty(mat.id);
+    final dispatchDate = enterprise.currentDate.addDays(1);
+    final deliveryDate = dispatchDate.addDays(deliveryDays);
+    final paymentDueDate = effectivePrepay
+        ? dispatchDate
         : deliveryDate.addDays(mat.deferredPaymentDays);
 
-    // Расчёт суточного расхода и запаса в днях
+    // Расчёт суточного расхода и запаса в днях (с учётом уже заказанного)
     var dailyConsumption = 0.0;
     for (final p in enterprise.preset.products) {
       final plan = enterprise.productionPlan[p.id] ?? p.dailyProductionPlan;
       final norm = enterprise.preset.consumptionNorms[p.id]?[mat.id] ?? 0.0;
       dailyConsumption += plan * norm;
     }
-    final currentStock = enterprise.materialStock[mat.id] ?? 0.0;
+    final currentStock =
+        (enterprise.materialStock[mat.id] ?? 0.0) +
+        enterprise.materialOnOrder(mat.id) +
+        queuedSameMat;
     final currentDays = dailyConsumption > 0
         ? currentStock / dailyConsumption
         : 99.0;
     final newDays = dailyConsumption > 0
-        ? (currentStock + _quantity) / dailyConsumption
+        ? (currentStock + effectiveOrderQty) / dailyConsumption
         : 99.0;
 
     return AppBottomSheet(
@@ -125,6 +176,7 @@ class _OrderSheetState extends State<OrderSheet> {
       subtitle:
           '${enterprise.preset.enterpriseName} · ${formatSimDate(enterprise.currentDate)}',
       primaryActionLabel: 'Оформить заказ',
+      isPrimaryActionEnabled: !isWarehouseFull && effectiveOrderQty > 0,
       onPrimaryAction: () {
         final simBloc = context.read<SimulationBloc>();
         simBloc.add(
@@ -132,7 +184,7 @@ class _OrderSheetState extends State<OrderSheet> {
             OrderMaterial(
               date: enterprise.currentDate,
               materialId: mat.id,
-              quantity: _quantity,
+              quantity: effectiveOrderQty,
             ),
           ),
         );
@@ -140,7 +192,7 @@ class _OrderSheetState extends State<OrderSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Заказ на ${_quantity.toInt()} ${mat.unit} сырья (${mat.name}) оформлен',
+              'Заказ на ${effectiveOrderQty.toInt()} ${mat.unit} сырья (${mat.name}) оформлен',
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -214,7 +266,7 @@ class _OrderSheetState extends State<OrderSheet> {
                         style: AppTextStyles.titleMedium,
                       ),
                       Text(
-                        'Поставка ${mat.deliveryDays} дн. · ${mat.isPrepayment ? 'предоплата' : 'отсрочка ${mat.deferredPaymentDays} дней'}',
+                        'Поставка $deliveryDays дн. · ${effectivePrepay ? 'предоплата' : 'отсрочка ${mat.deferredPaymentDays} дней'}',
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -243,7 +295,7 @@ class _OrderSheetState extends State<OrderSheet> {
                       min: mat.minBatch.toInt(),
                       step: mat.minBatch.toInt() ~/ 2 > 0
                           ? mat.minBatch.toInt() ~/ 2
-                          : 10,
+                          : 1,
                       unit: mat.unit,
                       onChanged: (newVal) {
                         setState(() {
@@ -311,6 +363,34 @@ class _OrderSheetState extends State<OrderSheet> {
                   ),
             ],
           ),
+          // Предупреждение о лимите склада (если включён реалистичный склад)
+          if (warehouseCap.isFinite &&
+              (isWarehouseFull || _quantity > warehouseCap)) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: isWarehouseFull
+                    ? AppColors.dangerLight
+                    : AppColors.warningLight,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isWarehouseFull ? AppColors.danger : AppColors.warning,
+                ),
+              ),
+              child: Text(
+                isWarehouseFull
+                    ? 'Склад по этому сырью уже заполнен (с учётом заказов в пути). Новую партию сейчас разместить нельзя.'
+                    : 'Свободное место на складе ограничено: будет заказано ${effectiveOrderQty.toInt()} ${mat.unit} вместо ${_quantity.toInt()} ${mat.unit}.',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isWarehouseFull
+                      ? AppColors.dangerDark
+                      : AppColors.warningDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
 
           // Сумма заказа
@@ -346,7 +426,9 @@ class _OrderSheetState extends State<OrderSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'НДС · ${mat.vatRateBp ~/ 100}%',
+                        enterprise.settings.tax.isUsn
+                            ? 'НДС (УСН · включён в стоимость)'
+                            : 'НДС · ${mat.vatRateBp ~/ 100}%',
                         style: AppTextStyles.bodyMedium.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -382,7 +464,7 @@ class _OrderSheetState extends State<OrderSheet> {
           ),
 
           // Блок проверки денег для предоплаты (U02)
-          if (mat.isPrepayment) ...[
+          if (effectivePrepay) ...[
             Builder(
               builder: (context) {
                 final remainingCash = enterprise.totalCash - totalPayable;
@@ -531,7 +613,7 @@ class _OrderSheetState extends State<OrderSheet> {
                               ),
                             ),
                             Text(
-                              mat.isPrepayment
+                              effectivePrepay
                                   ? 'Предоплата'
                                   : formatSimDate(paymentDueDate),
                               style: AppTextStyles.bodySmall.copyWith(
